@@ -5,6 +5,10 @@ import test from "node:test";
 const read = (path) =>
   readFileSync(new URL(path, import.meta.url), "utf8");
 const APPOINTMENTS = read("../src/app/appointments/page.tsx");
+const BOOKING_CONFIRMATION = read(
+  "../src/components/appointments/booking-confirmation.tsx"
+);
+const API = read("../src/lib/api.ts");
 const DOCTORS = read("../src/components/doctors/doctor-search.tsx");
 const WORKSPACE = read("../src/components/common/workspace.tsx");
 const LOGIN = read("../src/app/login/page.tsx");
@@ -21,6 +25,25 @@ test("patient booking uses date and period queues with doctor filters", () => {
     APPOINTMENTS,
     /doctorId: selectedDoctor\.doctorId,[\s\S]*?sessionDate: availabilityDate,[\s\S]*?period,[\s\S]*?consultationType/
   );
+});
+
+test("booking confirmation summarizes the selected visit and submits its reason", () => {
+  assert.match(APPOINTMENTS, /<BookingConfirmation/);
+  assert.match(BOOKING_CONFIRMATION, /aria-label="Booking confirmation"/);
+  assert.match(BOOKING_CONFIRMATION, /Appointment date/);
+  assert.match(BOOKING_CONFIRMATION, /Number-issuing period/);
+  assert.match(BOOKING_CONFIRMATION, /What would you like to see the doctor about\?/);
+  assert.match(BOOKING_CONFIRMATION, /Confirm my booking/);
+  assert.match(BOOKING_CONFIRMATION, /Payment becomes available after the doctor accepts/);
+});
+
+test("booking errors retain backend reference IDs and display in their own panels", () => {
+  assert.match(API, /referenceId\?: unknown/);
+  assert.match(API, /new ApiError\(message, response\.status, errorCode, referenceId\)/);
+  assert.match(APPOINTMENTS, /Reference \$\{cause\.referenceId\}/);
+  assert.match(APPOINTMENTS, /searchError &&/);
+  assert.match(BOOKING_CONFIRMATION, /error &&/);
+  assert.doesNotMatch(APPOINTMENTS, /\{error &&/);
 });
 
 test("clinic periods and duty hours match the number-issuing schedule", () => {

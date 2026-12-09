@@ -1,7 +1,9 @@
 export class ApiError extends Error {
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
+    readonly errorCode?: string,
+    readonly referenceId?: string
   ) {
     super(message);
     this.name = "ApiError";
@@ -65,13 +67,27 @@ export async function apiRequest<T>(
     }
 
     let message = text;
+    let errorCode: string | undefined;
+    let referenceId: string | undefined;
     try {
-      const parsed = JSON.parse(text) as { message?: string };
-      message = parsed.message || text;
+      const parsed = JSON.parse(text) as {
+        message?: unknown;
+        errorCode?: unknown;
+        referenceId?: unknown;
+      };
+      if (typeof parsed.message === "string" && parsed.message) {
+        message = parsed.message;
+      }
+      if (typeof parsed.errorCode === "string") {
+        errorCode = parsed.errorCode;
+      }
+      if (typeof parsed.referenceId === "string") {
+        referenceId = parsed.referenceId;
+      }
     } catch {
       // Preserve a non-JSON backend response as-is.
     }
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, errorCode, referenceId);
   }
 
   if (response.status === 204) {
