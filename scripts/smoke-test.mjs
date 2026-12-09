@@ -39,82 +39,56 @@ async function main() {
 
   console.log("Routing");
   {
-    const { response } = await request("/");
+    const { response, text } = await request("/");
     assert(
-      [301, 302, 303, 307, 308].includes(response.status),
-      "root redirects to the static application"
+      response.status === 200,
+      "React welcome page is served directly at the root URL"
     );
     assert(
-      (response.headers.get("location") || "").includes(
-        "/mediclinic-system.html"
-      ),
-      "redirect target is /mediclinic-system.html"
+      text.includes("Your doctor,") &&
+        text.includes("Hospital doctors") &&
+        text.includes("Notices &amp; announcements"),
+      "welcome page includes the reference content"
+    );
+    assert(
+      !text.includes("mediclinic-system.html"),
+      "welcome page does not expose a legacy HTML URL"
+    );
+    const legacy = await request("/mediclinic-system.html");
+    assert(
+      [301, 302, 303, 307, 308].includes(legacy.response.status) &&
+        legacy.response.headers.get("location") === "/",
+      "legacy HTML URL redirects to the React root"
+    );
+    const doctors = await request("/doctors");
+    assert(doctors.response.status === 200, "doctor directory has a direct React route");
+    const notices = await request("/notices");
+    assert(notices.response.status === 200, "hospital notices have a direct React route");
+    const login = await request("/login");
+    assert(login.response.status === 200, "login has a direct React route");
+    const legacyScript = await request("/mediclinic-app.js");
+    assert(
+      [301, 302, 303, 307, 308].includes(legacyScript.response.status) &&
+        legacyScript.response.headers.get("location") === "/",
+      "legacy app script URL redirects instead of serving vanilla JavaScript"
     );
   }
 
-  console.log("\nStatic application");
+  console.log("\nReact application");
   {
-    const { response, text } = await request("/mediclinic-system.html");
-    assert(response.status === 200, "app HTML returns 200");
-    assert(
-      text.includes("/vendor/mediclinic-tailwind.css?v="),
-      "compiled Tailwind CSS is self-hosted"
-    );
-    assert(
-      !text.includes("cdn.tailwindcss.com"),
-      "no third-party Tailwind CDN reference"
-    );
-    assert(
-      text.includes("/mediclinic-app.js?v="),
-      "application script is versioned"
-    );
-    assert(
-      text.includes("data-patient-queue-card"),
-      "welcome queue card is present"
-    );
-    assert(text.includes("data-guest-only"), "guest-only controls are present");
-    assert(
-      text.includes("data-home-dashboard"),
-      "dashboard control is present"
-    );
-    assert(
-      !text.includes("bcrypt") && !text.includes("AES-256-GCM"),
-      "no unverifiable crypto claims in the frontend"
-    );
-    assert(!text.includes("<iframe"), "no iframes in the static app");
-    const brandLinks =
-      text.match(/<a\b[^>]*>(?:(?!<\/a>)[\s\S])*?MediChannel[\s\S]*?<\/a>/g) ||
-      [];
-    assert(
-      brandLinks.length >= 9 &&
-        brandLinks.every((link) => link.includes('href="#welcome"')),
-      "every logo and app-name link returns to the welcome screen"
-    );
-    for (const view of ["login", "register"]) {
-      const chunk = text.match(
-        new RegExp(`<section data-view="${view}"[\\s\\S]*?</section>`)
-      );
-      assert(
-        Boolean(chunk) &&
-          chunk[0].includes("lg:grid-cols-2") &&
-          chunk[0].includes("<aside") &&
-          chunk[0].includes('bg-gradient-to-br from-brand') &&
-          !chunk[0].includes("Demo accounts (prototype only)"),
-        `${view} uses the split promo layout on large screens`
-      );
-    }
+    const font = await request("/fonts/plus-jakarta-sans-latin.woff2");
+    assert(font.response.status === 200, "self-hosted interface font is available");
+    const hero = await request("/images/hero-doctor.jpg");
+    assert(hero.response.status === 200, "hospital hero image is available");
   }
 
   console.log("\nSecurity headers");
   {
-    const { response } = await request("/mediclinic-system.html");
+    const { response } = await request("/");
     const csp = response.headers.get("content-security-policy") || "";
     assert(csp.includes("default-src 'self'"), "CSP defaults to same origin");
-    assert(csp.includes("script-src 'self'"), "CSP allows only same-origin scripts");
-    assert(
-      !csp.includes("cdn.tailwindcss.com"),
-      "CSP does not trust the Tailwind CDN"
-    );
+    assert(csp.includes("'nonce-"), "CSP uses a per-request script nonce");
+    assert(csp.includes("script-src 'self'"), "CSP limits scripts to trusted sources");
     assert(
       csp.includes("frame-ancestors 'none'"),
       "CSP blocks framing"
@@ -139,28 +113,21 @@ async function main() {
       response.headers.get("cross-origin-resource-policy") === "same-origin",
       "CORP is same-origin"
     );
-    assert(
-      (response.headers.get("cache-control") || "").includes("must-revalidate"),
-      "HTML is revalidated before reuse"
-    );
   }
 
-  console.log("\nAsset caching");
+  console.log("\nLegacy route deprecation");
   {
-    const vendor = await request("/vendor/mediclinic-tailwind.css?v=20261119a");
-    assert(vendor.response.status === 200, "self-hosted Tailwind CSS returns 200");
+    const apiScript = await request("/mediclinic-api.js");
     assert(
-      (vendor.response.headers.get("cache-control") || "").includes("immutable"),
-      "versioned vendor asset is immutable"
+      [301, 302, 303, 307, 308].includes(apiScript.response.status) &&
+        apiScript.response.headers.get("location") === "/",
+      "legacy API script is not served"
     );
-
-    const app = await request("/mediclinic-app.js?v=20261112");
-    assert(app.response.status === 200, "versioned app script returns 200");
+    const managerScript = await request("/mediclinic-manager.js");
     assert(
-      (app.response.headers.get("cache-control") || "").includes(
-        "must-revalidate"
-      ),
-      "app script is revalidated"
+      [301, 302, 303, 307, 308].includes(managerScript.response.status) &&
+        managerScript.response.headers.get("location") === "/",
+      "legacy manager script is not served"
     );
   }
 
@@ -276,7 +243,7 @@ async function main() {
       "realtime config is never cached"
     );
 
-    const { response } = await request("/mediclinic-system.html");
+    const { response } = await request("/");
     const csp = response.headers.get("content-security-policy") || "";
     const websocketOrigin = new URL(body.websocketUrl).origin;
     const connectSrc = csp

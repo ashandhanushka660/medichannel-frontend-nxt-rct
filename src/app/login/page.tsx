@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PublicLayout from "@/components/common/public-layout";
+import { safeReturnPath } from "@/lib/session-expiry";
 
 type LoginResponse = {
   user: {
@@ -38,13 +39,17 @@ export default function LoginPage() {
 
       const result = data as LoginResponse;
       const destinations = {
-        CUSTOMER: "/",
+        CUSTOMER: "/appointments",
         DOCTOR: "/doctor/dashboard",
         MANAGER: "/manager/dashboard",
         ADMIN: "/admin/dashboard",
       };
 
-      router.push(destinations[result.user.role]);
+      const returnTo = safeReturnPath(
+        new URLSearchParams(window.location.search).get("returnTo"),
+        window.location.origin
+      );
+      router.replace(returnTo ?? destinations[result.user.role]);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
@@ -59,6 +64,11 @@ export default function LoginPage() {
         <h1 className="page-title">Welcome Back</h1>
         <p className="mb-6 mt-2 text-sm text-slate-500">
           Log in to your MediChannel account.
+        </p>
+        <p className="login-session-note" role="note">
+          Access tokens currently expire 15 minutes after sign-in and this
+          frontend cannot renew them automatically yet. If the API expires your
+          token, sign in again to resume your page.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">

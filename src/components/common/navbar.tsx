@@ -1,26 +1,105 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+
+type SessionUser = {
+  role: "CUSTOMER" | "DOCTOR" | "MANAGER" | "ADMIN";
+};
+
+const dashboardByRole: Record<SessionUser["role"], string> = {
+  CUSTOMER: "/appointments",
+  DOCTOR: "/doctor/dashboard",
+  MANAGER: "/manager/dashboard",
+  ADMIN: "/admin/dashboard",
+};
 
 export default function Navbar() {
+  const router = useRouter();
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [sessionError, setSessionError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then(async (response) => {
+        if (response.status === 401) return;
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to restore your session.");
+        }
+        const role = data.user?.role as SessionUser["role"] | undefined;
+        if (!role || !(role in dashboardByRole)) {
+          throw new Error("The session has an unsupported role.");
+        }
+        if (active) setUser({ role });
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setSessionError(
+            cause instanceof Error ? cause.message : "Unable to restore your session."
+          );
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function logout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSessionError("");
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || "Unable to log out.");
+      }
+      setUser(null);
+      router.refresh();
+    } catch (cause) {
+      setSessionError(
+        cause instanceof Error ? cause.message : "Unable to log out."
+      );
+    }
+  }
+
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="container-main flex min-h-18 items-center justify-between gap-4">
-        <Link href="/" className="text-2xl font-extrabold text-blue-700">
-          MediChannel
+    <header className="site-header">
+      <div className="site-header__top">
+        <Link href="/" className="site-brand" aria-label="MediChannel home">
+          <span className="site-brand__mark" aria-hidden="true">✚</span>
+          <span>MediChannel</span>
         </Link>
 
-        <nav className="flex flex-wrap items-center gap-5 text-sm font-medium text-slate-700">
-          <Link href="/">Home</Link>
-          <Link href="/doctors">Find Doctors</Link>
-          <Link href="/appointments">Appointments</Link>
-          <Link href="/login">Login</Link>
-          <Link
-            href="/register"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-white"
-          >
-            Register
-          </Link>
-        </nav>
+        <div className="site-header__actions">
+          {user ? (
+            <>
+              <Link className="site-header__login" href={dashboardByRole[user.role]}>
+                Dashboard
+              </Link>
+              <form onSubmit={logout}>
+                <button className="site-header__register" type="submit">Log out</button>
+              </form>
+            </>
+          ) : (
+            <>
+              <Link className="site-header__login" href="/login">Log in</Link>
+              <Link className="site-header__register" href="/register">Register</Link>
+            </>
+          )}
+        </div>
       </div>
+      <nav className="site-nav" aria-label="Pages">
+        <Link href="/doctors">Hospital doctors</Link>
+        <Link href="/notices">Notices</Link>
+      </nav>
+      {sessionError && <p className="site-header__error" role="alert">{sessionError}</p>}
     </header>
   );
 }

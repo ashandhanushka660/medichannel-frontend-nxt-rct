@@ -145,10 +145,10 @@ export default function AdminDashboardContent() {
 
   const appointmentStatuses = stats
     ? [
-        { label: "Booked", count: stats.bookedAppointments, color: "bg-blue-600" },
-        { label: "Completed", count: stats.completedAppointments, color: "bg-teal-600" },
-        { label: "Cancelled", count: stats.cancelledAppointments, color: "bg-amber-500" },
-        { label: "No-show", count: stats.noShowAppointments, color: "bg-rose-500" },
+        { label: "Booked", count: stats.bookedAppointments, tone: "booked" },
+        { label: "Completed", count: stats.completedAppointments, tone: "completed" },
+        { label: "Cancelled", count: stats.cancelledAppointments, tone: "cancelled" },
+        { label: "No-show", count: stats.noShowAppointments, tone: "no-show" },
       ]
     : [];
 
@@ -241,14 +241,6 @@ export default function AdminDashboardContent() {
 
               <div className="mt-6 space-y-5">
                 {appointmentStatuses.map((status) => {
-                  const percentage =
-                    stats.totalAppointments === 0
-                      ? 0
-                      : Math.min(
-                          (status.count / stats.totalAppointments) * 100,
-                          100
-                        );
-
                   return (
                     <div key={status.label}>
                       <div className="mb-2 flex items-center justify-between gap-3 text-sm">
@@ -257,22 +249,12 @@ export default function AdminDashboardContent() {
                           {numberFormatter.format(status.count)}
                         </span>
                       </div>
-                      <div
-                        className="h-2 overflow-hidden rounded-full bg-slate-100"
-                        role="meter"
+                      <progress
+                        className={`admin-progress admin-progress--${status.tone}`}
+                        max={Math.max(stats.totalAppointments, 1)}
+                        value={Math.min(status.count, stats.totalAppointments)}
                         aria-label={`${status.label} appointments`}
-                        aria-valuemin={0}
-                        aria-valuemax={Math.max(stats.totalAppointments, 1)}
-                        aria-valuenow={Math.min(
-                          status.count,
-                          stats.totalAppointments
-                        )}
-                      >
-                        <div
-                          className={`h-full rounded-full ${status.color}`}
-                          style={{ width: `${percentage}%` }}
-                        />
-                      </div>
+                      />
                     </div>
                   );
                 })}

@@ -10,6 +10,30 @@ type CurrentUser = {
 
 const roles = new Set(["CUSTOMER", "DOCTOR", "MANAGER", "ADMIN"]);
 
+function tokenExpiry(token: string) {
+  const payload = token.split(".")[1];
+  if (!payload) return null;
+  try {
+    const claims: unknown = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8")
+    );
+    if (
+      isRecord(claims) &&
+      typeof claims.exp === "number" &&
+      Number.isFinite(claims.exp)
+    ) {
+      return claims.exp * 1000;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export async function GET(request: NextRequest) {
   const incomingAuth = request.headers.get("authorization");
   const token = (incomingAuth && incomingAuth.startsWith("Bearer "))
@@ -60,7 +84,10 @@ export async function GET(request: NextRequest) {
       email: data.email,
       role: data.role,
     };
-    return NextResponse.json({ user }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(
+      { user, expiresAt: tokenExpiry(token) },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch {
     return NextResponse.json(
       { message: "Unable to connect to the session service." },

@@ -1,0 +1,1080 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import Workspace from "@/components/common/workspace";
+import PatientQueueTracker from "@/components/patient/patient-queue-tracker";
+import { apiRequest } from "@/lib/api";
+import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
+
+type Session = {
+  sessionId: string;
+  doctorName: string;
+  specialisation: string;
+  sessionDate: string;
+  startTime: string;
+  endTime: string;
+  consultationType: "PHYSICAL" | "ONLINE";
+  roomNumber: string | null;
+  remainingAppointments: number | null;
+  maxAppointments: number | null;
+  feeLkr: number;
+  status: string;
+};
+
+type SessionSearchFilters = {
+  doctor: string;
+  specialisation: string;
+  date: string;
+  rangeDays: number;
+  type: string;
+};
+
+type Appointment = {
+  appointmentId: string;
+  bookingReference: string;
+  sessionId: string;
+  appointmentNumber: number;
+  sessionDate: string;
+  sessionStartTime: string;
+  estimatedConsultationTime: string | null;
+  status: string;
+  paymentStatus: string;
+  consultationFeeLkr: number;
+  doctorName: string;
+  specialisation: string;
+  consultationType: "PHYSICAL" | "ONLINE";
+  roomNumber: string | null;
+  bookedAt?: string | null;
+  checkedInAt?: string | null;
+  arrivedAt?: string | null;
+  consultationStartedAt?: string | null;
+  consultationCompletedAt?: string | null;
+  estimatedConsultationEndTime?: string | null;
+  minutesPerPatient?: number | null;
+  paymentMethod?: string | null;
+};
+
+function parseSpecialisations(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The backend returned invalid specialisation data.");
+  }
+  const names = value.map((item: unknown) => {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      Array.isArray(item) ||
+      !("name" in item) ||
+      typeof item.name !== "string"
+    ) {
+      throw new Error("The backend returned an incomplete specialisation.");
+    }
+    return item.name;
+  });
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
+function addCalendarDays(value: string, days: number) {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return date.toISOString().slice(0, 10);
+}
+
+function isActiveAppointment(appointment: Appointment) {
+  return ["BOOKED", "ARRIVED", "IN_CONSULTATION"].includes(appointment.status);
+}
+
+function canCancel(appointment: Appointment) {
+  if (!appointment.sessionDate) return false;
+  const start = colomboDateTime(
+    appointment.sessionDate,
+    appointment.sessionStartTime || "00:00"
+  );
+  return (
+    start !== null &&
+    Date.now() < start.getTime() - 3 * 60 * 60 * 1000
+  );
+}
+
+function bookingWindow(session: Session): "open" | "closed" | "unknown" {
+  const start = colomboDateTime(session.sessionDate, session.startTime);
+  if (!start) return "unknown";
+  const cutoffMinutes = session.consultationType === "PHYSICAL" ? 60 : 30;
+  return Date.now() >= start.getTime() - cutoffMinutes * 60_000
+    ? "closed"
+    : "open";
+}
+
+function sessionBookingState(
+  session: Session,
+  activeAppointment: Appointment | undefined
+) {
+  if (activeAppointment) {
+    return {
+      label: `Booked · #${activeAppointment.appointmentNumber}`,
+      disabled: true,
+    };
+  }
+  if (session.status !== "OPEN") {
+    return {
+      label:
+        session.status === "COMPLETED"
+          ? "Session completed"
+          : session.status === "CANCELLED"
+            ? "Session cancelled"
+            : "Not available",
+      disabled: true,
+    };
+  }
+  if (session.remainingAppointments === null) {
+    return { label: "Availability unavailable", disabled: true };
+  }
+  if (session.remainingAppointments <= 0) {
+    return { label: "No spots left", disabled: true };
+  }
+  const window = bookingWindow(session);
+  if (window === "unknown") {
+    return { label: "Schedule unavailable", disabled: true };
+  }
+  if (window === "closed") {
+    return { label: "Booking closed", disabled: true };
+  }
+  return { label: "Book this session", disabled: false };
+}
+
+function formatDate(value: string) {
+  const date = new Date(`${value}T12:00:00+05:30`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-LK", {
+    timeZone: "Asia/Colombo",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+function formatTime(value: string) {
+  return value.slice(0, 5);
+}
+
+function formatMoney(value: number) {
+  return new Intl.NumberFormat("en-LK", {
+    style: "currency",
+    currency: "LKR",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function formatEstimatedTime(value: string | null, fallback: string) {
+  if (!value) return fallback;
+  const date = new Date(
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(value)
+      ? `${value}+05:30`
+      : value
+  );
+  if (Number.isNaN(date.getTime())) return fallback;
+  return new Intl.DateTimeFormat("en-LK", {
+    timeZone: "Asia/Colombo",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function formatTimestamp(value: string | null) {
+  return value ? formatEstimatedTime(value, "Not recorded") : "Not recorded";
+}
+
+export default function PatientAppointments() {
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [specialisations, setSpecialisations] = useState<string[]>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState("");
+  const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState("");
+  const [today, setToday] = useState<string | null>(null);
+  const [dateFilter, setDateFilter] = useState("");
+  const [rangeDays, setRangeDays] = useState(7);
+  const [typeFilter, setTypeFilter] = useState("");
+  const [specialisationFilter, setSpecialisationFilter] = useState("");
+  const [doctorFilter, setDoctorFilter] = useState("");
+  const [appliedFilters, setAppliedFilters] = useState<SessionSearchFilters>({
+    doctor: "",
+    specialisation: "",
+    date: "",
+    rangeDays: 7,
+    type: "",
+  });
+  const [lastBooked, setLastBooked] = useState<Appointment | null>(null);
+  const [cancellationTarget, setCancellationTarget] =
+    useState<Appointment | null>(null);
+  const [cancellationReason, setCancellationReason] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [actingAppointmentId, setActingAppointmentId] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const refreshData = useCallback(async () => {
+    setError("");
+    try {
+      const [appointmentRows, sessionRows, specialisationRows] = await Promise.all([
+        apiRequest<Appointment[]>("appointments/me"),
+        apiRequest<Session[]>("sessions"),
+        apiRequest<unknown>("specialisations"),
+      ]);
+      setAppointments(appointmentRows);
+      setSessions(sessionRows);
+      setSpecialisations(parseSpecialisations(specialisationRows));
+      setLastBooked((current) =>
+        current
+          ? appointmentRows.find(
+              (appointment) =>
+                appointment.appointmentId === current.appointmentId
+            ) ?? current
+          : null
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to load appointments."
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      apiRequest<Appointment[]>("appointments/me"),
+      apiRequest<Session[]>("sessions"),
+      apiRequest<unknown>("specialisations"),
+    ])
+      .then(([appointmentRows, sessionRows, specialisationRows]) => {
+        if (!active) return;
+        const currentDate = dateKeyInColombo();
+        setAppointments(appointmentRows);
+        setSessions(sessionRows);
+        setSpecialisations(parseSpecialisations(specialisationRows));
+        setToday(currentDate);
+        setDateFilter((current) => current || currentDate);
+        const requestedSession = new URLSearchParams(window.location.search).get(
+          "sessionId"
+        );
+        if (
+          requestedSession &&
+          sessionRows.some((s) => s.sessionId === requestedSession)
+        ) {
+          setSelectedSessionId(requestedSession);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setError(
+            cause instanceof Error ? cause.message : "Unable to load appointments."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const visibleAppointments = useMemo(() => {
+    if (
+      lastBooked &&
+      !appointments.some(
+        (appointment) =>
+          appointment.appointmentId === lastBooked.appointmentId
+      )
+    ) {
+      return [lastBooked, ...appointments];
+    }
+    return appointments;
+  }, [appointments, lastBooked]);
+
+  const filteredSessions = useMemo(() => {
+    if (!today) return [];
+    const query = appliedFilters.doctor.trim().toLocaleLowerCase();
+    const rangeStart = appliedFilters.date || today;
+    const rangeEnd = addCalendarDays(rangeStart, appliedFilters.rangeDays - 1);
+    return sessions
+      .filter(
+        (session) =>
+          session.sessionDate >= rangeStart && session.sessionDate <= rangeEnd
+      )
+      .filter(
+        (session) =>
+          !appliedFilters.type ||
+          session.consultationType === appliedFilters.type
+      )
+      .filter(
+        (session) =>
+          !appliedFilters.specialisation ||
+          session.specialisation === appliedFilters.specialisation
+      )
+      .filter(
+        (session) =>
+          !query || session.doctorName.toLocaleLowerCase().includes(query)
+      )
+      .sort((a, b) => {
+        const dateOrder = a.sessionDate.localeCompare(b.sessionDate);
+        return dateOrder || a.startTime.localeCompare(b.startTime);
+      });
+  }, [
+    appliedFilters,
+    sessions,
+    today,
+  ]);
+
+  const selectedSession = sessions.find(
+    (session) => session.sessionId === selectedSessionId
+  );
+  const completedCount = visibleAppointments.filter(
+    (appointment) => appointment.status === "COMPLETED"
+  ).length;
+  const pendingPaymentCount = visibleAppointments.filter(
+    (appointment) =>
+      appointment.paymentStatus === "PENDING" &&
+      isActiveAppointment(appointment)
+  ).length;
+  const queueAppointment = visibleAppointments
+    .filter(
+      (appointment) =>
+        appointment.sessionDate === today &&
+        appointment.appointmentNumber > 0 &&
+        isActiveAppointment(appointment)
+    )
+    .sort((a, b) =>
+      a.sessionStartTime.localeCompare(b.sessionStartTime)
+    )[0];
+
+  async function searchSessions() {
+    setSearching(true);
+    setAppliedFilters({
+      doctor: doctorFilter,
+      specialisation: specialisationFilter,
+      date: dateFilter,
+      rangeDays,
+      type: typeFilter,
+    });
+    setSelectedSessionId("");
+    await refreshData();
+    setSearching(false);
+  }
+
+  function clearSessionFilters() {
+    const defaults: SessionSearchFilters = {
+      doctor: "",
+      specialisation: "",
+      date: today ?? "",
+      rangeDays: 7,
+      type: "",
+    };
+    setDoctorFilter("");
+    setSpecialisationFilter("");
+    setDateFilter(today ?? "");
+    setRangeDays(7);
+    setTypeFilter("");
+    setAppliedFilters(defaults);
+    setSelectedSessionId("");
+  }
+
+  async function bookAppointment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setReasonError("");
+    setMessage("");
+
+    if (!selectedSession || selectedSessionId === "") {
+      setError("Choose an available session before confirming your booking.");
+      return;
+    }
+    if (reason.trim().length < 5 || reason.trim().length > 500) {
+      setReasonError("Please enter a reason between 5 and 500 characters.");
+      return;
+    }
+    const existingAppointment = visibleAppointments.find(
+      (appointment) =>
+        appointment.sessionId === selectedSession.sessionId &&
+        isActiveAppointment(appointment)
+    );
+    if (existingAppointment) {
+      setError(
+        `You already have an active appointment (#${existingAppointment.appointmentNumber}) in this session.`
+      );
+      return;
+    }
+    if (sessionBookingState(selectedSession, undefined).disabled) {
+      setError("This session is no longer available for booking.");
+      await refreshData();
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const created = await apiRequest<Appointment>("appointments", {
+        method: "POST",
+        body: JSON.stringify({
+          sessionId: selectedSession.sessionId,
+          reason: reason.trim(),
+        }),
+      });
+      setLastBooked(created);
+      setAppointments((current) => [
+        created,
+        ...current.filter(
+          (appointment) =>
+            appointment.appointmentId !== created.appointmentId
+        ),
+      ]);
+      setMessage(`Appointment booked: ${created.bookingReference}`);
+      setReason("");
+      await refreshData();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to book appointment."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function payAppointment(appointmentId: string) {
+    setError("");
+    setMessage("");
+    setActingAppointmentId(appointmentId);
+    try {
+      await apiRequest(`appointments/${encodeURIComponent(appointmentId)}/payments`, {
+        method: "POST",
+        body: JSON.stringify({ method: "CARD" }),
+      });
+      setMessage("Payment recorded.");
+      await refreshData();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to record payment."
+      );
+    } finally {
+      setActingAppointmentId("");
+    }
+  }
+
+  async function updateAppointment(
+    appointmentId: string,
+    action: "cancel" | "check-in",
+    reason?: string
+  ): Promise<boolean> {
+    setError("");
+    setMessage("");
+    setActingAppointmentId(appointmentId);
+    try {
+      await apiRequest<Appointment>(
+        `appointments/${encodeURIComponent(appointmentId)}/${action}`,
+        {
+          method: "PATCH",
+          ...(action === "cancel"
+            ? { body: JSON.stringify({ reason }) }
+            : {}),
+        }
+      );
+      setMessage(
+        action === "cancel" ? "Appointment cancelled." : "Check-in completed."
+      );
+      await refreshData();
+      return true;
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to update appointment."
+      );
+      return false;
+    } finally {
+      setActingAppointmentId("");
+    }
+  }
+
+  async function confirmCancellation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = cancellationReason.trim();
+    if (!cancellationTarget || !reason) {
+      setError("Enter a reason for cancelling this appointment.");
+      return;
+    }
+
+    if (
+      await updateAppointment(
+        cancellationTarget.appointmentId,
+        "cancel",
+        reason
+      )
+    ) {
+      setCancellationTarget(null);
+      setCancellationReason("");
+    }
+  }
+
+  return (
+    <Workspace
+      role="patient"
+      title="Book a session"
+      description="Find a doctor, confirm your appointment, and follow your queue."
+    >
+      {queueAppointment && (
+        <PatientQueueTracker appointment={queueAppointment} />
+      )}
+
+      {cancellationTarget && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="appointment-cancellation-title"
+        >
+          <form
+            className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+            onSubmit={confirmCancellation}
+          >
+            <div>
+              <h2
+                id="appointment-cancellation-title"
+                className="text-xl font-bold text-slate-900"
+              >
+                Cancel appointment
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                Please tell us why you are cancelling queue #
+                {cancellationTarget.appointmentNumber}. This appointment will
+                remain in your history.
+              </p>
+            </div>
+            <label className="block text-sm font-medium text-slate-700">
+              Reason for cancellation
+              <textarea
+                className="field min-h-28 resize-y"
+                value={cancellationReason}
+                onChange={(event) => setCancellationReason(event.target.value)}
+                maxLength={500}
+                required
+                autoFocus
+              />
+            </label>
+            {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+            <div className="flex flex-wrap justify-end gap-3">
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={actingAppointmentId === cancellationTarget.appointmentId}
+                onClick={() => {
+                  setCancellationTarget(null);
+                  setCancellationReason("");
+                  setError("");
+                }}
+              >
+                Keep appointment
+              </button>
+              <button
+                className="primary-button disabled:cursor-wait disabled:opacity-60"
+                type="submit"
+                disabled={
+                  actingAppointmentId === cancellationTarget.appointmentId ||
+                  !cancellationReason.trim()
+                }
+              >
+                {actingAppointmentId === cancellationTarget.appointmentId
+                  ? "Cancelling…"
+                  : "Confirm cancellation"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <section className="patient-session-search" aria-label="Search sessions">
+        <div className="patient-session-search__heading">
+          <div>
+            <p className="workspace-page-head__eyebrow">LANKA CARE HOSPITAL · COLOMBO</p>
+            <h2>Find a doctor</h2>
+            <p>Choose an available session. All times are shown in Asia/Colombo.</p>
+          </div>
+          <span aria-hidden="true">✚</span>
+        </div>
+        <div className="patient-session-search__filters">
+          <label>
+            Doctor name
+            <input
+              className="field"
+              type="search"
+              placeholder="Search doctors"
+              value={doctorFilter}
+              onChange={(event) => setDoctorFilter(event.target.value)}
+            />
+          </label>
+          <label>
+            Specialisation
+            <select
+              className="field"
+              value={specialisationFilter}
+              onChange={(event) => setSpecialisationFilter(event.target.value)}
+            >
+              <option value="">All specialisations</option>
+              {specialisations.map((specialisation) => (
+                <option key={specialisation} value={specialisation}>
+                  {specialisation}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Date
+            <input
+              className="field"
+              type="date"
+              min={today ?? undefined}
+              value={dateFilter}
+              onChange={(event) => setDateFilter(event.target.value)}
+            />
+          </label>
+          <label>
+            Sessions for
+            <select
+              className="field"
+              value={rangeDays}
+              onChange={(event) => setRangeDays(Number(event.target.value))}
+            >
+              <option value={7}>Next week</option>
+              <option value={14}>Next two weeks</option>
+              <option value={21}>Next three weeks</option>
+              <option value={28}>Next month</option>
+              <option value={35}>Next 5 weeks</option>
+              <option value={42}>Next 6 weeks</option>
+              <option value={49}>Next 7 weeks</option>
+              <option value={56}>Next 8 weeks</option>
+              <option value={63}>Next 9 weeks</option>
+            </select>
+          </label>
+          <label>
+            Session type
+            <select
+              className="field"
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+            >
+              <option value="">All types</option>
+              <option value="PHYSICAL">Physical</option>
+              <option value="ONLINE">Online</option>
+            </select>
+          </label>
+          <button
+            className="primary-button patient-session-search__submit"
+            type="button"
+            onClick={() => void searchSessions()}
+            disabled={loading || searching}
+          >
+            {searching ? "Searching…" : "Search sessions"}
+          </button>
+          <button
+            className="secondary-button patient-session-search__reset"
+            type="button"
+            onClick={clearSessionFilters}
+          >
+            Clear filters
+          </button>
+        </div>
+      </section>
+
+      <div className="patient-booking-layout">
+        <section className="patient-sessions" aria-label="Available sessions">
+          <div className="patient-sessions__heading">
+            <h2>Available sessions</h2>
+            <span>
+              {loading
+                ? "Loading sessions…"
+                : `${filteredSessions.length} session${filteredSessions.length === 1 ? "" : "s"}`}
+            </span>
+          </div>
+
+          {loading && <p className="workspace-empty" role="status">Loading available sessions…</p>}
+          {!loading && !error && filteredSessions.length === 0 && (
+            <p className="workspace-empty">
+              No upcoming sessions match these filters. Try another date or clear the filters.
+            </p>
+          )}
+
+          <div className="patient-session-list">
+            {filteredSessions.map((session) => {
+              const activeAppointment = visibleAppointments.find(
+                (appointment) =>
+                  appointment.sessionId === session.sessionId &&
+                  isActiveAppointment(appointment)
+              );
+              const button = sessionBookingState(session, activeAppointment);
+              const selected = session.sessionId === selectedSessionId;
+
+              return (
+                <article
+                  className={`patient-session-card${selected ? " is-selected" : ""}`}
+                  key={session.sessionId}
+                >
+                  <div className="patient-session-card__heading">
+                    <div>
+                      <p className="patient-session-card__specialisation">
+                        {session.specialisation || "General"}
+                      </p>
+                      <h3>{session.doctorName || "Doctor"}</h3>
+                    </div>
+                    <span className={`patient-session-card__type patient-session-card__type--${session.consultationType.toLowerCase()}`}>
+                      {session.consultationType === "ONLINE" ? "Online" : "Physical"}
+                    </span>
+                  </div>
+
+                  <p className="patient-session-card__when">
+                    {formatDate(session.sessionDate)} · {formatTime(session.startTime)}
+                    {session.endTime ? `–${formatTime(session.endTime)}` : ""}
+                    {session.roomNumber ? ` · Room ${session.roomNumber}` : ""}
+                  </p>
+
+                  <div className="patient-session-card__footer">
+                    <div>
+                      <strong>{formatMoney(session.feeLkr)}</strong>
+                      <span>
+                        {session.remainingAppointments === null
+                          ? "Availability not reported"
+                          : session.maxAppointments === null
+                            ? `${session.remainingAppointments} spots left`
+                            : `${session.remainingAppointments} of ${session.maxAppointments} spots left`}
+                      </span>
+                    </div>
+                    <button
+                      className={`primary-button patient-session-card__book${selected ? " is-selected" : ""}`}
+                      type="button"
+                      disabled={button.disabled || saving}
+                      onClick={() => {
+                        setSelectedSessionId(session.sessionId);
+                        setLastBooked(null);
+                        setMessage("");
+                        setError("");
+                      }}
+                    >
+                      {selected && !button.disabled ? "Selected" : button.label}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        <aside className="patient-booking-panel" aria-label="Confirm booking">
+          {lastBooked ? (
+            <div className="patient-booking-success" role="status">
+              <p className="patient-booking-success__eyebrow">BOOKING CONFIRMED</p>
+              <h2>You&apos;re booked in!</h2>
+              <p className="patient-booking-success__reference">
+                Booking reference <strong>{lastBooked.bookingReference}</strong>
+              </p>
+              <div className="patient-booking-success__number">
+                <span>Your no.</span>
+                <strong>#{lastBooked.appointmentNumber}</strong>
+              </div>
+              <p>
+                Estimated time:{" "}
+                <strong>
+                  {formatEstimatedTime(
+                    lastBooked.estimatedConsultationTime,
+                    formatTime(lastBooked.sessionStartTime)
+                  )}
+                </strong>
+              </p>
+              {lastBooked.consultationType === "PHYSICAL" && lastBooked.roomNumber && (
+                <p>
+                  Room: <strong>{lastBooked.roomNumber}</strong>
+                </p>
+              )}
+              <p className="muted">
+                Your queue number is allocated as soon as the booking is confirmed.
+              </p>
+              {lastBooked.paymentStatus !== "PAID" && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  disabled={actingAppointmentId === lastBooked.appointmentId}
+                  onClick={() => void payAppointment(lastBooked.appointmentId)}
+                >
+                  {actingAppointmentId === lastBooked.appointmentId
+                    ? "Processing payment…"
+                    : `Pay ${formatMoney(lastBooked.consultationFeeLkr)}`}
+                </button>
+              )}
+              <Link className="secondary-button" href="#my-appointments">
+                View my appointments
+              </Link>
+              <button
+                className="patient-booking-success__another"
+                type="button"
+                onClick={() => {
+                  setLastBooked(null);
+                  setSelectedSessionId("");
+                }}
+              >
+                Book another session
+              </button>
+            </div>
+          ) : selectedSession ? (
+            <>
+              <div className="patient-booking-panel__heading">
+                <p>CONFIRM YOUR VISIT</p>
+                <h2>Book: {selectedSession.doctorName}</h2>
+                <span>
+                  {selectedSession.specialisation} · {formatDate(selectedSession.sessionDate)}
+                </span>
+                <span>
+                  {formatTime(selectedSession.startTime)} ·{" "}
+                  {selectedSession.consultationType === "ONLINE" ? "Online" : "Physical"} ·{" "}
+                  {formatMoney(selectedSession.feeLkr)}
+                </span>
+              </div>
+              <form className="patient-booking-form" onSubmit={bookAppointment}>
+                <label htmlFor="patient-booking-reason">Reason for visit</label>
+                <textarea
+                  id="patient-booking-reason"
+                  className="field"
+                  rows={4}
+                  minLength={5}
+                  maxLength={500}
+                  value={reason}
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    if (reasonError) setReasonError("");
+                  }}
+                  aria-invalid={Boolean(reasonError) || undefined}
+                  required
+                />
+                {reasonError && (
+                  <p className="text-xs font-medium text-red-700" role="alert">
+                    {reasonError}
+                  </p>
+                )}
+                <p className="patient-booking-form__hint">
+                  Your queue number is allocated as soon as you confirm.
+                </p>
+                <button
+                  className="primary-button"
+                  type="submit"
+                  disabled={saving}
+                >
+                  {saving ? "Confirming booking…" : "Confirm my booking"}
+                </button>
+                <button
+                  className="patient-booking-form__cancel"
+                  type="button"
+                  onClick={() => {
+                    setSelectedSessionId("");
+                    setReason("");
+                  }}
+                  disabled={saving}
+                >
+                  Choose another session
+                </button>
+              </form>
+            </>
+          ) : (
+            <div className="patient-booking-panel__empty">
+              <span aria-hidden="true">✚</span>
+              <h2>Choose a session</h2>
+              <p>Select an available doctor session to review the details and book.</p>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {message && <p role="status" className="workspace-inline-success">{message}</p>}
+      {error && <p role="alert" className="workspace-inline-error">{error}</p>}
+
+      <section id="my-appointments" className="patient-appointment-history">
+        <div className="patient-appointment-history__heading">
+          <div>
+            <p className="workspace-page-head__eyebrow">YOUR VISITS</p>
+            <h2>My appointments</h2>
+          </div>
+          <div className="patient-appointment-history__stats">
+            <span>{visibleAppointments.length} total</span>
+            <span>{completedCount} completed</span>
+            <span>{pendingPaymentCount} pending payment</span>
+          </div>
+        </div>
+
+        {loading && <p role="status" className="muted">Loading appointments…</p>}
+        {!loading && !error && visibleAppointments.length === 0 && (
+          <p className="workspace-empty">Your bookings will appear here after you confirm a session.</p>
+        )}
+        <div className="patient-appointment-list">
+          {visibleAppointments.map((appointment) => (
+            <article className="patient-appointment-card" key={appointment.appointmentId}>
+              <div className="patient-appointment-card__main">
+                <div>
+                  <p className="patient-appointment-card__specialisation">
+                    {appointment.specialisation}
+                  </p>
+                  <h3>{appointment.doctorName}</h3>
+                  <p>
+                    {formatDate(appointment.sessionDate)} ·{" "}
+                    {formatTime(appointment.sessionStartTime)}
+                    {appointment.roomNumber
+                      ? ` · Room ${appointment.roomNumber}`
+                      : appointment.consultationType === "ONLINE"
+                        ? " · Online"
+                        : ""}
+                  </p>
+                </div>
+                <div className="patient-appointment-card__reference">
+                  <span>{appointment.bookingReference}</span>
+                  <strong>Queue #{appointment.appointmentNumber}</strong>
+                  <span>{formatMoney(appointment.consultationFeeLkr)}</span>
+                </div>
+              </div>
+              <div className="patient-appointment-card__status">
+                <span className="workspace-status" data-status={appointment.status}>
+                  {appointment.status.replaceAll("_", " ")}
+                </span>
+                <span className="patient-appointment-card__payment">
+                  Payment: {appointment.paymentStatus.replaceAll("_", " ")}
+                  {appointment.paymentMethod
+                    ? ` · ${appointment.paymentMethod.replaceAll("_", " ")}`
+                    : ""}
+                </span>
+              </div>
+              <dl className="patient-appointment-card__details">
+                <div>
+                  <dt>Allocated slot</dt>
+                  <dd>
+                    {appointment.estimatedConsultationTime
+                      ? formatEstimatedTime(
+                          appointment.estimatedConsultationTime,
+                          "Not allocated"
+                        )
+                      : "Not allocated"}
+                    {appointment.estimatedConsultationEndTime
+                      ? ` – ${formatEstimatedTime(
+                          appointment.estimatedConsultationEndTime,
+                          ""
+                        )}`
+                      : ""}
+                  </dd>
+                </div>
+                {appointment.minutesPerPatient != null && (
+                  <div>
+                    <dt>Consultation length</dt>
+                    <dd>{appointment.minutesPerPatient} minutes</dd>
+                  </div>
+                )}
+                {appointment.bookedAt && (
+                  <div>
+                    <dt>Booked</dt>
+                    <dd>{formatTimestamp(appointment.bookedAt)}</dd>
+                  </div>
+                )}
+                {(appointment.checkedInAt || appointment.arrivedAt) && (
+                  <div>
+                    <dt>Checked in</dt>
+                    <dd>
+                      {formatTimestamp(
+                        appointment.checkedInAt ?? appointment.arrivedAt ?? null
+                      )}
+                    </dd>
+                  </div>
+                )}
+                {appointment.consultationStartedAt && (
+                  <div>
+                    <dt>Consultation started</dt>
+                    <dd>{formatTimestamp(appointment.consultationStartedAt)}</dd>
+                  </div>
+                )}
+                {appointment.consultationCompletedAt && (
+                  <div>
+                    <dt>Consultation completed</dt>
+                    <dd>{formatTimestamp(appointment.consultationCompletedAt)}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="patient-appointment-card__actions">
+                {appointment.paymentStatus === "PENDING" &&
+                  ["BOOKED", "ARRIVED"].includes(appointment.status) && (
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={actingAppointmentId === appointment.appointmentId}
+                      onClick={() => void payAppointment(appointment.appointmentId)}
+                    >
+                      {actingAppointmentId === appointment.appointmentId
+                        ? "Processing…"
+                        : "Pay now"}
+                    </button>
+                  )}
+                {appointment.consultationType === "PHYSICAL" &&
+                  appointment.status === "BOOKED" &&
+                  appointment.paymentStatus === "PAID" && (
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={actingAppointmentId === appointment.appointmentId}
+                      onClick={() =>
+                        void updateAppointment(appointment.appointmentId, "check-in")
+                      }
+                    >
+                      Check in
+                    </button>
+                  )}
+                {appointment.status === "BOOKED" &&
+                  appointment.paymentStatus === "PENDING" &&
+                  canCancel(appointment) && (
+                    <button
+                      className="patient-appointment-card__cancel"
+                      type="button"
+                      disabled={actingAppointmentId === appointment.appointmentId}
+                      onClick={() => {
+                        setCancellationTarget(appointment);
+                        setCancellationReason("");
+                      }}
+                    >
+                      Cancel appointment
+                    </button>
+                  )}
+                {appointment.status === "BOOKED" &&
+                  appointment.paymentStatus === "PENDING" &&
+                  !canCancel(appointment) && (
+                    <span className="text-xs text-slate-500">
+                      Cancellation closes 3 hours before the session.
+                    </span>
+                  )}
+                {appointment.status === "BOOKED" &&
+                  appointment.paymentStatus === "PAID" && (
+                    <span className="text-xs text-slate-500">
+                      Paid appointments cannot be cancelled online.
+                    </span>
+                  )}
+                {(appointment.status === "IN_CONSULTATION" ||
+                  appointment.status === "COMPLETED") && (
+                  <Link
+                    className="secondary-button"
+                    href={`/consultation?appointmentId=${encodeURIComponent(appointment.appointmentId)}`}
+                  >
+                    {appointment.consultationType === "ONLINE" &&
+                    appointment.status === "IN_CONSULTATION"
+                      ? "Join online consultation"
+                      : "Open consultation"}
+                  </Link>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    </Workspace>
+  );
+}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Workspace from "@/components/common/workspace";
+import AdminStaffManagement from "@/components/admin/admin-staff-management";
 import { apiRequest } from "@/lib/api";
 
 type Specialisation = {
@@ -252,6 +253,8 @@ export default function AdminUsers() {
             <li>Use the deployed HTTPS site; do not send passwords through email, chat, or logs.</li>
           </ul>
         </section>
+
+        <AdminStaffManagement />
       </div>
     </Workspace>
   );
