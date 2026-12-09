@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
+import Pagination, { usePagination } from "@/components/common/pagination";
 
 type RoomType = "CONSULTATION" | "PROCEDURE" | "OTHER";
 
@@ -168,6 +169,7 @@ export default function ManagerRooms() {
       .toLocaleLowerCase()
       .includes(search.trim().toLocaleLowerCase())
   );
+  const roomPage = usePagination(visibleRooms, 10);
 
   return (
     <div className="space-y-6">
@@ -297,7 +299,7 @@ export default function ManagerRooms() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRooms.map((room) => (
+                  {roomPage.pageItems.map((room) => (
                     <tr key={room.id}>
                       <td className="workspace-table__primary">{room.roomNumber}</td>
                       <td>{room.name}</td>
@@ -347,6 +349,7 @@ export default function ManagerRooms() {
             {visibleRooms.length === 0 && (
               <p className="workspace-empty">No rooms match this search.</p>
             )}
+            <Pagination page={roomPage.page} totalPages={roomPage.totalPages} onChange={roomPage.setPage} />
           </>
         )}
       </section>

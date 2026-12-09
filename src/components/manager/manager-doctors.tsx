@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
+import Pagination, { usePagination } from "@/components/common/pagination";
 
 type Doctor = {
   doctorId: string;
@@ -183,6 +184,7 @@ export default function ManagerDoctors() {
       .toLocaleLowerCase()
       .includes(search.trim().toLocaleLowerCase())
   );
+  const doctorPage = usePagination(visibleDoctors, 10);
 
   function updateForm<K extends keyof DoctorForm>(key: K, value: DoctorForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -467,7 +469,7 @@ export default function ManagerDoctors() {
               <table className="workspace-table">
                 <thead><tr><th>Doctor</th><th>Registration</th><th>Specialisation</th><th>Qualification</th><th>Fee</th><th>Availability</th><th>Actions</th></tr></thead>
                 <tbody>
-                  {visibleDoctors.map((doctor) => (
+                  {doctorPage.pageItems.map((doctor) => (
                     <tr key={doctor.doctorId}>
                       <td>{doctor.firstName} {doctor.lastName}</td>
                       <td>{doctor.registrationNumber}</td>
@@ -489,6 +491,7 @@ export default function ManagerDoctors() {
               </table>
             </div>
             {visibleDoctors.length === 0 && <p className="workspace-empty">No doctors match this search.</p>}
+            <Pagination page={doctorPage.page} totalPages={doctorPage.totalPages} onChange={doctorPage.setPage} />
           </>
         )}
       </section>

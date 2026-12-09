@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
+import SearchableSelect from "@/components/common/searchable-select";
 import { dateKeyInColombo } from "@/lib/dates";
 
 type Doctor = { doctorId: string; firstName: string; lastName: string };
@@ -303,6 +304,10 @@ export default function ManagerSessionManagement() {
     event.preventDefault();
     setError("");
     setMessage("");
+    if (!form.doctorId) {
+      setError("Select a doctor for this session.");
+      return;
+    }
     if (form.endTime <= form.startTime) {
       setError("The session end time must be after its start time.");
       return;
@@ -450,12 +455,18 @@ export default function ManagerSessionManagement() {
           <p className="mt-1 text-sm text-slate-500">The backend enforces room conflicts, clinic hours, capacity, and booking rules.</p>
         </div>
         <form className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" onSubmit={saveSession}>
-          <label className="text-sm font-medium">Doctor
-            <select className="field" value={form.doctorId} onChange={(event) => changeForm("doctorId", event.target.value)} required>
-              <option value="">Select doctor</option>
-              {doctors.map((doctor) => <option key={doctor.doctorId} value={doctor.doctorId}>{doctor.firstName} {doctor.lastName}</option>)}
-            </select>
-          </label>
+          <SearchableSelect
+            label="Doctor"
+            value={form.doctorId}
+            onChange={(next) => changeForm("doctorId", next)}
+            placeholder="Select doctor"
+            searchPlaceholder="Search doctors by name…"
+            required
+            options={doctors.map((doctor) => ({
+              value: doctor.doctorId,
+              label: `${doctor.firstName} ${doctor.lastName}`,
+            }))}
+          />
           <label className="text-sm font-medium">Consultation type
             <select className="field" value={form.consultationType} onChange={(event) => changeForm("consultationType", event.target.value === "ONLINE" ? "ONLINE" : "PHYSICAL")}>
               <option value="PHYSICAL">Physical</option>
@@ -463,12 +474,20 @@ export default function ManagerSessionManagement() {
             </select>
           </label>
           {form.consultationType === "PHYSICAL" && (
-            <label className="text-sm font-medium">Room
-              <select className="field" value={form.roomId} onChange={(event) => changeForm("roomId", event.target.value)} required>
-                <option value="">Select room</option>
-                {rooms.filter((room) => room.active).map((room) => <option key={room.id} value={room.id}>{room.roomNumber} · {room.name}</option>)}
-              </select>
-            </label>
+            <SearchableSelect
+              label="Room"
+              value={form.roomId}
+              onChange={(next) => changeForm("roomId", next)}
+              placeholder="Select room"
+              searchPlaceholder="Search rooms…"
+              required
+              options={rooms
+                .filter((room) => room.active)
+                .map((room) => ({
+                  value: room.id,
+                  label: `${room.roomNumber} · ${room.name}`,
+                }))}
+            />
           )}
           <label className="text-sm font-medium">Date
             <input className="field" type="date" value={form.sessionDate} min={initialDate} onChange={(event) => changeForm("sessionDate", event.target.value)} required />

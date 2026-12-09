@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Workspace from "@/components/common/workspace";
+import Pagination, { usePagination } from "@/components/common/pagination";
 import { dateKeyInColombo } from "@/lib/dates";
 import { apiRequest } from "@/lib/api";
 import { connectStompSubscriptions } from "@/lib/stomp-client";
@@ -255,6 +256,13 @@ export default function DoctorConsole() {
 
   const queue =
     queueResult?.sessionId === selectedSessionId ? queueResult.queue : null;
+  const queuePage = usePagination(queue?.appointments ?? [], 10);
+
+  useEffect(() => {
+    queuePage.setPage(1);
+    // Reset to the first page whenever a different session's queue is shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSessionId]);
   const queueError =
     queueResult?.sessionId === selectedSessionId ? queueResult.error : "";
   const queueLoading =
@@ -529,7 +537,7 @@ export default function DoctorConsole() {
                 </tr>
               </thead>
               <tbody>
-                {queue.appointments.map((appointment) => (
+                {queuePage.pageItems.map((appointment) => (
                   <tr key={appointment.appointmentId}>
                     <td className="workspace-table__primary">#{appointment.appointmentNumber}</td>
                     <td className="workspace-table__primary">{appointment.patientName}</td>
@@ -636,6 +644,11 @@ export default function DoctorConsole() {
             {queue.appointments.length === 0 && (
               <p className="workspace-empty">No patients have booked this session yet.</p>
             )}
+            <Pagination
+              page={queuePage.page}
+              totalPages={queuePage.totalPages}
+              onChange={queuePage.setPage}
+            />
           </div>
         )}
       </section>

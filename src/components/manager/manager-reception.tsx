@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
+import Pagination, { usePagination } from "@/components/common/pagination";
 import { dateKeyInColombo } from "@/lib/dates";
 
 type ReceptionAppointment = {
@@ -209,6 +210,8 @@ export default function ManagerReception() {
     });
   }, [appointments, searchQuery]);
 
+  const appointmentPage = usePagination(visibleAppointments, 10);
+
   async function refresh() {
     setLoading(true);
     setError("");
@@ -378,7 +381,7 @@ export default function ManagerReception() {
               <table className="workspace-table">
                 <thead><tr><th>Queue</th><th>Patient</th><th>Doctor</th><th>Time / type</th><th>Status</th><th>Payment</th><th>Fee</th><th>Actions</th></tr></thead>
                 <tbody>
-                  {visibleAppointments.map((appointment) => (
+                  {appointmentPage.pageItems.map((appointment) => (
                     <tr key={appointment.appointmentId}>
                       <td>{appointment.appointmentNumber ? `#${appointment.appointmentNumber}` : bookingReference(appointment.bookingReference)}</td>
                       <td>{appointment.patientName}</td>
@@ -413,6 +416,11 @@ export default function ManagerReception() {
                   : "No appointments match your search."}
               </p>
             )}
+            <Pagination
+              page={appointmentPage.page}
+              totalPages={appointmentPage.totalPages}
+              onChange={appointmentPage.setPage}
+            />
           </>
         )}
       </section>

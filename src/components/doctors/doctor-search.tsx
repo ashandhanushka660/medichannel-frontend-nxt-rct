@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api";
+import Pagination, { usePagination } from "@/components/common/pagination";
 import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
 import { connectStompSubscriptions } from "@/lib/stomp-client";
 
@@ -10,6 +11,8 @@ type Doctor = {
   id: string;
   fullName: string;
   qualifications: string | null;
+  specialisation: string;
+  feeLkr: number | null;
   available: boolean;
 };
 
@@ -91,6 +94,8 @@ function parseDoctors(value: unknown): Doctor[] {
         .filter((name): name is string => typeof name === "string" && !!name)
         .join(" "),
       qualifications: optionalString(item.qualification),
+      specialisation: optionalString(item.specialisation) ?? "General",
+      feeLkr: optionalNumber(item.consultationFee),
       available: item.available === true,
     };
   });
@@ -361,11 +366,60 @@ export default function DoctorSearch() {
     (session) => session.sessionDate <= weekEnd
   );
   const showingNextAvailable = !appliedFilters.date && thisWeekSessions.length === 0;
-  const visibleSessions = (
+  const visibleSessions =
     appliedFilters.date || showingNextAvailable
       ? matchingFutureSessions
-      : thisWeekSessions
-  ).slice(0, 8);
+      : thisWeekSessions;
+
+  const bookableDoctorNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const session of sessions) {
+      const doctor = doctorByName.get(session.doctorName.toLocaleLowerCase());
+      if (doctor && isBookable(session, doctor)) {
+        names.add(doctor.fullName.toLocaleLowerCase());
+      }
+    }
+    return names;
+  }, [doctorByName, sessions]);
+
+  const filteredDoctors = useMemo(() => {
+    if (!today) return [];
+    const query = appliedFilters.doctor.trim().toLocaleLowerCase();
+    return doctors
+      .filter(
+        (doctor) =>
+          !query || doctor.fullName.toLocaleLowerCase().includes(query)
+      )
+      .filter(
+        (doctor) =>
+          !appliedFilters.specialisation ||
+          doctor.specialisation === appliedFilters.specialisation
+      )
+      .filter((doctor) => {
+        if (!appliedFilters.availability) return true;
+        const hasBookableSession = bookableDoctorNames.has(
+          doctor.fullName.toLocaleLowerCase()
+        );
+        return appliedFilters.availability === "AVAILABLE"
+          ? hasBookableSession
+          : !hasBookableSession;
+      })
+      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+  }, [appliedFilters, bookableDoctorNames, doctors, today]);
+
+  const doctorPage = usePagination(filteredDoctors, 12);
+  const sessionPage = usePagination(visibleSessions, 10);
+
+  const doctorSessions = useMemo(() => {
+    const map = new Map<string, Session[]>();
+    for (const session of matchingFutureSessions) {
+      const key = session.doctorName.toLocaleLowerCase();
+      const list = map.get(key) ?? [];
+      list.push(session);
+      map.set(key, list);
+    }
+    return map;
+  }, [matchingFutureSessions]);
   const isGuest =
     viewerRole === "GUEST" ||
     viewerRole === "UNKNOWN" ||
@@ -586,6 +640,94 @@ export default function DoctorSearch() {
         </div>
       </section>
 
+      <section className="guest-doctor-list" aria-label="Hospital doctors">
+        <div className="guest-doctor-list__heading">
+          <div>
+            <h2>Hospital doctors</h2>
+            <p>Every published doctor, whether or not they have an upcoming session.</p>
+          </div>
+          <span>
+            {loading
+              ? "Loading doctors…"
+              : `${filteredDoctors.length} of ${doctors.length} doctors`}
+          </span>
+        </div>
+        {!loading && filteredDoctors.length === 0 && (
+          <p className="guest-session-results__empty">
+            No doctors match these filters. Try another name or specialisation.
+          </p>
+        )}
+        <div className="guest-doctor-grid">
+          {doctorPage.pageItems.map((doctor) => {
+            const upcoming = doctorSessions.get(
+              doctor.fullName.toLocaleLowerCase()
+            );
+            const nextSession = upcoming?.[0];
+            return (
+              <article className="guest-doctor-card" key={doctor.id}>
+                <div className="guest-doctor-card__top">
+                  <div>
+                    <h3>{doctor.fullName}</h3>
+                    <p>{doctor.specialisation}</p>
+                    {doctor.qualifications && (
+                      <span>{doctor.qualifications}</span>
+                    )}
+                  </div>
+                  <span
+                    className={`guest-session-badge${
+                      doctor.available
+                        ? " guest-session-badge--available"
+                        : " guest-session-badge--unavailable"
+                    }`}
+                  >
+                    {doctor.available ? "AVAILABLE" : "UNAVAILABLE"}
+                  </span>
+                </div>
+                <dl className="guest-doctor-card__details">
+                  <div>
+                    <dt>Consultation fee</dt>
+                    <dd>{formatMoney(doctor.feeLkr)}</dd>
+                  </div>
+                  <div>
+                    <dt>Upcoming sessions</dt>
+                    <dd>{upcoming?.length ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt>Next session</dt>
+                    <dd>
+                      {nextSession
+                        ? `${formatSessionDate(nextSession.sessionDate)} · ${formatTime(nextSession.startTime)}`
+                        : "No open session"}
+                    </dd>
+                  </div>
+                </dl>
+                {nextSession && isBookable(nextSession, doctor) ? (
+                  <Link
+                    className="guest-doctor-card__action"
+                    href={
+                      isGuest
+                        ? `/login?returnTo=${encodeURIComponent(`/appointments?sessionId=${nextSession.sessionId}`)}`
+                        : `/appointments?sessionId=${encodeURIComponent(nextSession.sessionId)}`
+                    }
+                  >
+                    Book next session
+                  </Link>
+                ) : (
+                  <span className="guest-doctor-card__action guest-doctor-card__action--muted">
+                    No bookable session
+                  </span>
+                )}
+              </article>
+            );
+          })}
+        </div>
+        <Pagination
+          page={doctorPage.page}
+          totalPages={doctorPage.totalPages}
+          onChange={doctorPage.setPage}
+        />
+      </section>
+
       <section className="guest-session-results" aria-label="Upcoming sessions">
         <div className="guest-session-results__heading">
           <div>
@@ -597,7 +739,7 @@ export default function DoctorSearch() {
             <p>Availability updates automatically after a booking or cancellation.</p>
           </div>
           <div className="guest-session-results__meta">
-            <span>{loading ? "Loading sessions…" : `Loaded ${visibleSessions.length} sessions`}</span>
+            <span>{loading ? "Loading sessions…" : `${matchingFutureSessions.length} sessions`}</span>
             {refreshedAt && <span>Updated {refreshedAt}</span>}
           </div>
         </div>
@@ -613,7 +755,7 @@ export default function DoctorSearch() {
         )}
 
         <div className="guest-session-list">
-          {visibleSessions.map((session) => {
+          {sessionPage.pageItems.map((session) => {
             const doctor = doctorByName.get(session.doctorName.toLocaleLowerCase());
             const available = isBookable(session, doctor);
             const bookingCutoff = bookingClosesAt(session);
@@ -732,6 +874,11 @@ export default function DoctorSearch() {
             );
           })}
         </div>
+        <Pagination
+          page={sessionPage.page}
+          totalPages={sessionPage.totalPages}
+          onChange={sessionPage.setPage}
+        />
       </section>
     </div>
   );

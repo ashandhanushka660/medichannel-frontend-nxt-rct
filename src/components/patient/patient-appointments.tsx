@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Workspace from "@/components/common/workspace";
+import Pagination, { usePagination } from "@/components/common/pagination";
 import PatientQueueTracker from "@/components/patient/patient-queue-tracker";
 import { apiRequest } from "@/lib/api";
 import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
@@ -209,6 +210,7 @@ export default function PatientAppointments() {
     type: "",
   });
   const [lastBooked, setLastBooked] = useState<Appointment | null>(null);
+  const [historySearch, setHistorySearch] = useState("");
   const [cancellationTarget, setCancellationTarget] =
     useState<Appointment | null>(null);
   const [cancellationReason, setCancellationReason] = useState("");
@@ -299,6 +301,18 @@ export default function PatientAppointments() {
     return appointments;
   }, [appointments, lastBooked]);
 
+  const filteredAppointments = useMemo(() => {
+    const needle = historySearch.trim().toLocaleLowerCase();
+    if (!needle) return visibleAppointments;
+    return visibleAppointments.filter((appointment) =>
+      `${appointment.doctorName} ${appointment.specialisation} ${appointment.status} ${appointment.bookingReference}`
+        .toLocaleLowerCase()
+        .includes(needle)
+    );
+  }, [historySearch, visibleAppointments]);
+
+  const historyPage = usePagination(filteredAppointments, 10);
+
   const filteredSessions = useMemo(() => {
     if (!today) return [];
     const query = appliedFilters.doctor.trim().toLocaleLowerCase();
@@ -332,6 +346,8 @@ export default function PatientAppointments() {
     sessions,
     today,
   ]);
+
+  const sessionPage = usePagination(filteredSessions, 10);
 
   const selectedSession = sessions.find(
     (session) => session.sessionId === selectedSessionId
@@ -728,7 +744,7 @@ export default function PatientAppointments() {
           )}
 
           <div className="patient-session-list">
-            {filteredSessions.map((session) => {
+            {sessionPage.pageItems.map((session) => {
               const activeAppointment = visibleAppointments.find(
                 (appointment) =>
                   appointment.sessionId === session.sessionId &&
@@ -789,6 +805,11 @@ export default function PatientAppointments() {
               );
             })}
           </div>
+          <Pagination
+            page={sessionPage.page}
+            totalPages={sessionPage.totalPages}
+            onChange={sessionPage.setPage}
+          />
         </section>
 
         <aside className="patient-booking-panel" aria-label="Confirm booking">
@@ -923,10 +944,22 @@ export default function PatientAppointments() {
             <p className="workspace-page-head__eyebrow">YOUR VISITS</p>
             <h2>My appointments</h2>
           </div>
-          <div className="patient-appointment-history__stats">
-            <span>{visibleAppointments.length} total</span>
-            <span>{completedCount} completed</span>
-            <span>{pendingPaymentCount} pending payment</span>
+          <div className="patient-appointment-history__controls">
+            <label className="patient-appointment-history__search">
+              <span className="sr-only">Search appointments</span>
+              <input
+                className="field"
+                type="search"
+                placeholder="Search your appointments"
+                value={historySearch}
+                onChange={(event) => setHistorySearch(event.target.value)}
+              />
+            </label>
+            <div className="patient-appointment-history__stats">
+              <span>{visibleAppointments.length} total</span>
+              <span>{completedCount} completed</span>
+              <span>{pendingPaymentCount} pending payment</span>
+            </div>
           </div>
         </div>
 
@@ -934,8 +967,11 @@ export default function PatientAppointments() {
         {!loading && !error && visibleAppointments.length === 0 && (
           <p className="workspace-empty">Your bookings will appear here after you confirm a session.</p>
         )}
+        {!loading && !error && visibleAppointments.length > 0 && filteredAppointments.length === 0 && (
+          <p className="workspace-empty">No appointments match this search.</p>
+        )}
         <div className="patient-appointment-list">
-          {visibleAppointments.map((appointment) => (
+          {historyPage.pageItems.map((appointment) => (
             <article className="patient-appointment-card" key={appointment.appointmentId}>
               <div className="patient-appointment-card__main">
                 <div>
@@ -1095,6 +1131,11 @@ export default function PatientAppointments() {
             </article>
           ))}
         </div>
+        <Pagination
+          page={historyPage.page}
+          totalPages={historyPage.totalPages}
+          onChange={historyPage.setPage}
+        />
       </section>
     </Workspace>
   );

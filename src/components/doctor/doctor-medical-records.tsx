@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ApiError, apiRequest } from "@/lib/api";
+import Pagination, { usePagination } from "@/components/common/pagination";
 import {
   EMPTY_SUMMARY_FORM,
   parseConsultationSummary,
@@ -111,6 +112,7 @@ function parseErrorMessage(cause: unknown, fallback: string) {
 export function DoctorMedicalRecords({ view }: { view: "past" | "notes" }) {
   const [appointments, setAppointments] = useState<DoctorAppointment[]>([]);
   const [selectedPatientKey, setSelectedPatientKey] = useState("");
+  const [historySearch, setHistorySearch] = useState("");
   const [selectedAppointmentId, setSelectedAppointmentId] = useState("");
   const [summary, setSummary] = useState<ConsultationSummary | null>(null);
   const [summaryAppointmentId, setSummaryAppointmentId] = useState("");
@@ -357,6 +359,19 @@ export function DoctorMedicalRecords({ view }: { view: "past" | "notes" }) {
     [appointments]
   );
 
+  const filteredHistoryAppointments = useMemo(() => {
+    const needle = historySearch.trim().toLocaleLowerCase();
+    if (!needle) return historyAppointments;
+    return historyAppointments.filter((appointment) =>
+      `${appointment.patientName} ${appointment.appointmentNumber ?? ""} ${appointment.bookingReference} ${appointment.status} ${appointment.consultationType}`
+        .toLocaleLowerCase()
+        .includes(needle)
+    );
+  }, [historyAppointments, historySearch]);
+
+  const historyPage = usePagination(filteredHistoryAppointments, 10);
+  const patientPage = usePagination(patients, 10);
+
   if (view === "past") {
     return (
       <section className="doctor-records">
@@ -365,14 +380,26 @@ export function DoctorMedicalRecords({ view }: { view: "past" | "notes" }) {
             <h2>Past consultations &amp; appointment history</h2>
             <p>Review completed visits, cancellations, and recorded no-shows.</p>
           </div>
-          <span>{historyAppointments.length} records</span>
+          <label className="doctor-records__search">
+            <span className="sr-only">Search appointment history</span>
+            <input
+              className="field"
+              type="search"
+              placeholder="Search patient, # or reference"
+              value={historySearch}
+              onChange={(event) => setHistorySearch(event.target.value)}
+            />
+          </label>
         </header>
         {listLoading && <p className="workspace-empty" role="status">Loading appointment history…</p>}
         {listError && <p className="workspace-inline-error" role="alert">{listError}</p>}
         {!listLoading && !listError && historyAppointments.length === 0 && (
           <p className="workspace-empty">No past consultations or closed appointments were found.</p>
         )}
-        {historyAppointments.length > 0 && (
+        {!listLoading && !listError && historyAppointments.length > 0 && filteredHistoryAppointments.length === 0 && (
+          <p className="workspace-empty">No records match this search.</p>
+        )}
+        {filteredHistoryAppointments.length > 0 && (
           <div className="workspace-table-wrap">
             <table className="workspace-table doctor-records__table">
               <thead>
@@ -387,7 +414,7 @@ export function DoctorMedicalRecords({ view }: { view: "past" | "notes" }) {
                 </tr>
               </thead>
               <tbody>
-                {historyAppointments.map((appointment) => (
+                {historyPage.pageItems.map((appointment) => (
                   <tr key={appointment.appointmentId}>
                     <td>
                       {formatSessionDate(appointment.sessionDate)}
@@ -431,6 +458,11 @@ export function DoctorMedicalRecords({ view }: { view: "past" | "notes" }) {
             </table>
           </div>
         )}
+        <Pagination
+          page={historyPage.page}
+          totalPages={historyPage.totalPages}
+          onChange={historyPage.setPage}
+        />
       </section>
     );
   }
@@ -615,7 +647,7 @@ export function DoctorMedicalRecords({ view }: { view: "past" | "notes" }) {
         <p>Select a patient, then choose the appointment number to retrieve that note.</p>
         {listLoading && <p role="status" className="muted">Loading patients…</p>}
         <div className="doctor-notes__patient-list" role="radiogroup" aria-label="Select a patient">
-          {patients.map((patient) => (
+          {patientPage.pageItems.map((patient) => (
             <label
               className={`doctor-notes__patient-option${patient.key === selectedPatientKey ? " is-selected" : ""}`}
               key={patient.key}
@@ -637,6 +669,11 @@ export function DoctorMedicalRecords({ view }: { view: "past" | "notes" }) {
             </label>
           ))}
         </div>
+        <Pagination
+          page={patientPage.page}
+          totalPages={patientPage.totalPages}
+          onChange={patientPage.setPage}
+        />
       </aside>
     </div>
   );

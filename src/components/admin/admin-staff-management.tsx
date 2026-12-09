@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
+import Pagination, { usePagination } from "@/components/common/pagination";
 
 type StaffUser = {
   userId: string;
@@ -229,6 +230,7 @@ export default function AdminStaffManagement() {
       .toLocaleLowerCase()
       .includes(search.trim().toLocaleLowerCase())
   );
+  const userPage = usePagination(visibleUsers, 10);
 
   return (
     <div className="space-y-6">
@@ -303,7 +305,7 @@ export default function AdminStaffManagement() {
               <table className="workspace-table">
                 <thead><tr><th>Email</th><th>Role</th><th>Account status</th><th>Login lock</th><th>Last login</th><th>Created</th><th>Actions</th></tr></thead>
                 <tbody>
-                  {visibleUsers.map((user) => {
+                  {userPage.pageItems.map((user) => {
                     const locked = Boolean(user.lockedUntil);
                     return (
                       <tr key={user.userId}>
@@ -339,6 +341,11 @@ export default function AdminStaffManagement() {
               </table>
             </div>
             {visibleUsers.length === 0 && <p className="workspace-empty">No staff accounts match this search.</p>}
+            <Pagination
+              page={userPage.page}
+              totalPages={userPage.totalPages}
+              onChange={userPage.setPage}
+            />
           </>
         )}
       </section>

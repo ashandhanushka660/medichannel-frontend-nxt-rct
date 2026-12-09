@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "@/lib/api";
+import Pagination, { usePagination } from "@/components/common/pagination";
 import { colomboWeekRange, dateKeyInColombo } from "@/lib/dates";
 import { connectStompSubscriptions } from "@/lib/stomp-client";
 
@@ -170,6 +171,7 @@ export default function ManagerDashboardContent() {
   const [sessions, setSessions] = useState<ManagerSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const sessionPage = usePagination(sessions, 10);
 
   const loadDashboard = useCallback(async () => {
     const today = dateKeyInColombo();
@@ -435,7 +437,7 @@ export default function ManagerDashboardContent() {
               </tr>
             </thead>
             <tbody>
-              {sessions.map((session) => (
+              {sessionPage.pageItems.map((session) => (
                 <tr key={session.sessionId}>
                   <td>
                     <span className="workspace-table__primary">
@@ -487,6 +489,11 @@ export default function ManagerDashboardContent() {
           {loading && sessions.length === 0 && (
             <p className="workspace-empty" role="status">Loading today’s sessions…</p>
           )}
+          <Pagination
+            page={sessionPage.page}
+            totalPages={sessionPage.totalPages}
+            onChange={sessionPage.setPage}
+          />
         </div>
       </section>
     </div>
