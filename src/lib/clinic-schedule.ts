@@ -6,11 +6,11 @@ export const CLINIC_SLOTS: Array<{
   start: string;
   end: string;
 }> = [
-  { key: "MORNING", label: "Morning", start: "07:00", end: "11:30" },
-  { key: "EVENING", label: "Afternoon", start: "12:30", end: "15:00" },
+  { key: "MORNING", label: "Morning", start: "07:00", end: "12:30" },
+  { key: "EVENING", label: "Afternoon", start: "13:30", end: "15:00" },
 ];
 
-export const CLINIC_BREAK = { start: "11:30", end: "12:30" };
+export const CLINIC_BREAK = { start: "12:30", end: "13:30" };
 
 export function timeToMinutes(value: string): number | null {
   const match = /^(\d{2}):(\d{2})/.exec(value);
@@ -25,7 +25,7 @@ export function timeToMinutes(value: string): number | null {
 /**
  * The two published number-issuing windows. A session is bookable only when
  * it starts and ends inside the same window; nothing is issued during the
- * 11:30–12:30 break.
+ * 12:30–13:30 break.
  */
 export function sessionPeriod(
   startTime: string | null | undefined,

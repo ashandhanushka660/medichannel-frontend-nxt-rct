@@ -827,9 +827,32 @@ export default function DoctorSearch() {
           </p>
         )}
         {!loading && !error && visibleSessions.length > 0 && searchedSessions.length === 0 && (
-          <p className="guest-session-results__empty">
-            No sessions match this search or time slot.
-          </p>
+          <div className="guest-session-results__empty">
+            {visibleSessions.some(
+              (session) => sessionPeriod(session.startTime, session.endTime) === null
+            ) ? (
+              <p>
+                Published sessions are outside the current number-issuing
+                windows. No number can be booked until the schedule is updated.
+              </p>
+            ) : (
+              <p>
+                No sessions match this search in the selected time slot.{" "}
+                {visibleSessions.length} session
+                {visibleSessions.length === 1 ? " is" : "s are"} available at
+                other times.
+              </p>
+            )}
+            {sessionSlot && (
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setSessionSlot("")}
+              >
+                Show all time slots
+              </button>
+            )}
+          </div>
         )}
 
         <div className="guest-session-list">

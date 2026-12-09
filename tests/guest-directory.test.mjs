@@ -26,6 +26,8 @@ test("guest doctor directory searches live specialisations and refreshes session
   assert.match(DOCTOR_SEARCH, /setInterval\([\s\S]*?30_000\)/);
   assert.match(DOCTOR_SEARCH, /appliedFilters\.consultationType/);
   assert.match(DOCTOR_SEARCH, /showingNextAvailable/);
+  assert.match(DOCTOR_SEARCH, /outside the current number-issuing[\s\S]*windows/);
+  assert.match(DOCTOR_SEARCH, /Show all time slots/);
 });
 
 test("guest booking is gated to login and unavailable sessions cannot be booked", () => {

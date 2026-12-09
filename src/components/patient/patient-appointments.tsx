@@ -17,6 +17,8 @@ import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
 
 type Session = {
   sessionId: string;
+  doctorId: string;
+  doctorAvailable: boolean;
   doctorName: string;
   specialisation: string;
   sessionDate: string;
@@ -105,6 +107,10 @@ function canCancel(appointment: Appointment) {
   );
 }
 
+function sessionDoctorKey(session: Session) {
+  return session.doctorId || session.doctorName.toLocaleLowerCase();
+}
+
 function bookingWindow(session: Session): "open" | "closed" | "unknown" {
   const start = colomboDateTime(session.sessionDate, session.startTime);
   if (!start) return "unknown";
@@ -118,6 +124,9 @@ function sessionBookingState(
   session: Session,
   activeAppointment: Appointment | undefined
 ) {
+  if (session.doctorAvailable === false) {
+    return { label: "Doctor unavailable", disabled: true };
+  }
   if (!sessionPeriod(session.startTime, session.endTime)) {
     return { label: "Outside clinic slots", disabled: true };
   }
@@ -231,6 +240,7 @@ export default function PatientAppointments() {
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD">("CARD");
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
+  const [refreshingSessions, setRefreshingSessions] = useState(false);
   const [saving, setSaving] = useState(false);
   const [actingAppointmentId, setActingAppointmentId] = useState("");
   const [error, setError] = useState("");
@@ -328,7 +338,7 @@ export default function PatientAppointments() {
 
   const historyPage = usePagination(filteredAppointments, 10);
 
-  const filteredSessions = useMemo(() => {
+  const matchingSessions = useMemo(() => {
     if (!today) return [];
     const query = appliedFilters.doctor.trim().toLocaleLowerCase();
     const rangeStart = appliedFilters.date || today;
@@ -352,12 +362,6 @@ export default function PatientAppointments() {
         (session) =>
           !query || session.doctorName.toLocaleLowerCase().includes(query)
       )
-      .filter(
-        (session) =>
-          !appliedFilters.period ||
-          sessionPeriod(session.startTime, session.endTime) ===
-            appliedFilters.period
-      )
       .sort((a, b) => {
         const dateOrder = a.sessionDate.localeCompare(b.sessionDate);
         return dateOrder || a.startTime.localeCompare(b.startTime);
@@ -368,11 +372,85 @@ export default function PatientAppointments() {
     today,
   ]);
 
+  const filteredSessions = useMemo(
+    () =>
+      matchingSessions.filter(
+        (session) =>
+          !appliedFilters.period ||
+          sessionPeriod(session.startTime, session.endTime) ===
+            appliedFilters.period
+      ),
+    [appliedFilters.period, matchingSessions]
+  );
+
+  const bookableSessions = useMemo(
+    () =>
+      matchingSessions.filter((session) => {
+        const activeAppointment = visibleAppointments.find(
+          (appointment) =>
+            appointment.sessionId === session.sessionId &&
+            isActiveAppointment(appointment)
+        );
+        return !sessionBookingState(session, activeAppointment).disabled;
+      }),
+    [matchingSessions, visibleAppointments]
+  );
+
   const sessionPage = usePagination(filteredSessions, 10);
 
   const selectedSession = sessions.find(
     (session) => session.sessionId === selectedSessionId
   );
+  const selectedDoctorKey = selectedSession
+    ? sessionDoctorKey(selectedSession)
+    : "";
+  const selectedDoctorSessions = bookableSessions.filter(
+    (session) => sessionDoctorKey(session) === selectedDoctorKey
+  );
+  const selectedDoctorDates = [
+    ...new Set(selectedDoctorSessions.map((session) => session.sessionDate)),
+  ].sort();
+  const selectedSessionPeriod = selectedSession
+    ? sessionPeriod(selectedSession.startTime, selectedSession.endTime)
+    : null;
+  const bookingDoctors = useMemo(
+    () =>
+      [...new Map(
+        bookableSessions.map((session) => [
+          sessionDoctorKey(session),
+          { key: sessionDoctorKey(session), name: session.doctorName },
+        ])
+      ).values()].sort((a, b) => a.name.localeCompare(b.name)),
+    [bookableSessions]
+  );
+
+  function chooseBookingSession(
+    doctorKey: string,
+    sessionDate: string,
+    preferredPeriod: string | null
+  ) {
+    const nextSession =
+      bookableSessions.find(
+        (session) =>
+          sessionDoctorKey(session) === doctorKey &&
+          session.sessionDate === sessionDate &&
+          sessionPeriod(session.startTime, session.endTime) === preferredPeriod
+      ) ??
+      bookableSessions.find(
+        (session) =>
+          sessionDoctorKey(session) === doctorKey &&
+          session.sessionDate === sessionDate
+      );
+    if (nextSession) selectBookingSession(nextSession);
+  }
+
+  function selectBookingSession(session: Session) {
+    setSelectedSessionId(session.sessionId);
+    const period = sessionPeriod(session.startTime, session.endTime);
+    if (!period) return;
+    setPeriodFilter(period);
+    setAppliedFilters((current) => ({ ...current, period }));
+  }
   const completedCount = visibleAppointments.filter(
     (appointment) => appointment.status === "COMPLETED"
   ).length;
@@ -405,6 +483,15 @@ export default function PatientAppointments() {
     setSelectedSessionId("");
     await refreshData();
     setSearching(false);
+  }
+
+  async function refreshSessions() {
+    setRefreshingSessions(true);
+    try {
+      await refreshData();
+    } finally {
+      setRefreshingSessions(false);
+    }
   }
 
   function clearSessionFilters() {
@@ -894,18 +981,52 @@ export default function PatientAppointments() {
         <section className="patient-sessions" aria-label="Available sessions">
           <div className="patient-sessions__heading">
             <h2>Available sessions</h2>
-            <span>
-              {loading
-                ? "Loading sessions…"
-                : `${filteredSessions.length} session${filteredSessions.length === 1 ? "" : "s"}`}
-            </span>
+            <div className="flex items-center gap-3">
+              <span>
+                {loading
+                  ? "Loading sessions…"
+                  : `${filteredSessions.length} session${filteredSessions.length === 1 ? "" : "s"}`}
+              </span>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => void refreshSessions()}
+                disabled={loading || refreshingSessions || searching}
+              >
+                {refreshingSessions ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
           </div>
 
           {loading && <p className="workspace-empty" role="status">Loading available sessions…</p>}
           {!loading && !error && filteredSessions.length === 0 && (
-            <p className="workspace-empty">
-              No upcoming sessions match these filters. Try another date or clear the filters.
-            </p>
+            <div className="workspace-empty">
+              <p>
+                {matchingSessions.some(
+                  (session) =>
+                    sessionPeriod(session.startTime, session.endTime) === null
+                )
+                  ? "Some published sessions are outside the current number-issuing windows. No number can be booked until the schedule is updated."
+                  : appliedFilters.period && matchingSessions.length > 0
+                    ? `No sessions match this time slot. ${matchingSessions.length} session${matchingSessions.length === 1 ? " is" : "s are"} available at other times.`
+                    : "No upcoming sessions match these filters. Try another date or clear the filters."}
+              </p>
+              {appliedFilters.period && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => {
+                    setPeriodFilter("");
+                    setAppliedFilters((current) => ({
+                      ...current,
+                      period: "",
+                    }));
+                  }}
+                >
+                  Show all time slots
+                </button>
+              )}
+            </div>
           )}
 
           <div className="patient-session-list">
@@ -962,7 +1083,7 @@ export default function PatientAppointments() {
                       type="button"
                       disabled={button.disabled || saving}
                       onClick={() => {
-                        setSelectedSessionId(session.sessionId);
+                        selectBookingSession(session);
                         setLastBooked(null);
                         setMessage("");
                         setError("");
@@ -1058,6 +1179,99 @@ export default function PatientAppointments() {
                 )}
               </div>
               <form className="patient-booking-form" onSubmit={bookAppointment}>
+                <label htmlFor="patient-booking-doctor">Available doctor</label>
+                <select
+                  id="patient-booking-doctor"
+                  className="field"
+                  value={selectedDoctorKey}
+                  onChange={(event) => {
+                    const doctorSessions = bookableSessions.filter(
+                      (session) =>
+                        sessionDoctorKey(session) === event.target.value
+                    );
+                    const nextSession =
+                      doctorSessions.find(
+                        (session) =>
+                          session.sessionDate === selectedSession.sessionDate &&
+                          sessionPeriod(session.startTime, session.endTime) ===
+                            selectedSessionPeriod
+                      ) ?? doctorSessions[0];
+                    if (nextSession) selectBookingSession(nextSession);
+                  }}
+                  disabled={saving}
+                >
+                  {bookingDoctors.map((doctor) => (
+                    <option key={doctor.key} value={doctor.key}>
+                      {doctor.name}
+                    </option>
+                  ))}
+                </select>
+                <label htmlFor="patient-booking-date">Appointment date</label>
+                <select
+                  id="patient-booking-date"
+                  className="field"
+                  value={selectedSession.sessionDate}
+                  onChange={(event) =>
+                    chooseBookingSession(
+                      selectedDoctorKey,
+                      event.target.value,
+                      selectedSessionPeriod
+                    )
+                  }
+                  disabled={saving}
+                >
+                  {selectedDoctorDates.map((date) => (
+                    <option key={date} value={date}>
+                      {formatDate(date)}
+                    </option>
+                  ))}
+                </select>
+                <label htmlFor="patient-booking-slot">Number-issuing time slot</label>
+                <select
+                  id="patient-booking-slot"
+                  className="field"
+                  value={selectedSessionPeriod ?? ""}
+                  onChange={(event) => {
+                    const slot = CLINIC_SLOTS.find(
+                      (item) => item.key === event.target.value
+                    );
+                    if (!slot) return;
+                    const nextSession = bookableSessions.find(
+                      (session) =>
+                        sessionDoctorKey(session) === selectedDoctorKey &&
+                        session.sessionDate === selectedSession.sessionDate &&
+                        sessionPeriod(session.startTime, session.endTime) ===
+                          slot.key
+                    );
+                    if (!nextSession) return;
+                    selectBookingSession(nextSession);
+                  }}
+                  disabled={saving}
+                >
+                  {CLINIC_SLOTS.map((slot) => {
+                    const hasBookableSession = bookableSessions.some(
+                      (session) =>
+                        sessionDoctorKey(session) === selectedDoctorKey &&
+                        session.sessionDate === selectedSession.sessionDate &&
+                        sessionPeriod(session.startTime, session.endTime) ===
+                          slot.key
+                    );
+                    return (
+                      <option
+                        key={slot.key}
+                        value={slot.key}
+                        disabled={!hasBookableSession}
+                      >
+                        {slot.label} · {slot.start}–{slot.end}
+                        {!hasBookableSession ? " · unavailable" : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+                <p className="patient-booking-form__hint">
+                  Only manager-opened sessions for doctors marked available can
+                  be booked. No numbers are issued from 12:30 to 13:30.
+                </p>
                 <label htmlFor="patient-booking-reason">Reason for visit</label>
                 <textarea
                   id="patient-booking-reason"
