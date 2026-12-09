@@ -7,13 +7,21 @@ import Pagination, { usePagination } from "@/components/common/pagination";
 import {
   CLINIC_BREAK,
   CLINIC_SLOTS,
+  DOCTOR_DUTY,
+  SAME_DAY_BOOKING_CUTOFF,
+  type ClinicPeriod,
   periodLabel,
   periodRange,
+  periodForStartTime,
   sessionPeriod,
 } from "@/lib/clinic-schedule";
 import PatientQueueTracker from "@/components/patient/patient-queue-tracker";
 import { apiRequest } from "@/lib/api";
-import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
+import {
+  colomboDateTime,
+  dateKeyInColombo,
+  earliestBookableDateInColombo,
+} from "@/lib/dates";
 
 type Session = {
   sessionId: string;
@@ -60,6 +68,7 @@ type Appointment = {
   appointmentNumber: number;
   sessionDate: string;
   sessionStartTime: string;
+  acceptanceStatus?: string;
   estimatedConsultationTime: string | null;
   status: string;
   paymentStatus: string;
@@ -130,15 +139,24 @@ function isActiveAppointment(appointment: Appointment) {
 }
 
 function canCancel(appointment: Appointment) {
-  if (!appointment.sessionDate) return false;
+  if (
+    !appointment.sessionDate ||
+    ["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status)
+  ) return false;
   const start = colomboDateTime(
     appointment.sessionDate,
     appointment.sessionStartTime || "00:00"
   );
+  const cutoffMinutes =
+    appointment.consultationType === "PHYSICAL" ? 60 : 30;
   return (
     start !== null &&
-    Date.now() < start.getTime() - 3 * 60 * 60 * 1000
+    Date.now() <= start.getTime() - cutoffMinutes * 60_000
   );
+}
+
+function cancellationCutoffMinutes(appointment: Appointment) {
+  return appointment.consultationType === "PHYSICAL" ? 60 : 30;
 }
 
 function sessionDoctorKey(session: Session) {
@@ -248,7 +266,8 @@ export default function PatientAppointments() {
     SpecialisationOption[]
   >([]);
   const [availabilityDate, setAvailabilityDate] = useState("");
-  const [availabilityTime, setAvailabilityTime] = useState("09:00");
+  const [availabilityPeriod, setAvailabilityPeriod] =
+    useState<ClinicPeriod>("MORNING");
   const [availabilityType, setAvailabilityType] = useState<
     "PHYSICAL" | "ONLINE"
   >("PHYSICAL");
@@ -412,7 +431,9 @@ export default function PatientAppointments() {
           parseSpecialisationOptions(specialisationRows)
         );
         setToday(currentDate);
-        setAvailabilityDate((current) => current || currentDate);
+        setAvailabilityDate(
+          (current) => current || earliestBookableDateInColombo()
+        );
         setDateFilter((current) => current || currentDate);
         const requestedSession = new URLSearchParams(window.location.search).get(
           "sessionId"
@@ -420,15 +441,19 @@ export default function PatientAppointments() {
         const searchParams = new URLSearchParams(window.location.search);
         const requestedDate = searchParams.get("date");
         const requestedTime = searchParams.get("startTime");
+        const requestedPeriod = searchParams.get("period");
         const requestedType = searchParams.get("consultationType");
         const requestedSpecialisation = searchParams.get("specialisationId");
         const requestedDoctor = searchParams.get("doctorId");
         if (requestedDate) setAvailabilityDate(requestedDate);
-        if (
+        if (requestedPeriod === "MORNING" || requestedPeriod === "EVENING") {
+          setAvailabilityPeriod(requestedPeriod);
+        } else if (
           requestedTime &&
           /^([01]\d|2[0-3]):[0-5]\d$/.test(requestedTime)
         ) {
-          setAvailabilityTime(requestedTime);
+          const legacyPeriod = periodForStartTime(requestedTime);
+          if (legacyPeriod) setAvailabilityPeriod(legacyPeriod);
         }
         if (requestedType === "ONLINE" || requestedType === "PHYSICAL") {
           setAvailabilityType(requestedType);
@@ -483,17 +508,6 @@ export default function PatientAppointments() {
         .includes(query)
     );
   }, [availabilityDoctorName, availableDoctors]);
-
-  const availabilityTimeOptions = useMemo(
-    () =>
-      Array.from({ length: 48 }, (_, index) => {
-        const minutes = index * 30;
-        return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(
-          minutes % 60
-        ).padStart(2, "0")}`;
-      }),
-    []
-  );
 
   const selectedAvailableDoctor = availableDoctors.find(
     (doctor) => doctor.doctorId === selectedAvailableDoctorId
@@ -673,7 +687,7 @@ export default function PatientAppointments() {
     try {
       const query = new URLSearchParams({
         date: availabilityDate,
-        startTime: availabilityTime,
+        period: availabilityPeriod,
         consultationType: availabilityType,
       });
       if (availabilitySpecialisation) {
@@ -732,7 +746,7 @@ export default function PatientAppointments() {
           body: JSON.stringify({
             doctorId: selectedAvailableDoctor.doctorId,
             sessionDate: availabilityDate,
-            startTime: availabilityTime,
+            period: availabilityPeriod,
             consultationType: availabilityType,
             reason: availabilityReason.trim(),
           }),
@@ -1307,7 +1321,7 @@ export default function PatientAppointments() {
             <input
               className="field"
               type="date"
-              min={today ?? undefined}
+              min={today ? earliestBookableDateInColombo() : undefined}
               value={dateFilter}
               onChange={(event) => setDateFilter(event.target.value)}
             />
@@ -1378,12 +1392,12 @@ export default function PatientAppointments() {
       <section
         className="clinic-slot-guide"
         aria-label="Booking windows and number issuing periods"
-        hidden
       >
         <div>
           <h2>Clinic slots</h2>
           <p>
-            Choose a date, then book inside a published number-issuing window.
+            Book online 24/7 for a future date. For same-day consultations,
+            choose an open number-issuing period before it closes.
           </p>
         </div>
         <div className="clinic-slot-guide__slots">
@@ -1397,12 +1411,18 @@ export default function PatientAppointments() {
             <strong>Break</strong>
             {CLINIC_BREAK.start}–{CLINIC_BREAK.end} · no numbers issued
           </span>
+          <span className="clinic-slot clinic-slot--duty">
+            <strong>Doctor duty</strong>
+            {DOCTOR_DUTY.start}–{DOCTOR_DUTY.end} · 8 work hours + lunch
+          </span>
         </div>
         <p className="clinic-slot-guide__note">
-          Booking closes 60 minutes before a physical session and 30 minutes
-          before an online session. Unpaid appointments can be cancelled until
-          3 hours before the session; cancelled appointments remain in your
-          history.
+          Same-day number issuing closes at {SAME_DAY_BOOKING_CUTOFF}. After
+          that, choose tomorrow or a later date. You may cancel before the
+          appointment cutoff: 60 minutes before a physical session or 30
+          minutes before an online session. Paid cancellations require manual
+          clinic refund processing. Doctors remain on duty until 16:00 so they
+          can finish the queue issued before 15:00.
         </p>
       </section>
 
@@ -1413,8 +1433,9 @@ export default function PatientAppointments() {
           </p>
           <h2 className="text-xl font-bold">Find a doctor and choose a time</h2>
           <p className="mt-1 text-sm text-slate-600">
-            Choose any available 30-minute slot, including weekends and
-            holidays. Times are shown in Asia/Colombo.
+            Choose a date and a morning or afternoon queue. Each queue issues
+            up to 30 numbers; doctors can see up to 60 patients per day.
+            Times are shown in Asia/Colombo.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -1423,7 +1444,7 @@ export default function PatientAppointments() {
             <input
               className="field"
               type="date"
-              min={today ?? undefined}
+              min={today ? earliestBookableDateInColombo() : undefined}
               value={availabilityDate}
               onChange={(event) => {
                 setAvailabilityDate(event.target.value);
@@ -1433,18 +1454,18 @@ export default function PatientAppointments() {
             />
           </label>
           <label className="text-sm font-medium">
-            Start time
+            Number-issuing period
             <select
               className="field"
-              value={availabilityTime}
+              value={availabilityPeriod}
               onChange={(event) => {
-                setAvailabilityTime(event.target.value);
+                setAvailabilityPeriod(event.target.value as ClinicPeriod);
                 resetAvailableDoctorSearch();
               }}
             >
-              {availabilityTimeOptions.map((time) => (
-                <option key={time} value={time}>
-                  {time}
+              {CLINIC_SLOTS.map((slot) => (
+                <option key={slot.key} value={slot.key}>
+                  {slot.label} · {slot.start}–{slot.end}
                 </option>
               ))}
             </select>
@@ -1504,8 +1525,7 @@ export default function PatientAppointments() {
               disabled={
                 loading ||
                 availabilitySearching ||
-                !availabilityDate ||
-                !availabilityTime
+                !availabilityDate
               }
             >
               {availabilitySearching ? "Searching…" : "Search availability"}
@@ -1527,7 +1547,7 @@ export default function PatientAppointments() {
         {lastBooked && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
             <p className="font-semibold text-emerald-900">
-              Appointment confirmed · {lastBooked.bookingReference}
+              Booking sent to the doctor · {lastBooked.bookingReference}
             </p>
             <p className="mt-1 text-sm text-emerald-900">
               Queue number <strong>#{lastBooked.appointmentNumber}</strong> ·{" "}
@@ -1535,7 +1555,8 @@ export default function PatientAppointments() {
               {formatTime(lastBooked.sessionStartTime)}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {lastBooked.paymentStatus !== "PAID" && (
+              {lastBooked.paymentStatus !== "PAID" &&
+                lastBooked.acceptanceStatus === "ACCEPTED" && (
                 <button
                   className="primary-button"
                   type="button"
@@ -1548,6 +1569,12 @@ export default function PatientAppointments() {
                     ? "Processing payment…"
                     : `Pay ${formatMoney(lastBooked.consultationFeeLkr)}`}
                 </button>
+              )}
+              {lastBooked.acceptanceStatus !== "ACCEPTED" && (
+                <p className="text-sm text-emerald-900">
+                  Payment becomes available after the doctor accepts your
+                  booking.
+                </p>
               )}
               <Link className="secondary-button" href="#my-appointments">
                 View my appointments
@@ -1635,7 +1662,9 @@ export default function PatientAppointments() {
               {selectedAvailableDoctor.lastName}
             </h3>
             <p className="text-sm text-slate-600">
-              {formatDate(availabilityDate)} at {availabilityTime}
+              {formatDate(availabilityDate)} ·{" "}
+              {periodLabel(availabilityPeriod)}{" "}
+              ({periodRange(availabilityPeriod)})
             </p>
             <label className="block text-sm font-medium">
               Reason for visit
@@ -1815,8 +1844,10 @@ export default function PatientAppointments() {
               )}
               <p className="muted">
                 Your queue number is allocated as soon as the booking is confirmed.
+                The doctor must accept it before payment.
               </p>
-              {lastBooked.paymentStatus !== "PAID" && (
+              {lastBooked.paymentStatus !== "PAID" &&
+                lastBooked.acceptanceStatus === "ACCEPTED" && (
                 <button
                   className="primary-button"
                   type="button"
@@ -2104,6 +2135,12 @@ export default function PatientAppointments() {
                     ? ` · ${appointment.paymentMethod.replaceAll("_", " ")}`
                     : ""}
                 </span>
+                {appointment.acceptanceStatus === "PENDING" &&
+                  appointment.status === "BOOKED" && (
+                    <span className="text-xs text-amber-800">
+                      Awaiting doctor acceptance
+                    </span>
+                  )}
               </div>
               <dl className="patient-appointment-card__details">
                 <div>
@@ -2160,6 +2197,7 @@ export default function PatientAppointments() {
               </dl>
               <div className="patient-appointment-card__actions">
                 {appointment.paymentStatus === "PENDING" &&
+                  appointment.acceptanceStatus === "ACCEPTED" &&
                   ["BOOKED", "ARRIVED"].includes(appointment.status) && (
                     <button
                       className="secondary-button"
@@ -2174,7 +2212,6 @@ export default function PatientAppointments() {
                   )}
                 {appointment.status === "BOOKED" &&
                   canCancel(appointment) && (
-                    <>
                       <button
                         className="secondary-button"
                         type="button"
@@ -2190,23 +2227,28 @@ export default function PatientAppointments() {
                       >
                         Reschedule
                       </button>
-                      <button
-                        className="patient-appointment-card__cancel"
-                        type="button"
-                        disabled={actingAppointmentId === appointment.appointmentId}
-                        onClick={() => {
-                          setCancellationTarget(appointment);
-                          setCancellationReason("");
-                        }}
-                      >
-                        Cancel appointment
-                      </button>
-                    </>
                   )}
-                {appointment.status === "BOOKED" &&
-                  !canCancel(appointment) && (
+                {canCancel(appointment) && (
+                  <button
+                    className="patient-appointment-card__cancel"
+                    type="button"
+                    disabled={actingAppointmentId === appointment.appointmentId}
+                    onClick={() => {
+                      setCancellationTarget(appointment);
+                      setCancellationReason("");
+                    }}
+                  >
+                    Cancel appointment
+                  </button>
+                )}
+                {!canCancel(appointment) &&
+                  !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(
+                    appointment.status
+                  ) && (
                     <span className="text-xs text-slate-500">
-                      Rescheduling and cancellation close 3 hours before the session.
+                      Cancellation closes{" "}
+                      {cancellationCutoffMinutes(appointment)} minutes before
+                      the session.
                     </span>
                   )}
                 {appointment.refundStatus === "PENDING" && (

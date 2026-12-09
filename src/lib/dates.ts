@@ -16,6 +16,29 @@ export function dateKeyInColombo(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+export function earliestBookableDateInColombo(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Colombo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const values = new Map(parts.map(({ type, value }) => [type, value]));
+  const hour = Number(values.get("hour"));
+  const minute = Number(values.get("minute"));
+
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) {
+    throw new Error("Unable to determine the hospital's local time.");
+  }
+
+  const today = dateKeyInColombo(date);
+  if (hour * 60 + minute < 15 * 60) return today;
+
+  const [year, month, day] = today.split("-").map(Number);
+  const tomorrow = new Date(Date.UTC(year, month - 1, day + 1));
+  return tomorrow.toISOString().slice(0, 10);
+}
+
 export function colomboDateTime(date: string, time: string): Date | null {
   const normalizedTime = /^\d{2}:\d{2}$/.test(time) ? `${time}:00` : time;
   if (

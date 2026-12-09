@@ -18,27 +18,35 @@ test("legacy manager roster helpers retain their published shift windows", () =>
   assert.match(SCHEDULE, /export function sessionPeriod/);
 });
 
-test("patients search 24-hour preferred slots and book through the direct-slot API", () => {
-  assert.match(PATIENT, /availabilityTimeOptions/);
-  assert.match(PATIENT, /Array\.from\(\{ length: 48 \}/);
+test("patients book shared morning/afternoon queues at any time", () => {
+  assert.match(PATIENT, /availabilityPeriod/);
   assert.match(PATIENT, /sessions\/available-doctors\?/);
   assert.match(PATIENT, /appointments\/preferred-slot/);
+  assert.match(PATIENT, /period: availabilityPeriod/);
+  assert.match(PATIENT, /SAME_DAY_BOOKING_CUTOFF/);
+  assert.match(PATIENT, /earliestBookableDateInColombo/);
   assert.match(PATIENT, /availabilitySpecialisation/);
   assert.match(PATIENT, /availabilityType/);
   assert.match(PATIENT, /availableDoctors/);
   assert.match(PATIENT, /availabilitySearchCompleted/);
   assert.match(
     PATIENT,
-    /doctorId: selectedAvailableDoctor\.doctorId,[\s\S]*?sessionDate: availabilityDate,[\s\S]*?startTime: availabilityTime,[\s\S]*?consultationType: availabilityType/
+    /<section\s+className="clinic-slot-guide"\s+aria-label="Booking windows and number issuing periods"\s*>/
+  );
+  assert.match(PATIENT, /Doctors remain on duty until 16:00/);
+  assert.match(
+    PATIENT,
+    /doctorId: selectedAvailableDoctor\.doctorId,[\s\S]*?sessionDate: availabilityDate,[\s\S]*?period: availabilityPeriod,[\s\S]*?consultationType: availabilityType/
   );
   assert.match(PATIENT, /<section className="card space-y-5" aria-label="Book a preferred time">/);
 });
 
-test("guest doctor search checks exact 30-minute availability without a session list", () => {
-  assert.match(GUEST, /const SLOT_TIMES = Array\.from\(\{ length: 48 \}/);
+test("guest doctor search checks doctor availability by number-issuing period", () => {
+  assert.match(GUEST, /CLINIC_SLOTS\.map/);
   assert.match(GUEST, /sessions\/available-doctors\?/);
-  assert.match(GUEST, /startTime: timeSlotFilter/);
+  assert.match(GUEST, /period: periodFilter/);
   assert.match(GUEST, /availableDoctorIds/);
+  assert.match(GUEST, /Make a booking/);
   assert.match(GUEST, /aria-label="Hospital doctors"/);
   assert.doesNotMatch(GUEST, /guest-session-results/);
   assert.doesNotMatch(GUEST, /Search sessions/);

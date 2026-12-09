@@ -11,6 +11,33 @@ export const CLINIC_SLOTS: Array<{
 ];
 
 export const CLINIC_BREAK = { start: "12:30", end: "13:30" };
+export const DOCTOR_DUTY = { start: "07:00", end: "16:00" };
+export const SAME_DAY_BOOKING_CUTOFF = "15:00";
+
+export function periodForStartTime(
+  startTime: string | null | undefined
+): ClinicPeriod | null {
+  const start = timeToMinutes(startTime ?? "");
+  if (start === null) return null;
+
+  for (const slot of CLINIC_SLOTS) {
+    const slotStart = timeToMinutes(slot.start);
+    const slotEnd = timeToMinutes(slot.end);
+    if (
+      slotStart !== null &&
+      slotEnd !== null &&
+      start >= slotStart &&
+      start < slotEnd
+    ) {
+      return slot.key;
+    }
+  }
+  return null;
+}
+
+export function clinicSlot(period: ClinicPeriod) {
+  return CLINIC_SLOTS.find((slot) => slot.key === period) ?? null;
+}
 
 export function timeToMinutes(value: string): number | null {
   const match = /^(\d{2}):(\d{2})/.exec(value);
@@ -57,6 +84,6 @@ export function periodLabel(period: ClinicPeriod | null): string {
 }
 
 export function periodRange(period: ClinicPeriod): string {
-  const slot = CLINIC_SLOTS.find((item) => item.key === period);
+  const slot = clinicSlot(period);
   return slot ? `${slot.start}–${slot.end}` : "";
 }

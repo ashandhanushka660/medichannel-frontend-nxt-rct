@@ -26,9 +26,9 @@ test("guest doctor directory checks exact time availability across the roster", 
   assert.match(DOCTOR_SEARCH, /setInterval\([\s\S]*?30_000\)/);
   assert.match(DOCTOR_SEARCH, /appliedFilters\.consultationType/);
   assert.match(DOCTOR_SEARCH, /sessions\/available-doctors\?/);
-  assert.match(DOCTOR_SEARCH, /startTime: timeSlotFilter/);
+  assert.match(DOCTOR_SEARCH, /period: periodFilter/);
   assert.match(DOCTOR_SEARCH, /availableDoctorIds/);
-  assert.match(DOCTOR_SEARCH, /SLOT_TIMES\.map/);
+  assert.match(DOCTOR_SEARCH, /CLINIC_SLOTS\.map/);
   assert.doesNotMatch(DOCTOR_SEARCH, /guest-session-results/);
   assert.doesNotMatch(DOCTOR_SEARCH, /Search sessions/);
 });
@@ -68,7 +68,7 @@ test("preferred-slot booking is gated to login and checks the requested doctor",
   assert.match(DOCTOR_SEARCH, /isBookable\(session, doctor\)/);
   assert.match(DOCTOR_SEARCH, /availableDoctorIds\?\.includes\(doctor\.id\)/);
   assert.match(DOCTOR_SEARCH, /preferredSlotHref/);
-  assert.match(DOCTOR_SEARCH, /Choose a time/);
+  assert.match(DOCTOR_SEARCH, /Make a booking/);
   assert.match(DOCTOR_SEARCH, /"UNAVAILABLE"/);
   assert.match(DOCTOR_SEARCH, /"SELECT DATE AND TIME"/);
   assert.match(CSS, /\.guest-welcome__action \{[\s\S]*?border: 1px solid #fff/);

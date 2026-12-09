@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import Pagination, { usePagination } from "@/components/common/pagination";
-import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
+import {
+  CLINIC_SLOTS,
+  type ClinicPeriod,
+} from "@/lib/clinic-schedule";
+import {
+  colomboDateTime,
+  dateKeyInColombo,
+  earliestBookableDateInColombo,
+} from "@/lib/dates";
 import { connectStompSubscriptions } from "@/lib/stomp-client";
 
 type Doctor = {
@@ -36,17 +44,10 @@ type SearchFilters = {
   doctor: string;
   specialisation: string;
   date: string;
-  timeSlot: string;
+  period: ClinicPeriod;
   availability: string;
   consultationType: string;
 };
-
-const SLOT_TIMES = Array.from({ length: 48 }, (_, index) => {
-  const minutes = index * 30;
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(
-    minutes % 60
-  ).padStart(2, "0")}`;
-});
 
 type ViewerRole =
   | "CUSTOMER"
@@ -234,14 +235,14 @@ export default function DoctorSearch() {
   const [doctorFilter, setDoctorFilter] = useState("");
   const [specialisationFilter, setSpecialisationFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
-  const [timeSlotFilter, setTimeSlotFilter] = useState("09:00");
+  const [periodFilter, setPeriodFilter] = useState<ClinicPeriod>("MORNING");
   const [availabilityFilter, setAvailabilityFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("PHYSICAL");
   const [appliedFilters, setAppliedFilters] = useState<SearchFilters>({
     doctor: "",
     specialisation: "",
     date: "",
-    timeSlot: "09:00",
+    period: "MORNING",
     availability: "",
     consultationType: "PHYSICAL",
   });
@@ -490,7 +491,7 @@ export default function DoctorSearch() {
       doctor: doctorFilter,
       specialisation: specialisationFilter,
       date: searchDate,
-      timeSlot: timeSlotFilter,
+      period: periodFilter,
       availability: availabilityFilter,
       consultationType: typeFilter,
     };
@@ -500,7 +501,7 @@ export default function DoctorSearch() {
     try {
       const query = new URLSearchParams({
         date: searchDate,
-        startTime: timeSlotFilter,
+        period: periodFilter,
         consultationType: typeFilter,
       });
       const specialisationId = doctors.find(
@@ -527,7 +528,7 @@ export default function DoctorSearch() {
     setDoctorFilter("");
     setSpecialisationFilter("");
     setDateFilter("");
-    setTimeSlotFilter("09:00");
+    setPeriodFilter("MORNING");
     setAvailabilityFilter("");
     setTypeFilter("PHYSICAL");
     setAvailableDoctorIds(null);
@@ -535,7 +536,7 @@ export default function DoctorSearch() {
       doctor: "",
       specialisation: "",
       date: "",
-      timeSlot: "09:00",
+      period: "MORNING",
       availability: "",
       consultationType: "PHYSICAL",
     });
@@ -630,7 +631,7 @@ export default function DoctorSearch() {
             <input
               className="field"
               type="date"
-              min={today || undefined}
+              min={today ? earliestBookableDateInColombo() : undefined}
               value={dateFilter}
               disabled={refreshing}
               onChange={(event) => {
@@ -640,19 +641,19 @@ export default function DoctorSearch() {
             />
           </label>
           <label>
-            Time
+            Number-issuing period
             <select
               className="field"
-              value={timeSlotFilter}
+              value={periodFilter}
               disabled={refreshing}
               onChange={(event) => {
-                setTimeSlotFilter(event.target.value);
+                setPeriodFilter(event.target.value as ClinicPeriod);
                 invalidateAvailabilitySearch();
               }}
             >
-              {SLOT_TIMES.map((time) => (
-                <option key={time} value={time}>
-                  {time}
+              {CLINIC_SLOTS.map((slot) => (
+                <option key={slot.key} value={slot.key}>
+                  {slot.label} · {slot.start}–{slot.end}
                 </option>
               ))}
             </select>
@@ -732,6 +733,12 @@ export default function DoctorSearch() {
               : `${filteredDoctors.length} of ${doctors.length} doctors`}
           </span>
         </div>
+        <p className="guest-doctor-search__notice" role="note">
+          Online bookings are available 24/7. Same-day numbers are issued
+          during the morning period (07:00–12:30) or afternoon period
+          (13:30–15:00); after 15:00, choose tomorrow or a later date. Doctors
+          remain on duty until 16:00 to finish the issued queues.
+        </p>
         {!loading && filteredDoctors.length === 0 && (
           <p className="guest-doctor-list__empty">
             No doctors match these filters. Try another name or specialisation.
@@ -751,16 +758,14 @@ export default function DoctorSearch() {
                   ? "SELECT DATE AND TIME"
                   : "NOT AVAILABLE AT SELECTED TIME";
             const preferredSlotQuery = new URLSearchParams({
-              date: appliedFilters.date || today,
-              startTime: appliedFilters.timeSlot,
+              date:
+                appliedFilters.date || earliestBookableDateInColombo(),
+              period: appliedFilters.period,
               consultationType: appliedFilters.consultationType,
               doctorId: doctor.id,
             });
             const preferredSlotHref = `/appointments?${preferredSlotQuery}`;
-            const bookingHref =
-              availableDoctorIds === null
-                ? "/appointments"
-                : preferredSlotHref;
+            const bookingHref = preferredSlotHref;
             return (
               <article className="guest-doctor-card" key={doctor.id}>
                 <header className="guest-doctor-card__header">
@@ -824,24 +829,16 @@ export default function DoctorSearch() {
                       </dd>
                     </div>
                   </dl>
-                  {hasBookableSession || availableDoctorIds === null ? (
-                    <Link
-                      className="guest-doctor-card__action"
-                      href={
-                        isGuest
-                          ? `/login?returnTo=${encodeURIComponent(bookingHref)}`
-                          : bookingHref
-                      }
-                    >
-                      {availableDoctorIds === null
-                        ? "Choose a time"
-                        : "Book this time"}
-                    </Link>
-                  ) : (
-                    <span className="guest-doctor-card__action guest-doctor-card__action--muted">
-                      Not available at selected time
-                    </span>
-                  )}
+                  <Link
+                    className="guest-doctor-card__action"
+                    href={
+                      isGuest
+                        ? `/login?returnTo=${encodeURIComponent(bookingHref)}`
+                        : bookingHref
+                    }
+                  >
+                    Make a booking
+                  </Link>
                 </div>
               </article>
             );
