@@ -1,11 +1,21 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "MediChannel · Lanka Care Hospital",
   description:
-    "Book hospital appointments, follow your queue and consult with Lanka Care Hospital.",
+    "Find doctors, book and manage appointments, follow your live queue, and consult online at Lanka Care Hospital.",
+  robots: { index: true, follow: true },
+  alternates: { canonical: "/mediclinic-system.html" },
+  openGraph: {
+    type: "website",
+    siteName: "MediChannel",
+    title: "MediChannel · Lanka Care Hospital",
+    description:
+      "Find doctors, book appointments, follow your live queue and consult online.",
+    url: "/mediclinic-system.html",
+  },
 };
 
 export const instant = false;

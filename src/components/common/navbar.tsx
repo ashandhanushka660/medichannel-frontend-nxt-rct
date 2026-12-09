@@ -77,23 +77,19 @@ export default function Navbar() {
           <span>MediChannel</span>
         </Link>
 
-        <div className="site-header__actions">
-          {user ? (
-            <>
-              <Link className="site-header__login" href={dashboardByRole[user.role]}>
-                Dashboard
-              </Link>
-              <form onSubmit={logout}>
-                <button className="site-header__register" type="submit">Log out</button>
-              </form>
-            </>
-          ) : (
-            <>
-              <Link className="site-header__login" href="/login">Log in</Link>
-              <Link className="site-header__register" href="/register">Register</Link>
-            </>
-          )}
-        </div>
+        <nav className="flex flex-wrap items-center gap-5 text-sm font-medium text-slate-700">
+          <Link href="/">Home</Link>
+          <Link href="/doctors">Find Doctors</Link>
+          <Link href="/mediclinic-system.html#notices">Notices</Link>
+          <Link href="/appointments">Appointments</Link>
+          <Link href="/login">Login</Link>
+          <Link
+            href="/register"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-white"
+          >
+            Register
+          </Link>
+        </nav>
       </div>
       <nav className="site-nav" aria-label="Pages">
         <Link href="/doctors">Hospital doctors</Link>

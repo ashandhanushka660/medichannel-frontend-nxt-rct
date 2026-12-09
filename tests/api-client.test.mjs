@@ -17,17 +17,19 @@ function jsonResponse(status, body) {
 
 function loadApi(options = {}) {
   const calls = [];
-  const tabToken = options.tabToken ?? null;
   const sandbox = {
     Headers,
     FormData,
     URLSearchParams,
+    AbortSignal,
     JSON,
     console,
     navigator: { onLine: options.online ?? true },
     sessionStorage: {
       getItem(key) {
-        return key === "mc_tab_token" ? tabToken : null;
+        if (options.onSessionStorageGet) options.onSessionStorageGet(key);
+        if (key === "mc_tab_token") return options.tabToken ?? null;
+        return null;
       },
     },
     fetch: async (url, settings = {}) => {
@@ -109,6 +111,30 @@ test("staff password reset posts the admin reset route", async () => {
   });
 });
 
+test("the signed-in doctor reads their own profile for the dashboard greeting", async () => {
+  const { MC, calls } = loadApi();
+  await MC.doctorProfile();
+
+  assert.equal(calls[0].url, "/api/backend/doctor/profile");
+  assert.equal(calls[0].settings.method, "GET");
+});
+
+test("guest doctor directory uses the public roster endpoint", async () => {
+  const { MC, calls } = loadApi();
+  await MC.doctorDirectory();
+
+  assert.equal(calls[0].url, "/api/backend/public/doctors");
+  assert.equal(calls[0].settings.method, "GET");
+});
+
+test("doctor feedback uses the doctor's public reviews endpoint", async () => {
+  const { MC, calls } = loadApi();
+  await MC.doctorReviews("doctor-1");
+
+  assert.equal(calls[0].url, "/api/backend/doctors/doctor-1/reviews");
+  assert.equal(calls[0].settings.method, "GET");
+});
+
 test("manager feedback uses GET /reviews/manage", async () => {
   const { MC, calls } = loadApi();
   await MC.managerReviews();
@@ -184,6 +210,7 @@ test("HTTP 401, 403, 404 keep specific safe messages", async () => {
       (error) => {
         assert.equal(error.status, status);
         assert.match(error.message, expected);
+        assert.doesNotMatch(error.message, /Incognito|session cookie/i);
         return true;
       }
     );
@@ -292,24 +319,56 @@ test("network failures are reported without leaking internals", async () => {
   );
 });
 
-test("the access token stays in the Authorization header, never the URL", async () => {
-  const { MC, calls } = loadApi({ tabToken: "test-tab-token" });
+test("browser API requests use this tab's bearer token and never carry it in the URL", async () => {
+  let sessionStorageAccessed = false;
+  const { MC, calls } = loadApi({
+    tabToken: "tab-token",
+    onSessionStorageGet(key) {
+      if (key === "mc_tab_token") sessionStorageAccessed = true;
+    },
+  });
   await MC.managerNotices();
 
-  assert.equal(calls[0].settings.headers.get("Authorization"), "Bearer test-tab-token");
-  assert.doesNotMatch(calls[0].url, /test-tab-token/);
+  assert.equal(sessionStorageAccessed, true);
+  assert.equal(calls[0].settings.headers.get("Authorization"), "Bearer tab-token");
+  assert.equal(calls[0].settings.headers.get("X-Medichannel-Tab"), "1");
+  assert.equal(calls[0].settings.credentials, "same-origin");
+  assert.doesNotMatch(calls[0].url, /token/i);
 });
 
-test("me() returns null for an anonymous session", async () => {
-  const { MC } = loadApi({ fetchImpl: () => jsonResponse(401, {}) });
+test("wsTicket requests ws-ticket through BFF with same-origin credentials and no Authorization header", async () => {
+  const { MC, calls } = loadApi({
+    fetchImpl: () => jsonResponse(200, { ticket: "temp-ticket", expiresInSeconds: 60 }),
+  });
+  const res = await MC.wsTicket();
+
+  assert.equal(calls[0].url, "/api/backend/auth/ws-ticket");
+  assert.equal(calls[0].settings.credentials, "same-origin");
+  assert.equal(calls[0].settings.headers.has("Authorization"), false);
+  assert.equal(res.ticket, "temp-ticket");
+});
+
+test("me() returns null without a tab token and does not call the server", async () => {
+  const { MC, calls } = loadApi({
+    fetchImpl: () => {
+      throw new Error("anonymous sessions must not call /api/auth/me");
+    },
+  });
   assert.equal(await MC.me(), null);
+  assert.equal(calls.length, 0);
 });
 
 test("me() parses JSON and reuses the shared error mapping", async () => {
-  const { MC } = loadApi({ fetchImpl: () => jsonResponse(200, { role: "MANAGER" }) });
+  const { MC, calls } = loadApi({
+    tabToken: "tab-token",
+    fetchImpl: () => jsonResponse(200, { role: "MANAGER" }),
+  });
   assert.deepEqual(await MC.me(), { role: "MANAGER" });
+  assert.match(calls[0].settings.headers["Authorization"], /^Bearer tab-token$/);
+  assert.equal(calls[0].settings.headers["X-Medichannel-Tab"], "1");
 
   const failing = loadApi({
+    tabToken: "tab-token",
     fetchImpl: () => new Response("backend exploded", { status: 500 }),
   });
   await assert.rejects(
@@ -320,4 +379,71 @@ test("me() parses JSON and reuses the shared error mapping", async () => {
       return true;
     }
   );
+});
+
+test("requests carry a timeout signal without changing the public contract", async () => {
+  const { MC, calls } = loadApi();
+  await MC.specialisations();
+
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].settings.signal instanceof AbortSignal);
+});
+
+test("simultaneous identical reads share one in-flight request", async () => {
+  const { MC, calls } = loadApi();
+  const [first, second] = await Promise.all([
+    MC.sessions(),
+    MC.sessions(),
+  ]);
+
+  assert.deepEqual(first, second);
+  assert.equal(calls.length, 1);
+
+  // The dedupe cache is only for in-flight work; later reads are fresh.
+  await MC.sessions();
+  assert.equal(calls.length, 2);
+});
+
+test("me() also dedupes concurrent session checks", async () => {
+  const { MC, calls } = loadApi({
+    tabToken: "tab-token",
+    fetchImpl: () => jsonResponse(200, { role: "DOCTOR" }),
+  });
+  const [first, second] = await Promise.all([MC.me(), MC.me()]);
+
+  assert.deepEqual(first, { role: "DOCTOR" });
+  assert.deepEqual(second, { role: "DOCTOR" });
+  assert.equal(calls.length, 1);
+});
+
+test("patient booking posts only session, reason and period", async () => {
+  const { MC, calls } = loadApi({
+    tabToken: "tab-token",
+    fetchImpl: () => jsonResponse(200, { appointmentId: "a1" }),
+  });
+
+  await MC.bookAppointment("session-1", "Chest pain for three days", "MORNING");
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "/api/backend/appointments");
+  assert.equal(calls[0].settings.method, "POST");
+  assert.deepEqual(JSON.parse(calls[0].settings.body), {
+    sessionId: "session-1",
+    reason: "Chest pain for three days",
+    period: "MORNING",
+  });
+});
+
+test("chat messages use the REST fallback endpoint", async () => {
+  const { MC, calls } = loadApi({
+    tabToken: "tab-token",
+    fetchImpl: () => jsonResponse(201, { messageId: "m1" }),
+  });
+
+  await MC.sendChatMessage("appointment-1", "Hello doctor");
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "/api/backend/appointments/appointment-1/chat/messages");
+  assert.equal(calls[0].settings.method, "POST");
+  assert.deepEqual(JSON.parse(calls[0].settings.body), { content: "Hello doctor" });
 });

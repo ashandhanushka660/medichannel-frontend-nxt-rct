@@ -60,7 +60,7 @@ test("admin staff table exposes password reset for doctors and managers", () => 
   assert.match(APP, /closest\("\[data-reset-user\]"\)/);
   assert.match(APP, /openResetPassword\(resetUserBtn\.getAttribute\("data-reset-user"\)\)/);
   // The manager directory remains read-only.
-  assert.match(APP, /renderStaffRows\(managerTbody, false\)/);
+  assert.match(APP, /renderRows\(managerTbody, false\)/);
 });
 
 test("reset password dialog validates and posts through the staff API", () => {
@@ -83,7 +83,7 @@ test("reset password dialog validates and posts through the staff API", () => {
   assert.match(APP, /ManagerUI\.lockAction\(submit\)/);
   assert.match(APP, /MC\.resetStaffPassword\(/);
   assert.match(APP, /Password reset for /);
-  assert.match(APP, /void loadAuditLogs\(\)/);
+  assert.match(APP, /loadOnce\(loadAuditLogs\)/);
   assert.match(API, /resetStaffPassword\(userId, payload\)/);
   assert.match(API, /\/reset-password"/);
 });
@@ -135,7 +135,7 @@ test("dashboard exposes a live status region and real metric slots", () => {
   assert.equal(attribute(status, "aria-live"), "polite");
 
   for (const slot of [
-    "data-manager-sessions-today",
+    "data-manager-sessions-this-week",
     "data-manager-doctors-today",
     "data-manager-completed-today",
     "data-manager-cancelled-today",
@@ -152,7 +152,7 @@ test("dashboard exposes a live status region and real metric slots", () => {
 
 test("manager helpers load before the application script", () => {
   const manager = HTML.indexOf("/mediclinic-manager.js?v=");
-  const app = HTML.indexOf("/mediclinic-app.js?v=");
+  const app = HTML.search(/\/mediclinic-app(?:\.min)?\.js\?v=/);
   assert.ok(manager > -1, "manager helper script missing");
   assert.ok(app > -1, "application script missing");
   assert.ok(manager < app, "helpers must load before mediclinic-app.js");
@@ -224,9 +224,9 @@ test("the audit-log error row escapes the message before interpolation", () => {
 });
 
 test("manager table cells escape backend values, including queue numbers", () => {
-  assert.match(APP, /escapeHtml\(s\.queue\.nowServing\)/);
-  assert.match(APP, /escapeHtml\(s\.queue && s\.queue\.nextNumber/);
-  assert.match(APP, /Failed to load sessions: \$\{message\}/);
+  assert.match(APP, /escapeHtml\(queueNow\)/);
+  assert.match(APP, /escapeHtml\(queueNext != null \? queueNext : 1\)/);
+  assert.match(APP, /Failed to load sessions: " \+ \(err\.message \|\| "Unknown error"\)/);
 });
 
 test("manager notice save and action feedback is written to visible status regions", () => {
@@ -252,6 +252,19 @@ test("dashboard cards use the tested formatter and honest labels", () => {
   assert.match(HTML, /revenue counts completed payments only/);
 });
 
+test("new doctor accounts can sign in without a forced password change", () => {
+  assert.match(
+    APP,
+    /The doctor account is active immediately and can sign in with this password\./
+  );
+  assert.match(
+    HTML,
+    /The doctor account is active immediately and can sign in with this password\./
+  );
+  assert.doesNotMatch(APP, /must change it at first login/);
+  assert.doesNotMatch(HTML, /must change it at first login/);
+});
+
 test("feedback list has its own heading for assistive technology", () => {
   assert.match(HTML, /<h3 class="font-semibold text-ink">Patient feedback<\/h3>/);
 });
@@ -259,7 +272,7 @@ test("feedback list has its own heading for assistive technology", () => {
 test("dashboard failure path clears figures and reports a safe error", () => {
   const start = APP.indexOf("async function loadManagerDashboard");
   assert.ok(start > -1, "loadManagerDashboard is missing");
-  const block = APP.slice(start, start + 2400);
+  const block = APP.slice(start, start + 8000);
 
   // A failed report must not leave stale numbers or a fake zero behind.
   assert.match(block, /dashboardFetchedAt = 0/);

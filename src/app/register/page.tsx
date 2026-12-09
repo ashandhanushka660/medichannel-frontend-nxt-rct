@@ -3,80 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import PublicLayout from "@/components/common/public-layout";
-import { dateKeyInColombo } from "@/lib/dates";
-
-type RegisterForm = {
-  fullName: string;
-  nic: string;
-  dateOfBirth: string;
-  gender: string;
-  phone: string;
-  email: string;
-  address: string;
-  password: string;
-  confirmPassword: string;
-};
-
-type FieldErrors = Partial<Record<keyof RegisterForm, string>>;
-
-function validateRegistration(form: RegisterForm): FieldErrors {
-  const errors: FieldErrors = {};
-  const parts = form.fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length < 2) {
-    errors.fullName = "Enter your full name (first and last name).";
-  }
-
-  const nic = form.nic.trim().toUpperCase();
-  if (!/^(?:\d{9}[VX]|\d{12})$/.test(nic)) {
-    errors.nic = "Enter a valid Sri Lankan NIC (9 digits + V/X, or 12 digits).";
-  }
-
-  if (!form.dateOfBirth) {
-    errors.dateOfBirth = "Date of birth is required.";
-  } else if (form.dateOfBirth >= dateKeyInColombo()) {
-    errors.dateOfBirth = "Date of birth must be in the past.";
-  }
-
-  if (!["MALE", "FEMALE", "OTHER"].includes(form.gender)) {
-    errors.gender = "Select your gender.";
-  }
-
-  const phone = form.phone.trim().replace(/[\s-]+/g, "");
-  if (!/^07\d{8}$/.test(phone)) {
-    errors.phone = "Enter a valid Sri Lankan mobile number (07XXXXXXXX).";
-  }
-
-  const email = form.email.trim();
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    errors.email = "Enter a valid email address.";
-  }
-
-  const address = form.address.trim();
-  if (!address) {
-    errors.address = "Postal address is required.";
-  } else if (address.length > 500) {
-    errors.address = "Address must not exceed 500 characters.";
-  }
-
-  const password = form.password;
-  if (
-    password.length < 8 ||
-    !/[A-Za-z]/.test(password) ||
-    !/\d/.test(password) ||
-    !/[^A-Za-z0-9]/.test(password)
-  ) {
-    errors.password =
-      "Use at least 8 characters with a letter, a number, and a symbol.";
-  } else if (new TextEncoder().encode(password).length > 72) {
-    errors.password = "Password must not exceed 72 UTF-8 bytes.";
-  }
-
-  if (form.confirmPassword !== password) {
-    errors.confirmPassword = "Passwords do not match.";
-  }
-
-  return errors;
-}
+import { Spinner } from "@/components/common/loading-indicator";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -109,8 +36,9 @@ export default function RegisterPage() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading) return;
     setError("");
-    setStatusMessage("");
+    setStatusMessage("Submitting your details to the backend...");
     setProfileSetupRequired(false);
 
     const validationErrors = validateRegistration(form);
@@ -137,6 +65,7 @@ export default function RegisterPage() {
         return;
       }
       if (response.status === 422 && data.profileCreated === false) {
+        setStatusMessage("");
         setError(data.message || "Your patient profile needs to be completed.");
         setProfileSetupRequired(true);
         return;
@@ -148,9 +77,16 @@ export default function RegisterPage() {
       if (data.profileCreated !== true) {
         throw new Error("Registration completed without a confirmed patient profile.");
       }
+      if (typeof data.token === "string" && data.token) {
+        try {
+          sessionStorage.setItem("mc_tab_token", data.token);
+        } catch {}
+      }
+      setStatusMessage(data.message || "Account created.");
       router.push("/appointments");
       router.refresh();
     } catch (err) {
+      setStatusMessage("");
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {
       setLoading(false);
@@ -248,7 +184,8 @@ export default function RegisterPage() {
           </label>
 
           {statusMessage && (
-            <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800 sm:col-span-2">
+            <p role="status" className="flex items-center gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-800 sm:col-span-2">
+              {loading && <Spinner small />}
               {statusMessage}
             </p>
           )}
@@ -264,7 +201,13 @@ export default function RegisterPage() {
           )}
 
           <button className="primary-button sm:col-span-2" disabled={loading}>
-            {loading ? "Creating account..." : "Register"}
+            {loading ? (
+              <>
+                <Spinner small /> Please wait...
+              </>
+            ) : (
+              "Register"
+            )}
           </button>
         </form>
 

@@ -1,8 +1,9 @@
 /* MediChannel browser API client.
  *
- * Every call goes through the same-origin BFF, which attaches the
- * HttpOnly session cookie as a Bearer token. The access token is never
- * visible to this file.
+ * Every call goes through the same-origin BFF. The tab-specific bearer token
+ * (mc_tab_token in sessionStorage) is the only credential this client sends;
+ * no cookie fallback exists, so a URL pasted into another browsing context
+ * cannot inherit the session.
  */
 (function () {
   "use strict";
@@ -21,10 +22,12 @@
 
   function friendlyMessage(status, body, fallback) {
     if (status === 403) {
-      const msg = (body && typeof body.message === "string" && body.message.trim())
+      // Each tab carries its own bearer token (mc_tab_token), so a 403 is the
+      // server's real access/state decision - not evidence that another tab
+      // replaced this tab's session. Show the actual reason to the user.
+      return (body && typeof body.message === "string" && body.message.trim())
         ? body.message.trim()
         : "You do not have access to this item.";
-      return msg + " (Note: If you signed into another account in a second tab, your session cookie was replaced. Please open the second user in an Incognito / Private window to test two users simultaneously.)";
     }
     if (body && typeof body.message === "string" && body.message.trim()) {
       return body.message.trim();
@@ -59,37 +62,38 @@
     );
   }
 
-  async function request(path, options) {
-    const settings = Object.assign(
-      { method: "GET", credentials: "same-origin", cache: "no-store" },
-      options || {}
-    );
+  const DEFAULT_TIMEOUT_MS = 25_000;
+  const inFlight = new Map();
 
-    const headers = new Headers(settings.headers || {});
-    const tabToken = typeof sessionStorage !== "undefined" ? sessionStorage.getItem("mc_tab_token") : null;
-    if (tabToken && !headers.has("Authorization")) {
-      headers.set("Authorization", "Bearer " + tabToken);
+  function requestSignal(settings) {
+    if (settings.signal) return settings.signal;
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      return AbortSignal.timeout(DEFAULT_TIMEOUT_MS);
     }
+    return undefined;
+  }
 
-    if (
-      settings.body !== undefined &&
-      settings.body !== null &&
-      !(settings.body instanceof FormData) &&
-      !headers.has("Content-Type")
-    ) {
-      headers.set("Content-Type", "application/json");
-      settings.body = JSON.stringify(settings.body);
-    }
+  // Collapse simultaneous identical reads. The cache lives only for the
+  // lifetime of the request, so fresh data is never served from memory.
+  function dedupe(key, task) {
+    if (!key) return task();
+    const pending = inFlight.get(key);
+    if (pending) return pending;
 
-    settings.headers = headers;
+    const promise = Promise.resolve()
+      .then(task)
+      .finally(() => {
+        if (inFlight.get(key) === promise) inFlight.delete(key);
+      });
+    inFlight.set(key, promise);
+    return promise;
+  }
 
+  async function performRequest(url, settings) {
     let response;
 
     try {
-      response = await fetch(
-        "/api/backend/" + String(path).replace(/^\/+/, ""),
-        settings
-      );
+      response = await fetch(url, settings);
     } catch (cause) {
       const offline = new MediChannelError(
         navigator.onLine
@@ -109,6 +113,46 @@
     }
 
     return body;
+  }
+
+  function request(path, options) {
+    const settings = Object.assign(
+      { method: "GET", credentials: "same-origin", cache: "no-store" },
+      options || {}
+    );
+
+    const headers = new Headers(settings.headers || {});
+    const tabToken = typeof sessionStorage !== "undefined" ? sessionStorage.getItem("mc_tab_token") : null;
+    // Marks this as SPA traffic so the BFF never falls back to an ambient
+    // cookie. The tab token below is the only credential the SPA accepts.
+    headers.set("X-Medichannel-Tab", "1");
+    if (tabToken && !headers.has("Authorization")) {
+      headers.set("Authorization", "Bearer " + tabToken);
+    }
+
+    if (
+      settings.body !== undefined &&
+      settings.body !== null &&
+      !(settings.body instanceof FormData) &&
+      !headers.has("Content-Type")
+    ) {
+      headers.set("Content-Type", "application/json");
+      settings.body = JSON.stringify(settings.body);
+    }
+
+    settings.headers = headers;
+    const callerSignal = settings.signal;
+    const signal = requestSignal(settings);
+    if (signal) settings.signal = signal;
+
+    const url = "/api/backend/" + String(path).replace(/^\/+/, "");
+    const method = String(settings.method || "GET").toUpperCase();
+    const key =
+      !callerSignal && (method === "GET" || method === "HEAD")
+        ? method + " " + url
+        : null;
+
+    return dedupe(key, () => performRequest(url, settings));
   }
 
   function query(params) {
@@ -131,28 +175,35 @@
     request,
 
     // Authentication -------------------------------------------------
-    async me() {
-      // The session route lives outside the BFF prefix.
-      const headers = {};
+    me() {
+      // The session route lives outside the BFF prefix. Never fall back to a
+      // shared cookie: without this tab's token there is no session to keep.
       const tabToken = typeof sessionStorage !== "undefined" ? sessionStorage.getItem("mc_tab_token") : null;
-      if (tabToken) {
-        headers["Authorization"] = "Bearer " + tabToken;
-      }
-      const response = await fetch("/api/auth/me", {
+      if (!tabToken) return Promise.resolve(null);
+
+      const headers = { "X-Medichannel-Tab": "1" };
+      headers["Authorization"] = "Bearer " + tabToken;
+      const settings = {
         headers,
         credentials: "same-origin",
         cache: "no-store",
+      };
+      const signal = requestSignal(settings);
+      if (signal) settings.signal = signal;
+
+      return dedupe("GET /api/auth/me", async () => {
+        const response = await fetch("/api/auth/me", settings);
+
+        if (response.status === 401) return null;
+
+        const body = await readBody(response);
+
+        if (!response.ok) {
+          throw errorFromResponse(response, body);
+        }
+
+        return body;
       });
-
-      if (response.status === 401) return null;
-
-      const body = await readBody(response);
-
-      if (!response.ok) {
-        throw errorFromResponse(response, body);
-      }
-
-      return body;
     },
 
     wsTicket() {
@@ -164,12 +215,29 @@
       return request("doctors" + query(filters));
     },
 
+    // Guest dashboard roster with room, fee, clinic hours and live queue.
+    doctorDirectory() {
+      return request("public/doctors");
+    },
+
     specialisations() {
       return request("specialisations");
     },
 
     sessions(filters) {
       return request("sessions" + query(filters));
+    },
+
+    searchSessions(filters) {
+      return request("sessions/search" + query(filters));
+    },
+
+    manageSessions(filters) {
+      return request("sessions/manage" + query(filters));
+    },
+
+    session(sessionId) {
+      return request("sessions/" + encodeURIComponent(sessionId));
     },
 
     createSession(payload) {
@@ -190,18 +258,28 @@
       });
     },
 
-    cancelSession(sessionId) {
+    cancelSession(sessionId, reason) {
       return request("sessions/" + encodeURIComponent(sessionId) + "/cancel", {
         method: "PATCH",
-        body: {},
+        body: { reason },
       });
     },
 
     delaySession(sessionId, minutes) {
       return request("sessions/" + encodeURIComponent(sessionId) + "/delay", {
         method: "PATCH",
-        body: { delayMinutes: Number(minutes) || 15 },
+        body: { delayMinutes: Number(minutes) },
       });
+    },
+
+    delayAppointment(appointmentId, minutes) {
+      return request(
+        "appointments/" + encodeURIComponent(appointmentId) + "/delay",
+        {
+          method: "PATCH",
+          body: { delayMinutes: Number(minutes) },
+        }
+      );
     },
 
     // Notifications --------------------------------------------------
@@ -221,8 +299,8 @@
       return request("notifications/read-all", { method: "PATCH" });
     },
 
-    auditLogs() {
-      return request("audit-logs");
+    auditLogs(filters) {
+      return request("audit-logs" + query(filters));
     },
 
     // Reports ---------------------------------------------------------
@@ -237,8 +315,21 @@
       return request("notices");
     },
 
-    managerNotices() {
-      return request("notices/manage");
+    pagedNotices(filters) {
+      return request("notices/paged" + query(filters));
+    },
+
+    managerNotices(published, page, size) {
+      const params = {};
+      if (published != null && published !== "") params.published = published;
+      if (page != null) params.page = page;
+      if (size != null) params.size = size;
+      const q = query(params);
+      return q ? request("notices/manage" + q) : request("notices/manage");
+    },
+
+    pagedManagerNotices(filters) {
+      return request("notices/manage/paged" + query(filters));
     },
 
     createNotice(payload) {
@@ -276,8 +367,18 @@
     },
 
     // Feedback moderation ---------------------------------------------
-    managerReviews(status) {
-      return request("reviews/manage" + query({ status }));
+    managerReviews(status, page, size, doctorId, rating) {
+      const params = {};
+      if (status) params.status = status;
+      if (page != null) params.page = page;
+      if (size != null) params.size = size;
+      if (doctorId) params.doctorId = doctorId;
+      if (rating != null) params.rating = rating;
+      return request("reviews/manage" + query(params));
+    },
+
+    pagedManagerReviews(filters) {
+      return request("reviews/manage/paged" + query(filters));
     },
 
     approveReview(reviewId) {
@@ -418,14 +519,22 @@
       return request("appointments/me");
     },
 
+    myActiveAppointments() {
+      return request("appointments/me/active");
+    },
+
+    myAppointmentHistory(params) {
+      return request("appointments/me/history" + query(params));
+    },
+
     myAppointment(appointmentId) {
       return request("appointments/" + encodeURIComponent(appointmentId));
     },
 
-    bookAppointment(sessionId, reason) {
+    bookAppointment(sessionId, reason, period) {
       return request("appointments", {
         method: "POST",
-        body: { sessionId, reason },
+        body: { sessionId, reason, period },
       });
     },
 
@@ -443,10 +552,26 @@
       );
     },
 
+    hideAppointment(appointmentId) {
+      return request(
+        "appointments/" + encodeURIComponent(appointmentId) + "/hide",
+        { method: "PATCH", body: {} }
+      );
+    },
+
     pay(appointmentId, method) {
       return request(
         "appointments/" + encodeURIComponent(appointmentId) + "/payments",
         { method: "POST", body: { method: method || "CARD" } }
+      );
+    },
+
+    joinConsultation(appointmentId) {
+      return request(
+        "appointments/" +
+          encodeURIComponent(appointmentId) +
+          "/consultation/join",
+        { method: "POST", body: {} }
       );
     },
 
@@ -467,6 +592,21 @@
       return request("reviews/me");
     },
 
+    pagedMyReviews(filters) {
+      return request("reviews/me/paged" + query(filters));
+    },
+
+    doctorReviews(doctorId) {
+      const page = arguments[1];
+      const size = arguments[2];
+      const params = {};
+      if (page != null) params.page = page;
+      if (size != null) params.size = size;
+      return request(
+        "doctors/" + encodeURIComponent(doctorId) + "/reviews" + query(params)
+      );
+    },
+
     // Patient profile -------------------------------------------------
     myProfile() {
       return request("patients/me");
@@ -485,6 +625,18 @@
         "appointments/" +
           encodeURIComponent(appointmentId) +
           "/chat/messages"
+      );
+    },
+
+    sendChatMessage(appointmentId, content) {
+      return request(
+        "appointments/" +
+          encodeURIComponent(appointmentId) +
+          "/chat/messages",
+        {
+          method: "POST",
+          body: { content },
+        }
       );
     },
 
@@ -509,6 +661,20 @@
       return request("doctor/appointments" + query(filters));
     },
 
+    doctorAppointment(appointmentId) {
+      return request(
+        "doctor/appointments/" + encodeURIComponent(appointmentId)
+      );
+    },
+
+    doctorActiveAppointments(filters) {
+      return request("doctor/appointments/active" + query(filters));
+    },
+
+    doctorAppointmentHistory(filters) {
+      return request("doctor/appointments/history" + query(filters));
+    },
+
     acceptAppointment(appointmentId) {
       return request(
         "doctor/appointments/" + encodeURIComponent(appointmentId) + "/accept",
@@ -516,10 +682,10 @@
       );
     },
 
-    declineAppointment(appointmentId) {
+    declineAppointment(appointmentId, reason) {
       return request(
         "doctor/appointments/" + encodeURIComponent(appointmentId) + "/decline",
-        { method: "PATCH", body: {} }
+        { method: "PATCH", body: { reason } }
       );
     },
 
@@ -558,6 +724,13 @@
     markNoShow(appointmentId) {
       return request(
         "doctor/appointments/" + encodeURIComponent(appointmentId) + "/no-show",
+        { method: "PATCH", body: {} }
+      );
+    },
+
+    hideDoctorAppointment(appointmentId) {
+      return request(
+        "doctor/appointments/" + encodeURIComponent(appointmentId) + "/hide",
         { method: "PATCH", body: {} }
       );
     },

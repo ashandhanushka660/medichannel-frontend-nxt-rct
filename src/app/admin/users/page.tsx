@@ -2,7 +2,11 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Workspace from "@/components/common/workspace";
-import AdminStaffManagement from "@/components/admin/admin-staff-management";
+import {
+  DataStatus,
+  LoadingIndicator,
+  Spinner,
+} from "@/components/common/loading-indicator";
 import { apiRequest } from "@/lib/api";
 
 type Specialisation = {
@@ -142,7 +146,7 @@ export default function AdminUsers() {
     <Workspace
       role="admin"
       title="Staff Accounts"
-      description="Create and manage doctor accounts securely."
+      description="Create and manage doctor accounts."
     >
       <div className="space-y-6">
         <section className="card">
@@ -150,7 +154,6 @@ export default function AdminUsers() {
             <h2 className="text-lg font-bold text-slate-900">Create a doctor account</h2>
             <p className="mt-1 text-sm text-slate-500">
               Enter the doctor&apos;s professional details and set an initial password.
-              The password is securely hashed by the backend before it is stored.
             </p>
           </div>
 
@@ -171,7 +174,13 @@ export default function AdminUsers() {
                 <div className="mt-3">
                   <p className="mb-3 text-xs">The doctor cannot sign in until an administrator activates this account.</p>
                   <button type="button" onClick={() => void activateCreatedDoctor()} disabled={activating} className="primary-button disabled:opacity-60">
-                    {activating ? "Activating account…" : "Activate doctor account"}
+                    {activating ? (
+                      <>
+                        <Spinner small /> Activating account…
+                      </>
+                    ) : (
+                      "Activate doctor account"
+                    )}
                   </button>
                 </div>
               ) : (
@@ -209,6 +218,19 @@ export default function AdminUsers() {
                   {!loadingSpecialisations && specialisations.length === 0 ? <option value="">No active specialisations found</option> : null}
                   {specialisations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
+                {loadingSpecialisations && (
+                  <span className="mt-2 block text-xs text-slate-500">
+                    <LoadingIndicator label="Loading specialisations..." small />
+                  </span>
+                )}
+                {!loadingSpecialisations && (
+                  <DataStatus
+                    count={specialisations.length}
+                    noun="specialisations"
+                    className="mt-2 text-xs text-slate-500"
+                    emptyMessage="No active specialisations found."
+                  />
+                )}
               </label>
               <label className="block text-sm font-medium text-slate-700 sm:col-span-2">
                 Consultation fee (LKR)
@@ -237,7 +259,13 @@ export default function AdminUsers() {
 
             <div className="flex flex-wrap items-center gap-3">
               <button type="submit" disabled={submitting || loadingSpecialisations || specialisations.length === 0} className="primary-button disabled:cursor-not-allowed disabled:opacity-60">
-                {submitting ? "Creating doctor…" : "Create doctor account"}
+                {submitting ? (
+                  <>
+                    <Spinner small /> Creating doctor…
+                  </>
+                ) : (
+                  "Create doctor account"
+                )}
               </button>
               <p className="text-xs text-slate-500">Passwords are never displayed again or returned by the API.</p>
             </div>

@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import Footer from "@/components/common/footer";
-import NotificationsBell from "@/components/common/notifications-bell";
-import { sessionExpiredLoginUrl } from "@/lib/session-expiry";
+import { LoadingIndicator } from "@/components/common/loading-indicator";
+import { verifyWorkspaceSession } from "@/lib/workspace-session";
 
 type Item = { label: string; href: string };
 type Role = "patient" | "doctor" | "manager" | "admin";
@@ -92,53 +97,28 @@ export default function Workspace({
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) {
-          if (response.status === 401) {
-            router.replace(sessionExpiredLoginUrl());
-            return;
-          }
-          throw new Error(data.message || "Unable to verify your session.");
-        }
+    const storage =
+      typeof sessionStorage !== "undefined" ? sessionStorage : null;
 
-        const roleMap: Record<string, Role> = {
-          CUSTOMER: "patient",
-          DOCTOR: "doctor",
-          MANAGER: "manager",
-          ADMIN: "admin",
-        };
-        const user = isRecord(data.user) ? data.user : null;
-        const rawRole = typeof user?.role === "string" ? user.role : "";
-        const resolvedRole = roleMap[rawRole];
-        if (!resolvedRole) {
-          throw new Error("The session has an unsupported role.");
+    verifyWorkspaceSession({ expectedRole: role, storage }).then((outcome) => {
+      if (!active) return;
+      if (outcome.status === "redirect") {
+        if (outcome.destination === "/login") {
+          const returnTo = `${window.location.pathname}${window.location.search}`;
+          if (active) {
+            router.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+          }
+        } else {
+          router.replace(outcome.destination);
         }
-        if (resolvedRole !== role) {
-          const destinations: Record<Role, string> = {
-            patient: "/appointments",
-            doctor: "/doctor/dashboard",
-            manager: "/manager/dashboard",
-            admin: "/admin/dashboard",
-          };
-          router.replace(destinations[resolvedRole]);
-          return;
-        }
-        if (active) {
-          setSessionRole(resolvedRole);
-          setSessionEmail(typeof user?.email === "string" ? user.email : "");
-        }
-      })
-      .catch((cause: unknown) => {
-        if (active) {
-          setSessionError(
-            cause instanceof Error
-              ? cause.message
-              : "Unable to verify your session."
-          );
-        }
-      });
+        return;
+      }
+      if (outcome.status === "error") {
+        setSessionError(outcome.message);
+        return;
+      }
+      setSessionRole(outcome.role);
+    });
 
     return () => {
       active = false;
@@ -147,24 +127,23 @@ export default function Workspace({
 
   async function logout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSessionError("");
-    try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        setSessionError(data.message || "Unable to log out.");
-        return;
-      }
-      router.replace("/login");
-      router.refresh();
-    } catch (cause) {
-      setSessionError(
-        cause instanceof Error ? cause.message : "Unable to log out."
-      );
+    const tabToken = sessionStorage.getItem("mc_tab_token");
+    const headers: Record<string, string> = { "X-Medichannel-Tab": "1" };
+    if (tabToken) headers.Authorization = `Bearer ${tabToken}`;
+
+    const response = await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      headers,
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      setSessionError(data.message || "Unable to log out.");
+      return;
     }
+    sessionStorage.removeItem("mc_tab_token");
+    router.replace("/login");
+    router.refresh();
   }
 
   if (sessionError) {
@@ -176,18 +155,34 @@ export default function Workspace({
   }
   if (!sessionRole) {
     return (
-      <main className="workspace-message" role="status" aria-live="polite">
-        Verifying your session…
-      </main>
+      <p className="p-6 text-slate-600">
+        <LoadingIndicator label="Verifying your session…" />
+      </p>
     );
   }
 
-  const pageContent = (
-    <>
-      <div className="workspace-page-head">
-        <div>
-          <p className="workspace-page-head__eyebrow">
-            LANKA CARE HOSPITAL <span>·</span> {roleLabels[role].toUpperCase()}
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
+        <Link href="/" className="text-lg font-extrabold text-blue-700 sm:text-xl">
+          MediChannel
+        </Link>
+        <div className="flex items-center gap-4 text-sm">
+          <span className="rounded-full bg-blue-50 px-3 py-1 font-semibold uppercase text-blue-700">
+            {role}
+          </span>
+          <form onSubmit={logout}>
+            <button className="text-slate-600 hover:text-red-600">
+              Logout
+            </button>
+          </form>
+        </div>
+      </header>
+
+      <div className="mx-auto grid min-w-0 max-w-7xl flex-1 gap-4 px-3 py-5 sm:gap-6 sm:px-4 sm:py-7 md:grid-cols-[230px_1fr]">
+        <aside className="card h-fit min-w-0">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400 md:mb-4">
+            Navigation
           </p>
           <h1>{title}</h1>
           <p>{description}</p>
@@ -275,10 +270,9 @@ export default function Workspace({
             </aside>
             <div className="workspace-doctor-content">{pageContent}</div>
           </div>
-        ) : (
-          pageContent
-        )}
-      </main>
+          {children}
+        </main>
+      </div>
       <Footer />
     </div>
   );

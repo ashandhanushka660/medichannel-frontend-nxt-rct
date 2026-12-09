@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { LoadingIndicator, Spinner } from "@/components/common/loading-indicator";
 import { apiRequest } from "@/lib/api";
 
 type AdminStats = {
@@ -169,7 +170,13 @@ export default function AdminDashboardContent() {
           disabled={loading}
           className="secondary-button disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? "Refreshing…" : "Refresh data"}
+          {loading ? (
+            <>
+              <Spinner small /> Refreshing…
+            </>
+          ) : (
+            "Refresh data"
+          )}
         </button>
       </div>
 
@@ -191,8 +198,8 @@ export default function AdminDashboardContent() {
       )}
 
       {loading && !stats ? (
-        <p className="card text-sm text-slate-500" role="status" aria-live="polite">
-          Loading live dashboard data…
+        <p className="card text-sm text-slate-500">
+          <LoadingIndicator label="Loading live dashboard data…" />
         </p>
       ) : stats ? (
         <>

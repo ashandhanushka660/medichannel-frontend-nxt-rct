@@ -2,6 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Workspace from "@/components/common/workspace";
+import {
+  LoadingIndicator,
+  Spinner,
+} from "@/components/common/loading-indicator";
 import { ApiError, apiRequest } from "@/lib/api";
 import { dateKeyInColombo } from "@/lib/dates";
 
@@ -176,23 +180,20 @@ export default function ProfilePage() {
       title="My Profile"
       description="View and update your patient information."
     >
-      <section className="card profile-card" aria-labelledby="profile-card-title">
-        <div className="profile-card__intro">
-          <div>
-            <h2 id="profile-card-title">
-              {hasProfile ? "Personal Information" : "Complete Your Patient Profile"}
-            </h2>
-            <p>
-              {hasProfile
-                ? "Your details are encrypted at rest and used for your appointments."
-                : "Your account is registered, but profile setup is still required."}
-            </p>
-          </div>
-          <span className="profile-card__privacy">Private patient information</span>
-        </div>
+      <div className="card max-w-2xl">
+        <h2 className="text-lg font-bold">
+          {hasProfile ? "Personal Information" : "Complete Your Patient Profile"}
+        </h2>
+        <p className="mt-2 text-sm text-slate-500">
+          {hasProfile
+            ? "Your details are used for your appointments."
+            : "Your account is registered, but profile setup is still required."}
+        </p>
 
         {loading ? (
-          <p role="status" className="profile-card__loading">Loading your profile...</p>
+          <p className="mt-4">
+            <LoadingIndicator label="Loading your profile..." />
+          </p>
         ) : (
           <form onSubmit={saveProfile} noValidate className="profile-card__form">
             <label className="profile-card__field">
@@ -234,14 +235,18 @@ export default function ProfilePage() {
               <input className="field" name="address" value={form.address} onChange={update} maxLength={500} aria-invalid={Boolean(fieldErrors.address) || undefined} />
               {fieldErrors.address && <span className="mt-1 block text-xs text-red-700" role="alert">{fieldErrors.address}</span>}
             </label>
-            {error && <p role="alert" className="profile-card__feedback profile-card__feedback--error">{error}</p>}
-            {message && <p role="status" className="profile-card__feedback profile-card__feedback--success">{message}</p>}
-            <button className="primary-button profile-card__submit" disabled={saving}>
-              {saving
-                ? "Saving profile..."
-                : hasProfile
-                  ? "Save changes"
-                  : "Create patient profile"}
+            {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{error}</p>}
+            {message && <p role="status" className="text-sm text-green-700 sm:col-span-2">{message}</p>}
+            <button className="primary-button sm:col-span-2" disabled={saving}>
+              {saving ? (
+                <>
+                  <Spinner small /> Saving profile...
+                </>
+              ) : hasProfile ? (
+                "Save changes"
+              ) : (
+                "Create patient profile"
+              )}
             </button>
           </form>
         )}

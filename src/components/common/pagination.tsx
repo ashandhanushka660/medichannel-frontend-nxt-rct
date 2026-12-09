@@ -1,82 +1,108 @@
 "use client";
 
-import { useMemo, useState } from "react";
-
-export type PaginationState<T> = {
+export type PagedResponse<T> = {
+  content: T[];
   page: number;
-  setPage: (page: number) => void;
+  size: number;
+  totalElements: number;
   totalPages: number;
-  pageItems: T[];
-  total: number;
-  pageSize: number;
 };
 
-/**
- * Client-side pagination helper for already-loaded lists. When the list
- * shrinks (e.g. after a search) the page is clamped so the view never points
- * past the last available page.
- */
-export function usePagination<T>(
-  items: T[],
-  pageSize = 10
-): PaginationState<T> {
-  const [page, setPage] = useState(1);
-  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
-  const current = Math.min(Math.max(1, page), totalPages);
-  const pageItems = useMemo(
-    () => items.slice((current - 1) * pageSize, current * pageSize),
-    [items, current, pageSize]
-  );
+type PageToken = number | "ellipsis-start" | "ellipsis-end";
 
-  return {
-    page: current,
-    setPage,
-    totalPages,
-    pageItems,
-    total: items.length,
-    pageSize,
-  };
+function pageTokens(currentPage: number, totalPages: number): PageToken[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index);
+  }
+
+  const start = Math.max(0, Math.min(currentPage - 2, totalPages - 5));
+  const end = Math.min(totalPages, start + 5);
+  const tokens: PageToken[] = [];
+
+  if (start > 0) {
+    tokens.push(0);
+    if (start > 1) tokens.push("ellipsis-start");
+  }
+  for (let page = start; page < end; page += 1) tokens.push(page);
+  if (end < totalPages) {
+    if (end < totalPages - 1) tokens.push("ellipsis-end");
+    tokens.push(totalPages - 1);
+  }
+
+  return tokens;
 }
-
-type PaginationProps = {
-  page: number;
-  totalPages: number;
-  onChange: (page: number) => void;
-  className?: string;
-};
 
 export default function Pagination({
   page,
+  pageSize,
+  totalElements,
   totalPages,
-  onChange,
-  className = "",
-}: PaginationProps) {
-  if (totalPages <= 1) return null;
+  onPageChange,
+  label = "results",
+}: {
+  page: number;
+  pageSize: number;
+  totalElements: number;
+  totalPages?: number;
+  onPageChange: (page: number) => void;
+  label?: string;
+}) {
+  const resolvedTotalPages =
+    totalPages ?? Math.ceil(totalElements / Math.max(pageSize, 1));
+  if (totalElements === 0 || resolvedTotalPages <= 0) return null;
+
+  const currentPage = Math.min(Math.max(page, 0), resolvedTotalPages - 1);
+  const firstItem = currentPage * pageSize + 1;
+  const lastItem = Math.min((currentPage + 1) * pageSize, totalElements);
 
   return (
     <nav
-      className={`pagination ${className}`.trim()}
-      aria-label="Pagination"
+      className="mt-5 flex flex-wrap items-center justify-between gap-3"
+      aria-label={`${label} pagination`}
     >
-      <button
-        type="button"
-        className="secondary-button pagination__button"
-        disabled={page <= 1}
-        onClick={() => onChange(Math.max(1, page - 1))}
-      >
-        Previous
-      </button>
-      <span className="pagination__status">
-        Page {page} of {totalPages}
-      </span>
-      <button
-        type="button"
-        className="secondary-button pagination__button"
-        disabled={page >= totalPages}
-        onClick={() => onChange(Math.min(totalPages, page + 1))}
-      >
-        Next
-      </button>
+      <p className="text-sm text-slate-500">
+        Showing {firstItem}-{lastItem} of {totalElements}
+      </p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          className="secondary-button px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={currentPage === 0}
+        >
+          Previous
+        </button>
+        {pageTokens(currentPage, resolvedTotalPages).map((token) =>
+          typeof token === "number" ? (
+            <button
+              key={token}
+              type="button"
+              className={`min-w-[36px] rounded-lg border px-3 py-1.5 text-sm ${
+                token === currentPage
+                  ? "border-blue-600 bg-blue-600 text-white"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-blue-50"
+              }`}
+              aria-current={token === currentPage ? "page" : undefined}
+              aria-label={`Go to page ${token + 1}`}
+              onClick={() => onPageChange(token)}
+            >
+              {token + 1}
+            </button>
+          ) : (
+            <span key={token} className="px-1 text-slate-400" aria-hidden="true">
+              …
+            </span>
+          )
+        )}
+        <button
+          type="button"
+          className="secondary-button px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => onPageChange(currentPage + 1)}
+          disabled={currentPage >= resolvedTotalPages - 1}
+        >
+          Next
+        </button>
+      </div>
     </nav>
   );
 }

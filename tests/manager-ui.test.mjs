@@ -7,6 +7,14 @@ const SOURCE = readFileSync(
   new URL("../public/mediclinic-manager.js", import.meta.url),
   "utf8"
 );
+const HTML_SOURCE = readFileSync(
+  new URL("../public/mediclinic-system.html", import.meta.url),
+  "utf8"
+);
+const APP_SOURCE = readFileSync(
+  new URL("../public/mediclinic-app.js", import.meta.url),
+  "utf8"
+);
 
 function loadManagerUI() {
   const sandbox = { window: {} };
@@ -16,6 +24,75 @@ function loadManagerUI() {
 }
 
 const UI = loadManagerUI();
+
+test("the manager session form covers the two published windows", () => {
+  assert.match(
+    HTML_SOURCE,
+    /<select id="sess-start"[^>]*><option value="07:00">Morning · 07:00 – 11:00<\/option><option value="13:00">Evening · 13:00 – 15:00<\/option><\/select>/
+  );
+  assert.match(
+    HTML_SOURCE,
+    /<input id="sess-end" type="time" value="11:00" readonly[^>]*>/
+  );
+  assert.match(
+    HTML_SOURCE,
+    /<input id="sess-max" type="number" min="1" max="30" value="30"[^>]*>/
+  );
+});
+
+test("manager navigation and panels use session management terminology", () => {
+  assert.match(
+    HTML_SOURCE,
+    /<a href="#manager-s" data-panel-link class="sa">Session management<\/a>/
+  );
+  assert.match(
+    HTML_SOURCE,
+    /<h1 class="text-2xl font-bold text-ink">Session management<\/h1>/
+  );
+  assert.match(HTML_SOURCE, /Schedule a session\n<\/a>/);
+  assert.match(HTML_SOURCE, /➕ Schedule a session\n<\/button>/);
+  assert.match(HTML_SOURCE, /➕ Schedule or manage sessions →/);
+  assert.equal(HTML_SOURCE.includes("Create session"), false);
+  assert.ok(
+    (HTML_SOURCE.match(/>Session management<\/a>/g) || []).length >= 8,
+    "all manager navigation links should say Session management"
+  );
+});
+
+test("the dashboard session card reports the weekly roster", () => {
+  assert.match(HTML_SOURCE, /<span>Sessions this week<\/span>/);
+  assert.match(
+    HTML_SOURCE,
+    /<b data-manager-sessions-this-week class="text-ink mt-1">—<\/b>/
+  );
+  assert.equal(HTML_SOURCE.includes("Sessions today"), false);
+  assert.match(
+    HTML_SOURCE,
+    /Sessions this week is the live Monday–Sunday roster count for Asia\/Colombo/
+  );
+  assert.ok(
+    APP_SOURCE.includes('["[data-manager-sessions-this-week]", values.sessionsThisWeek]'),
+    "the weekly metric must be bound to the dashboard card"
+  );
+});
+
+test("session scheduling status messages use schedule terminology", () => {
+  for (const expected of [
+    "Scheduling session…",
+    "Session successfully scheduled for ",
+    "Failed to schedule session.",
+  ]) {
+    assert.ok(APP_SOURCE.includes(expected), `missing ${expected}`);
+  }
+
+  for (const stale of [
+    "Creating session…",
+    "Session successfully created for ",
+    "Failed to create session.",
+  ]) {
+    assert.equal(APP_SOURCE.includes(stale), false, `stale text: ${stale}`);
+  }
+});
 
 test("notice payload matches the backend contract", () => {
   const result = UI.noticePayload("  Clinic closed  ", "  Sunday only  ");
@@ -89,6 +166,9 @@ test("staff password validation rejects weak, mismatched and oversized values", 
 
 test("dashboard metrics come from the reports payload", () => {
   const metrics = UI.dashboardMetrics({
+    sessionsThisWeek: 240,
+    sessionsWeekFrom: "2026-11-23",
+    sessionsWeekTo: "2026-11-29",
     todaySessions: [
       { doctorName: "A. Perera", completed: 3, booked: 5 },
       { doctorName: "A. Perera", completed: 1, booked: 2 },
@@ -101,7 +181,7 @@ test("dashboard metrics come from the reports payload", () => {
     revenueLkr: 12500.5,
   });
 
-  assert.equal(metrics.sessionsToday, 3);
+  assert.equal(metrics.sessionsThisWeek, 240);
   assert.equal(metrics.doctorsToday, 2);
   assert.equal(metrics.completedToday, 6);
   assert.equal(metrics.cancelledToday, 2);
@@ -115,7 +195,7 @@ test("missing report fields stay null instead of becoming zero", () => {
   const metrics = UI.dashboardMetrics({});
 
   for (const key of [
-    "sessionsToday",
+    "sessionsThisWeek",
     "doctorsToday",
     "completedToday",
     "cancelledToday",
@@ -127,7 +207,7 @@ test("missing report fields stay null instead of becoming zero", () => {
     assert.equal(metrics[key], null, key + " must be null when absent");
   }
 
-  assert.equal(UI.formatCount(metrics.sessionsToday), "—");
+  assert.equal(UI.formatCount(metrics.sessionsThisWeek), "—");
   assert.equal(UI.formatLkr(metrics.revenueLkr), "—");
   assert.equal(UI.formatTypeSplit(metrics), "—");
 });
@@ -142,6 +222,7 @@ test("an absent report is never treated as a real zero", () => {
 
 test("real zeros are still displayed as zeros", () => {
   const metrics = UI.dashboardMetrics({
+    sessionsThisWeek: 0,
     todaySessions: [],
     cancelledAppointments: 0,
     totalAppointments: 0,
@@ -150,8 +231,8 @@ test("real zeros are still displayed as zeros", () => {
     revenueLkr: 0,
   });
 
-  assert.equal(metrics.sessionsToday, 0);
-  assert.equal(UI.formatCount(metrics.sessionsToday), "0");
+  assert.equal(metrics.sessionsThisWeek, 0);
+  assert.equal(UI.formatCount(metrics.sessionsThisWeek), "0");
   assert.equal(UI.formatLkr(metrics.revenueLkr), "LKR 0.00");
 });
 
@@ -196,7 +277,7 @@ test("physical / online split reads both report fields", () => {
 
 test("dashboard card values keep zero and unavailable distinct", () => {
   const zeros = UI.dashboardCardValues({
-    sessionsToday: 0,
+    sessionsThisWeek: 0,
     doctorsToday: 0,
     completedToday: 0,
     cancelledToday: 0,
@@ -209,7 +290,7 @@ test("dashboard card values keep zero and unavailable distinct", () => {
   assert.deepEqual(
     JSON.parse(JSON.stringify(zeros)),
     {
-      sessionsToday: "0",
+      sessionsThisWeek: "0",
       doctorsToday: "0",
       completedToday: "0",
       cancelledToday: "0",
@@ -228,6 +309,7 @@ test("dashboard card values keep zero and unavailable distinct", () => {
 test("dashboard card values format real figures for display", () => {
   const values = UI.dashboardCardValues(
     UI.dashboardMetrics({
+      sessionsThisWeek: 280,
       todaySessions: [
         { doctorName: "A. Perera", completed: 4 },
         { doctorName: "A. Perera", completed: 1 },
@@ -241,7 +323,7 @@ test("dashboard card values format real figures for display", () => {
     })
   );
 
-  assert.equal(values.sessionsToday, "3");
+  assert.equal(values.sessionsThisWeek, "280");
   assert.equal(values.doctorsToday, "2");
   assert.equal(values.completedToday, "7");
   assert.equal(values.cancelledToday, "3");
@@ -314,4 +396,18 @@ test("escapeHtml neutralises markup from API values", () => {
     "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"
   );
   assert.equal(UI.escapeHtml(null), "");
+});
+
+test("scheduled and active session rows use a larger highlighted queue strip", () => {
+  assert.match(
+    APP_SOURCE,
+    /function miniQueueStripHTML\(liveNumber, emphasis = false, maxNumber\)/
+  );
+  assert.match(APP_SOURCE, /miniQueueStripHTML\(live, true\)/);
+  assert.match(APP_SOURCE, /bg-sky-50 border border-sky-200 shadow-sm/);
+  assert.match(APP_SOURCE, /h-9 w-9 text-\[10px\] font-extrabold/);
+  assert.match(APP_SOURCE, /h-8 w-8 text-\[11px\] font-bold/);
+  assert.match(APP_SOURCE, /text-sm font-extrabold bg-amber-50/);
+  assert.match(APP_SOURCE, /text-sm font-bold bg-purple-100/);
+  assert.match(APP_SOURCE, /text-sm font-bold bg-sky-100/);
 });

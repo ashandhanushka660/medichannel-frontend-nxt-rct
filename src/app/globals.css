@@ -4458,3 +4458,32 @@ a {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+/* Turning circular wheel shown whenever data is being loaded. */
+.mc-spinner {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #cbd5e1;
+  border-top-color: #1769e0;
+  border-radius: 50%;
+  animation: mc-spin 0.8s linear infinite;
+}
+
+.mc-spinner-sm {
+  width: 14px;
+  height: 14px;
+}
+
+@keyframes mc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-spinner {
+    animation: none;
+  }
+}

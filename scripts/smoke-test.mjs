@@ -76,10 +76,78 @@ async function main() {
 
   console.log("\nReact application");
   {
-    const font = await request("/fonts/plus-jakarta-sans-latin.woff2");
-    assert(font.response.status === 200, "self-hosted interface font is available");
-    const hero = await request("/images/hero-doctor.jpg");
-    assert(hero.response.status === 200, "hospital hero image is available");
+    const { response, text } = await request("/mediclinic-system.html");
+    assert(response.status === 200, "app HTML returns 200");
+    assert(
+      text.includes("/vendor/mediclinic-tailwind.css?v="),
+      "compiled Tailwind CSS is self-hosted"
+    );
+    assert(
+      !text.includes("cdn.tailwindcss.com"),
+      "no third-party Tailwind CDN reference"
+    );
+    assert(
+      text.includes("/mediclinic-app.js?v="),
+      "application script is versioned"
+    );
+    assert(
+      text.includes("data-patient-queue-card"),
+      "welcome queue card is present"
+    );
+    assert(text.includes("data-guest-only"), "guest-only controls are present");
+    assert(
+      text.includes("data-home-dashboard"),
+      "dashboard control is present"
+    );
+    assert(
+      text.includes('id="index-range"') &&
+        text.includes('id="manager-session-range"'),
+      "week-by-week Sessions for selectors are present"
+    );
+    assert(
+      !text.includes("bcrypt") && !text.includes("AES-256-GCM"),
+      "no unverifiable crypto claims in the frontend"
+    );
+    const versions = [
+      ...text.matchAll(
+        /\/(?:vendor\/mediclinic-tailwind\.css|images\/hero-doctor-1000\.jpg|mediclinic-(?:api|manager|app)\.js)\?v=([^"']+)/g
+      ),
+    ].map((match) => match[1]);
+    assert(
+      versions.length === 5 && new Set(versions).size === 1,
+      "all versioned static assets share one cache-busting version"
+    );
+    assert(
+      text.includes('<main id="main-content" tabindex="-1"'),
+      "skip link has a static main-content target"
+    );
+    assert(
+      text.includes('meta[name="robots"]') &&
+        text.includes('meta.setAttribute("content","noindex,nofollow")'),
+      "private hash routes request noindex while the public page remains indexable"
+    );
+    assert(!text.includes("<iframe"), "no iframes in the static app");
+    const brandLinks =
+      text.match(/<a\b[^>]*>(?:(?!<\/a>)[\s\S])*?MediChannel[\s\S]*?<\/a>/g) ||
+      [];
+    assert(
+      brandLinks.length >= 9 &&
+        brandLinks.every((link) => link.includes('href="#welcome"')),
+      "every logo and app-name link returns to the welcome screen"
+    );
+    for (const view of ["login", "register"]) {
+      const chunk = text.match(
+        new RegExp(`<section data-view="${view}"[\\s\\S]*?</section>`)
+      );
+      assert(
+        Boolean(chunk) &&
+          chunk[0].includes("lg:grid-cols-2") &&
+          chunk[0].includes("<aside") &&
+          chunk[0].includes('bg-gradient-to-br from-brand') &&
+          !chunk[0].includes("Demo accounts (prototype only)"),
+        `${view} uses the split promo layout on large screens`
+      );
+    }
   }
 
   console.log("\nSecurity headers");
@@ -87,8 +155,15 @@ async function main() {
     const { response } = await request("/");
     const csp = response.headers.get("content-security-policy") || "";
     assert(csp.includes("default-src 'self'"), "CSP defaults to same origin");
-    assert(csp.includes("'nonce-"), "CSP uses a per-request script nonce");
-    assert(csp.includes("script-src 'self'"), "CSP limits scripts to trusted sources");
+    assert(csp.includes("script-src 'self'"), "CSP allows only same-origin scripts");
+    assert(
+      csp.includes("'sha256-"),
+      "CSP includes the hash for the inline view-selection script"
+    );
+    assert(
+      !csp.includes("cdn.tailwindcss.com"),
+      "CSP does not trust the Tailwind CDN"
+    );
     assert(
       csp.includes("frame-ancestors 'none'"),
       "CSP blocks framing"
@@ -125,9 +200,22 @@ async function main() {
     );
     const managerScript = await request("/mediclinic-manager.js");
     assert(
-      [301, 302, 303, 307, 308].includes(managerScript.response.status) &&
-        managerScript.response.headers.get("location") === "/",
-      "legacy manager script is not served"
+      (app.response.headers.get("cache-control") || "").includes(
+        "immutable"
+      ),
+      "versioned app script is immutable"
+    );
+
+    const font = await request("/fonts/plus-jakarta-sans-latin.woff2");
+    assert(
+      (font.response.headers.get("cache-control") || "").includes("immutable"),
+      "local font is immutable"
+    );
+
+    const image = await request("/images/hero-doctor-1000.jpg");
+    assert(
+      (image.response.headers.get("cache-control") || "").includes("immutable"),
+      "hero image is immutable"
     );
   }
 
@@ -168,15 +256,50 @@ async function main() {
 
   console.log("\nSearch and discovery");
   {
+    const robots = await request("/robots.txt");
+    assert(robots.response.status === 200, "robots.txt is served");
+    assert(
+      robots.text.includes("mediclinic-system.html") &&
+        robots.text.includes("sitemap.xml"),
+      "robots.txt points crawlers to the public app and sitemap"
+    );
+
+    const sitemap = await request("/sitemap.xml");
+    assert(sitemap.response.status === 200, "sitemap.xml is served");
+    assert(
+      sitemap.text.includes("https://app.medichannel.dpdns.org/mediclinic-system.html"),
+      "sitemap uses the canonical production URL"
+    );
+
+    const directory = await request("/api/backend/public/doctors");
+    assert(
+      directory.response.status === 200 &&
+        Array.isArray(JSON.parse(directory.text || "[]")),
+      "public guest doctor directory is reachable"
+    );
+
     const sessions = await request("/api/backend/sessions");
     assert(
       sessions.response.status === 200,
       "public session search is reachable"
     );
-    assert(
-      Array.isArray(JSON.parse(sessions.text || "[]")),
-      "session search returns a list"
-    );
+    const sessionList = JSON.parse(sessions.text || "[]");
+    assert(Array.isArray(sessionList), "session search returns a list");
+
+    if (sessionList.length > 0) {
+      const day = sessionList[0].sessionDate;
+      const ranged = await request(
+        `/api/backend/sessions?from=${day}&to=${day}`
+      );
+      const rangedList = JSON.parse(ranged.text || "[]");
+      assert(
+        ranged.response.status === 200 &&
+          Array.isArray(rangedList) &&
+          rangedList.length > 0 &&
+          rangedList.every((session) => session.sessionDate === day),
+        `inclusive from/to filters sessions to ${day}`
+      );
+    }
 
     const filtered = await request(
       "/api/backend/sessions?q=dr&consultationType=ONLINE"
