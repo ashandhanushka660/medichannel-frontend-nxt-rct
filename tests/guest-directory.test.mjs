@@ -42,6 +42,14 @@ test("doctor profiles remain visible when the selected slot has no sessions", ()
   assert.match(DOCTOR_SEARCH, /No sessions are published for these filters/);
   assert.match(DOCTOR_SEARCH, /guest-doctor-card__avatar/);
   assert.match(CSS, /\.guest-doctor-card:hover/);
+  assert.match(
+    CSS,
+    /\.guest-doctor-grid\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/
+  );
+  assert.match(
+    CSS,
+    /@media \(max-width: 620px\) \{[\s\S]*?\.guest-doctor-grid\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/
+  );
 });
 
 test("guest booking is gated to login and unavailable sessions cannot be booked", () => {
