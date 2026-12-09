@@ -519,12 +519,33 @@ export default function PatientAppointments() {
     }
   }
 
+  const activeCount = visibleAppointments.filter(isActiveAppointment).length;
+
   return (
     <Workspace
       role="patient"
       title="Book a session"
       description="Find a doctor, confirm your appointment, and follow your queue."
     >
+      <section className="patient-overview" aria-label="Appointment overview">
+        <article className="workspace-metric workspace-metric--plain">
+          <span>My appointments</span>
+          <strong>{visibleAppointments.length}</strong>
+        </article>
+        <article className="workspace-metric workspace-metric--plain">
+          <span>Active visits</span>
+          <strong>{activeCount}</strong>
+        </article>
+        <article className="workspace-metric workspace-metric--plain">
+          <span>Completed</span>
+          <strong>{completedCount}</strong>
+        </article>
+        <article className="workspace-metric workspace-metric--plain">
+          <span>Pending payment</span>
+          <strong>{pendingPaymentCount}</strong>
+        </article>
+      </section>
+
       {queueAppointment && (
         <PatientQueueTracker appointment={queueAppointment} />
       )}

@@ -205,6 +205,21 @@ export default function NotificationsBell({ role }: { role: Role }) {
           if (!open) void loadNotifications();
         }}
       >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="workspace-notifications__icon"
+        >
+          <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5" />
+          <path d="M9 17a3 3 0 0 0 6 0" />
+        </svg>
         <span>Alerts</span>
         {unreadCount > 0 && (
           <span className="workspace-notifications__badge">{unreadCount}</span>

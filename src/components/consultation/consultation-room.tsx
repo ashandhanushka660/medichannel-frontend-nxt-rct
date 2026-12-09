@@ -1022,7 +1022,7 @@ export default function ConsultationRoom({ role }: { role: Role }) {
               </span>
             </div>
             <div
-              className="flex h-80 flex-col gap-3 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4"
+              className="flex min-h-[22rem] flex-col gap-4 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-5"
               aria-live="polite"
               aria-label="Consultation messages"
             >

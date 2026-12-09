@@ -2607,6 +2607,29 @@ a {
   font-size: 1.4rem;
 }
 
+.patient-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.patient-overview .workspace-metric {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .patient-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .patient-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .patient-appointment-history {
   margin-top: 1.5rem;
   scroll-margin-top: 8rem;
@@ -2835,14 +2858,25 @@ a {
 }
 
 .consultation-room__details {
-  padding: 1rem 1.25rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.consultation-room__details h2 {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.consultation-room__details > p {
+  margin: 0.45rem 0 0;
+  line-height: 1.6;
 }
 
 .consultation-room__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.75fr) minmax(19rem, 0.9fr);
   align-items: start;
-  gap: 1rem;
+  gap: 1.25rem;
 }
 
 .consultation-room__chat,
@@ -2853,7 +2887,7 @@ a {
 }
 
 .consultation-panel__header {
-  padding: 1rem;
+  padding: 1rem 1.25rem;
 }
 
 .consultation-panel__header h2 {
@@ -2862,9 +2896,10 @@ a {
 }
 
 .consultation-panel__header p {
+  margin: 0.35rem 0 0;
   color: #395967;
   font-size: 0.8rem;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .consultation-panel__header--chat {
@@ -2895,17 +2930,28 @@ a {
 
 .consultation-room__chat > :not(.consultation-panel__header),
 .consultation-room__summary > :not(.consultation-panel__header) {
-  margin-right: 1rem;
-  margin-left: 1rem;
+  margin-right: 1.25rem;
+  margin-left: 1.25rem;
+}
+
+.consultation-room__chat > :not(.consultation-panel__header):first-of-type,
+.consultation-room__summary > :not(.consultation-panel__header):first-of-type {
+  margin-top: 1rem;
 }
 
 .consultation-room__chat > :last-child,
 .consultation-room__summary > :last-child {
-  margin-bottom: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.consultation-room__chat .text-sm,
+.consultation-room__summary .text-sm,
+.consultation-feedback .text-sm {
+  line-height: 1.6;
 }
 
 .consultation-feedback__body {
-  padding: 1rem;
+  padding: 1.25rem;
 }
 
 @media (max-width: 900px) {
@@ -3498,6 +3544,12 @@ a {
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+.workspace-notifications__icon {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: 0 0 auto;
 }
 
 .workspace-notifications__button:hover {
