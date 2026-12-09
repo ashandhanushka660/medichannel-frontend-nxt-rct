@@ -43,7 +43,7 @@ test("the public doctor directory shows every doctor instead of truncating to ei
   assert.doesNotMatch(DOCTOR_SEARCH, /\.slice\(0, 8\)/);
   assert.match(DOCTOR_SEARCH, /const doctorPage = usePagination\(filteredDoctors, 12\)/);
   assert.match(DOCTOR_SEARCH, /doctorPage\.pageItems\.map/);
-  assert.match(DOCTOR_SEARCH, /const sessionPage = usePagination\(visibleSessions, 10\)/);
+  assert.match(DOCTOR_SEARCH, /const sessionPage = usePagination\(searchedSessions, 10\)/);
   assert.match(DOCTOR_SEARCH, /placeholder="e\.g\. Perera"/);
 });
 

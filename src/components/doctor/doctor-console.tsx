@@ -353,7 +353,7 @@ export default function DoctorConsole() {
 
   async function runAppointmentAction(
     appointmentId: string,
-    action: "accept" | "decline" | "arrive" | "start" | "complete" | "complete-and-advance" | "no-show"
+    action: "accept" | "decline" | "start" | "complete" | "complete-and-advance" | "no-show"
   ) {
     setActingKey(`${appointmentId}:${action}`);
     setActionError("");
@@ -375,7 +375,6 @@ export default function DoctorConsole() {
         const labels: Record<typeof action, string> = {
           accept: "Appointment accepted.",
           decline: "Appointment declined.",
-          arrive: "Patient marked arrived.",
           start: "Consultation started.",
           complete: "Consultation completed.",
           "complete-and-advance": "Consultation completed.",
@@ -574,17 +573,6 @@ export default function DoctorConsole() {
                                 Decline
                               </button>
                             </>
-                          )}
-                        {appointment.consultationType === "PHYSICAL" &&
-                          appointment.status === "BOOKED" && (
-                            <button
-                              type="button"
-                              className="secondary-button"
-                              disabled={Boolean(actingKey)}
-                              onClick={() => void runAppointmentAction(appointment.appointmentId, "arrive")}
-                            >
-                              Arrived
-                            </button>
                           )}
                         {appointment.paymentStatus === "PAID" &&
                           (appointment.consultationType === "ONLINE"

@@ -4,6 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Workspace from "@/components/common/workspace";
 import Pagination, { usePagination } from "@/components/common/pagination";
+import {
+  CLINIC_BREAK,
+  CLINIC_SLOTS,
+  periodLabel,
+  periodRange,
+  sessionPeriod,
+} from "@/lib/clinic-schedule";
 import PatientQueueTracker from "@/components/patient/patient-queue-tracker";
 import { apiRequest } from "@/lib/api";
 import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
@@ -29,6 +36,7 @@ type SessionSearchFilters = {
   date: string;
   rangeDays: number;
   type: string;
+  period: string;
 };
 
 type Appointment = {
@@ -110,6 +118,9 @@ function sessionBookingState(
   session: Session,
   activeAppointment: Appointment | undefined
 ) {
+  if (!sessionPeriod(session.startTime, session.endTime)) {
+    return { label: "Outside clinic slots", disabled: true };
+  }
   if (activeAppointment) {
     return {
       label: `Booked · #${activeAppointment.appointmentNumber}`,
@@ -200,6 +211,7 @@ export default function PatientAppointments() {
   const [dateFilter, setDateFilter] = useState("");
   const [rangeDays, setRangeDays] = useState(7);
   const [typeFilter, setTypeFilter] = useState("");
+  const [periodFilter, setPeriodFilter] = useState("");
   const [specialisationFilter, setSpecialisationFilter] = useState("");
   const [doctorFilter, setDoctorFilter] = useState("");
   const [appliedFilters, setAppliedFilters] = useState<SessionSearchFilters>({
@@ -208,6 +220,7 @@ export default function PatientAppointments() {
     date: "",
     rangeDays: 7,
     type: "",
+    period: "",
   });
   const [lastBooked, setLastBooked] = useState<Appointment | null>(null);
   const [historySearch, setHistorySearch] = useState("");
@@ -337,6 +350,12 @@ export default function PatientAppointments() {
         (session) =>
           !query || session.doctorName.toLocaleLowerCase().includes(query)
       )
+      .filter(
+        (session) =>
+          !appliedFilters.period ||
+          sessionPeriod(session.startTime, session.endTime) ===
+            appliedFilters.period
+      )
       .sort((a, b) => {
         const dateOrder = a.sessionDate.localeCompare(b.sessionDate);
         return dateOrder || a.startTime.localeCompare(b.startTime);
@@ -379,6 +398,7 @@ export default function PatientAppointments() {
       date: dateFilter,
       rangeDays,
       type: typeFilter,
+      period: periodFilter,
     });
     setSelectedSessionId("");
     await refreshData();
@@ -392,12 +412,14 @@ export default function PatientAppointments() {
       date: today ?? "",
       rangeDays: 7,
       type: "",
+      period: "",
     };
     setDoctorFilter("");
     setSpecialisationFilter("");
     setDateFilter(today ?? "");
     setRangeDays(7);
     setTypeFilter("");
+    setPeriodFilter("");
     setAppliedFilters(defaults);
     setSelectedSessionId("");
   }
@@ -430,6 +452,12 @@ export default function PatientAppointments() {
     if (sessionBookingState(selectedSession, undefined).disabled) {
       setError("This session is no longer available for booking.");
       await refreshData();
+      return;
+    }
+    if (
+      !sessionPeriod(selectedSession.startTime, selectedSession.endTime)
+    ) {
+      setError("This session is outside the published clinic slots.");
       return;
     }
 
@@ -484,7 +512,7 @@ export default function PatientAppointments() {
 
   async function updateAppointment(
     appointmentId: string,
-    action: "cancel" | "check-in",
+    action: "cancel",
     reason?: string
   ): Promise<boolean> {
     setError("");
@@ -500,9 +528,7 @@ export default function PatientAppointments() {
             : {}),
         }
       );
-      setMessage(
-        action === "cancel" ? "Appointment cancelled." : "Check-in completed."
-      );
+      setMessage("Appointment cancelled.");
       await refreshData();
       return true;
     } catch (cause) {
@@ -696,6 +722,21 @@ export default function PatientAppointments() {
             </select>
           </label>
           <label>
+            Time slot
+            <select
+              className="field"
+              value={periodFilter}
+              onChange={(event) => setPeriodFilter(event.target.value)}
+            >
+              <option value="">All slots</option>
+              {CLINIC_SLOTS.map((slot) => (
+                <option key={slot.key} value={slot.key}>
+                  {slot.label} {slot.start}–{slot.end}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             Session type
             <select
               className="field"
@@ -723,6 +764,33 @@ export default function PatientAppointments() {
             Clear filters
           </button>
         </div>
+      </section>
+
+      <section className="clinic-slot-guide" aria-label="Booking windows and number issuing periods">
+        <div>
+          <h2>Clinic slots</h2>
+          <p>
+            Choose a date, then book inside a published number-issuing window.
+          </p>
+        </div>
+        <div className="clinic-slot-guide__slots">
+          {CLINIC_SLOTS.map((slot) => (
+            <span key={slot.key} className={`clinic-slot clinic-slot--${slot.key.toLowerCase()}`}>
+              <strong>{slot.label}</strong>
+              {slot.start}–{slot.end}
+            </span>
+          ))}
+          <span className="clinic-slot clinic-slot--break">
+            <strong>Break</strong>
+            {CLINIC_BREAK.start}–{CLINIC_BREAK.end} · no numbers issued
+          </span>
+        </div>
+        <p className="clinic-slot-guide__note">
+          Booking closes 60 minutes before a physical session and 30 minutes
+          before an online session. Unpaid appointments can be cancelled until
+          3 hours before the session; cancelled appointments remain in your
+          history.
+        </p>
       </section>
 
       <div className="patient-booking-layout">
@@ -765,9 +833,14 @@ export default function PatientAppointments() {
                       </p>
                       <h3>{session.doctorName || "Doctor"}</h3>
                     </div>
-                    <span className={`patient-session-card__type patient-session-card__type--${session.consultationType.toLowerCase()}`}>
-                      {session.consultationType === "ONLINE" ? "Online" : "Physical"}
-                    </span>
+                    <div className="patient-session-card__badges">
+                      <span className={`patient-session-card__type patient-session-card__type--${session.consultationType.toLowerCase()}`}>
+                        {session.consultationType === "ONLINE" ? "Online" : "Physical"}
+                      </span>
+                      <span className={`patient-session-card__slot patient-session-card__slot--${(sessionPeriod(session.startTime, session.endTime) ?? "outside").toLowerCase()}`}>
+                        {periodLabel(sessionPeriod(session.startTime, session.endTime))}
+                      </span>
+                    </div>
                   </div>
 
                   <p className="patient-session-card__when">
@@ -876,10 +949,16 @@ export default function PatientAppointments() {
                   {selectedSession.specialisation} · {formatDate(selectedSession.sessionDate)}
                 </span>
                 <span>
-                  {formatTime(selectedSession.startTime)} ·{" "}
+                  {formatTime(selectedSession.startTime)}–{formatTime(selectedSession.endTime)} ·{" "}
                   {selectedSession.consultationType === "ONLINE" ? "Online" : "Physical"} ·{" "}
                   {formatMoney(selectedSession.feeLkr)}
                 </span>
+                {sessionPeriod(selectedSession.startTime, selectedSession.endTime) && (
+                  <span className="patient-booking-panel__period">
+                    {periodLabel(sessionPeriod(selectedSession.startTime, selectedSession.endTime))} slot ·{" "}
+                    {periodRange(sessionPeriod(selectedSession.startTime, selectedSession.endTime)!)}
+                  </span>
+                )}
               </div>
               <form className="patient-booking-form" onSubmit={bookAppointment}>
                 <label htmlFor="patient-booking-reason">Reason for visit</label>
@@ -972,7 +1051,12 @@ export default function PatientAppointments() {
         )}
         <div className="patient-appointment-list">
           {historyPage.pageItems.map((appointment) => (
-            <article className="patient-appointment-card" key={appointment.appointmentId}>
+            <article
+              className="patient-appointment-card"
+              data-status={appointment.status}
+              data-type={appointment.consultationType}
+              key={appointment.appointmentId}
+            >
               <div className="patient-appointment-card__main">
                 <div>
                   <p className="patient-appointment-card__specialisation">
@@ -999,7 +1083,18 @@ export default function PatientAppointments() {
                 <span className="workspace-status" data-status={appointment.status}>
                   {appointment.status.replaceAll("_", " ")}
                 </span>
-                <span className="patient-appointment-card__payment">
+                <span className={`patient-appointment-card__type patient-appointment-card__type--${appointment.consultationType.toLowerCase()}`}>
+                  {appointment.consultationType === "ONLINE" ? "Online" : "Physical"}
+                </span>
+                <span
+                  className={`patient-appointment-card__payment${
+                    appointment.paymentStatus === "PENDING"
+                      ? " is-pending"
+                      : appointment.paymentStatus === "PAID"
+                        ? " is-paid"
+                        : ""
+                  }`}
+                >
                   Payment: {appointment.paymentStatus.replaceAll("_", " ")}
                   {appointment.paymentMethod
                     ? ` · ${appointment.paymentMethod.replaceAll("_", " ")}`
@@ -1071,20 +1166,6 @@ export default function PatientAppointments() {
                       {actingAppointmentId === appointment.appointmentId
                         ? "Processing…"
                         : "Pay now"}
-                    </button>
-                  )}
-                {appointment.consultationType === "PHYSICAL" &&
-                  appointment.status === "BOOKED" &&
-                  appointment.paymentStatus === "PAID" && (
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      disabled={actingAppointmentId === appointment.appointmentId}
-                      onClick={() =>
-                        void updateAppointment(appointment.appointmentId, "check-in")
-                      }
-                    >
-                      Check in
                     </button>
                   )}
                 {appointment.status === "BOOKED" &&

@@ -19,6 +19,18 @@ test("the manager dashboard refresh control applies the fetched data to the UI",
   assert.match(SOURCE, /onClick=\{\(\) => void refreshDashboard\(\)\}/);
 });
 
+test("the dashboard loads all of today's manager-visible sessions and live queues", () => {
+  assert.match(SOURCE, /sessions\/manage\?\$\{query\}/);
+  assert.match(SOURCE, /from: today/);
+  assert.match(SOURCE, /to: today/);
+  assert.match(SOURCE, /for \(let page = 1; page < firstPage\.totalPages; page \+= 1\)/);
+  assert.match(
+    SOURCE,
+    /\["OPEN", "SCHEDULED", "IN_PROGRESS"\]\.includes\(session\.status\)/
+  );
+  assert.match(SOURCE, /sessions\/\$\{encodeURIComponent\(session\.sessionId\)\}\/queue/);
+});
+
 test("the revenue metric has enough width and wraps inside its card", () => {
   assert.match(SOURCE, /manager-dashboard__revenue/);
   assert.match(CSS, /\.manager-dashboard__revenue\s*\{[^}]*grid-column:\s*span 2/);

@@ -4,6 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import Pagination, { usePagination } from "@/components/common/pagination";
+import {
+  CLINIC_BREAK,
+  CLINIC_SLOTS,
+  sessionPeriod,
+  periodLabel,
+} from "@/lib/clinic-schedule";
 import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
 import { connectStompSubscriptions } from "@/lib/stomp-client";
 
@@ -197,6 +203,7 @@ function bookingClosesAt(session: Session) {
 
 function isBookable(session: Session, doctor: Doctor | undefined) {
   return (
+    sessionPeriod(session.startTime, session.endTime) !== null &&
     session.status === "OPEN" &&
     session.remainingAppointments !== null &&
     session.remainingAppointments > 0 &&
@@ -217,6 +224,8 @@ export default function DoctorSearch() {
   const [dateFilter, setDateFilter] = useState("");
   const [availabilityFilter, setAvailabilityFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [sessionSearch, setSessionSearch] = useState("");
+  const [sessionSlot, setSessionSlot] = useState("");
   const [appliedFilters, setAppliedFilters] = useState<SearchFilters>({
     doctor: "",
     specialisation: "",
@@ -408,7 +417,25 @@ export default function DoctorSearch() {
   }, [appliedFilters, bookableDoctorNames, doctors, today]);
 
   const doctorPage = usePagination(filteredDoctors, 12);
-  const sessionPage = usePagination(visibleSessions, 10);
+
+  const searchedSessions = useMemo(() => {
+    const needle = sessionSearch.trim().toLocaleLowerCase();
+    return visibleSessions
+      .filter(
+        (session) =>
+          !needle ||
+          `${session.doctorName} ${session.specialisation} ${session.consultationType} ${session.roomNumber ?? ""}`
+            .toLocaleLowerCase()
+            .includes(needle)
+      )
+      .filter(
+        (session) =>
+          !sessionSlot ||
+          sessionPeriod(session.startTime, session.endTime) === sessionSlot
+      );
+  }, [sessionSearch, sessionSlot, visibleSessions]);
+
+  const sessionPage = usePagination(searchedSessions, 10);
 
   const doctorSessions = useMemo(() => {
     const map = new Map<string, Session[]>();
@@ -739,9 +766,47 @@ export default function DoctorSearch() {
             <p>Availability updates automatically after a booking or cancellation.</p>
           </div>
           <div className="guest-session-results__meta">
-            <span>{loading ? "Loading sessions…" : `${matchingFutureSessions.length} sessions`}</span>
+            <span>
+              {loading
+                ? "Loading sessions…"
+                : sessionSearch || sessionSlot
+                  ? `${searchedSessions.length} of ${visibleSessions.length} sessions`
+                  : `${visibleSessions.length} sessions`}
+            </span>
             {refreshedAt && <span>Updated {refreshedAt}</span>}
           </div>
+        </div>
+
+        <div className="guest-session-search">
+          <label>
+            <span>Search sessions</span>
+            <input
+              className="field"
+              type="search"
+              placeholder="Doctor, specialisation or room"
+              value={sessionSearch}
+              onChange={(event) => setSessionSearch(event.target.value)}
+            />
+          </label>
+          <label>
+            <span>Time slot</span>
+            <select
+              className="field"
+              value={sessionSlot}
+              onChange={(event) => setSessionSlot(event.target.value)}
+            >
+              <option value="">All slots</option>
+              {CLINIC_SLOTS.map((slot) => (
+                <option key={slot.key} value={slot.key}>
+                  {slot.label} {slot.start}–{slot.end}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            Number issuing: {CLINIC_SLOTS.map((slot) => `${slot.start}–${slot.end}`).join(" and ")}.
+            No numbers are issued during the {CLINIC_BREAK.start}–{CLINIC_BREAK.end} break.
+          </p>
         </div>
 
         {error && <p className="workspace-inline-error" role="alert">{error}</p>}
@@ -751,6 +816,11 @@ export default function DoctorSearch() {
             {doctors.length
               ? "No upcoming sessions match these filters. Try another specialisation or consultation type."
               : "No doctors are published yet. Please check back shortly."}
+          </p>
+        )}
+        {!loading && !error && visibleSessions.length > 0 && searchedSessions.length === 0 && (
+          <p className="guest-session-results__empty">
+            No sessions match this search or time slot.
           </p>
         )}
 
@@ -787,6 +857,9 @@ export default function DoctorSearch() {
                     </span>
                     <span className={`guest-session-badge${available ? " guest-session-badge--available" : " guest-session-badge--unavailable"}`}>
                       {available ? "AVAILABLE" : "UNAVAILABLE"}
+                    </span>
+                    <span className={`guest-session-badge guest-session-badge--slot guest-session-badge--slot-${(sessionPeriod(session.startTime, session.endTime) ?? "outside").toLowerCase()}`}>
+                      {periodLabel(sessionPeriod(session.startTime, session.endTime))}
                     </span>
                     <span className="guest-session-badge guest-session-badge--queue">
                       {session.status === "IN_PROGRESS"

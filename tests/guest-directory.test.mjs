@@ -36,6 +36,7 @@ test("guest booking is gated to login and unavailable sessions cannot be booked"
   assert.match(DOCTOR_SEARCH, /isBookable\(session, doctor\)/);
   assert.match(DOCTOR_SEARCH, /type="button"\s+disabled/);
   assert.match(DOCTOR_SEARCH, /"Patient login required" : "Unavailable"/);
+  assert.match(CSS, /\.guest-welcome__action \{[\s\S]*?border: 1px solid #fff/);
 });
 
 test("the branded footer is shared by public and signed-in workspaces", () => {

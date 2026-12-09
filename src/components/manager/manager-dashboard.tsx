@@ -55,21 +55,36 @@ function numericValue(value: unknown): number | null {
     : null;
 }
 
-function parseSessions(value: unknown): ManagerSession[] {
-  if (!Array.isArray(value)) {
+function parseSessions(value: unknown): {
+  sessions: ManagerSession[];
+  totalPages: number;
+} {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.content) ||
+    typeof value.totalPages !== "number"
+  ) {
     throw new Error("The backend returned invalid hospital session data.");
   }
 
-  return value.map((item) => {
+  const sessions = value.content.map((item): ManagerSession => {
+    if (!isRecord(item)) {
+      throw new Error("The backend returned an incomplete hospital session.");
+    }
+
+    const consultationType: ManagerSession["consultationType"] | null =
+      item.consultationType === "ONLINE"
+        ? "ONLINE"
+        : item.consultationType === "PHYSICAL"
+          ? "PHYSICAL"
+          : null;
     if (
-      !isRecord(item) ||
       typeof item.sessionId !== "string" ||
       typeof item.sessionDate !== "string" ||
       typeof item.startTime !== "string" ||
       typeof item.endTime !== "string" ||
       typeof item.status !== "string" ||
-      (item.consultationType !== "ONLINE" &&
-        item.consultationType !== "PHYSICAL")
+      consultationType === null
     ) {
       throw new Error("The backend returned an incomplete hospital session.");
     }
@@ -82,7 +97,7 @@ function parseSessions(value: unknown): ManagerSession[] {
       sessionDate: item.sessionDate,
       startTime: item.startTime,
       endTime: item.endTime,
-      consultationType: item.consultationType,
+      consultationType,
       roomNumber: typeof item.roomNumber === "string" ? item.roomNumber : null,
       status: item.status,
       delayMinutes: numericValue(item.delayMinutes),
@@ -91,6 +106,29 @@ function parseSessions(value: unknown): ManagerSession[] {
       queue: null,
     };
   });
+  return { sessions, totalPages: value.totalPages };
+}
+
+async function loadManagedSessions(today: string) {
+  const query = new URLSearchParams({
+    from: today,
+    to: today,
+    page: "0",
+    size: "100",
+  });
+  const firstPage = parseSessions(
+    await apiRequest<unknown>(`sessions/manage?${query}`)
+  );
+  const sessions = [...firstPage.sessions];
+
+  for (let page = 1; page < firstPage.totalPages; page += 1) {
+    query.set("page", String(page));
+    const result = parseSessions(
+      await apiRequest<unknown>(`sessions/manage?${query}`)
+    );
+    sessions.push(...result.sessions);
+  }
+  return sessions;
 }
 
 function reportMetrics(value: unknown): Omit<ManagerMetrics, "sessionsThisWeek" | "doctorsToday"> {
@@ -179,7 +217,7 @@ export default function ManagerDashboardContent() {
       apiRequest<unknown>(
         `reports/overview?from=${encodeURIComponent(today)}&to=${encodeURIComponent(today)}`
       ),
-      apiRequest<unknown>("sessions"),
+      loadManagedSessions(today),
     ]);
 
     const errors: string[] = [];
@@ -204,7 +242,7 @@ export default function ManagerDashboardContent() {
 
     if (sessionsResult.status === "fulfilled") {
       try {
-        const rows = parseSessions(sessionsResult.value);
+        const rows = sessionsResult.value;
         const range = colomboWeekRange();
         const sessionsThisWeek = rows.filter(
           (session) =>

@@ -177,13 +177,14 @@ function canDoctorStart(appointment: ConsultationAppointment) {
     return false;
   }
   return appointment.consultationType === "ONLINE"
-    ? ["BOOKED", "CHECKED_IN", "ARRIVED"].includes(appointment.status)
+    ? appointment.status === "BOOKED"
     : appointment.status === "ARRIVED";
 }
 
 export default function ConsultationRoom({ role }: { role: Role }) {
   const [appointments, setAppointments] = useState<ConsultationAppointment[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const [appointmentSearch, setAppointmentSearch] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [messagesAppointmentId, setMessagesAppointmentId] = useState("");
   const [summary, setSummary] = useState<ConsultationSummary | null>(null);
@@ -250,7 +251,7 @@ export default function ConsultationRoom({ role }: { role: Role }) {
         ? current
         : rows.find((appointment) => appointment.status === "IN_CONSULTATION")?.appointmentId ??
           rows.find((appointment) =>
-            ["ARRIVED", "CHECKED_IN", "BOOKED"].includes(appointment.status)
+            ["ARRIVED", "BOOKED"].includes(appointment.status)
           )?.appointmentId ??
           rows.find((appointment) => appointment.status === "COMPLETED")?.appointmentId ??
           ""
@@ -610,7 +611,7 @@ export default function ConsultationRoom({ role }: { role: Role }) {
     () =>
       appointments
         .filter((appointment) =>
-          ["BOOKED", "CHECKED_IN", "ARRIVED", "IN_CONSULTATION", "COMPLETED"].includes(
+          ["BOOKED", "ARRIVED", "IN_CONSULTATION", "COMPLETED"].includes(
             appointment.status
           )
         )
@@ -620,9 +621,43 @@ export default function ConsultationRoom({ role }: { role: Role }) {
         }),
     [appointments]
   );
+  const matchingAppointments = useMemo(() => {
+    const query = appointmentSearch.trim().toLocaleLowerCase();
+    if (!query) return availableAppointments;
+    return availableAppointments.filter((appointment) =>
+      [
+        appointment.patientName,
+        appointment.doctorName,
+        appointment.bookingReference,
+        appointment.appointmentNumber?.toString() ?? "",
+        appointment.sessionDate,
+        appointment.sessionStartTime,
+        appointment.status.replaceAll("_", " "),
+        appointment.consultationType,
+        appointment.specialisation,
+      ]
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(query)
+    );
+  }, [appointmentSearch, availableAppointments]);
+  const pickerAppointments = useMemo(() => {
+    const selectedAppointment = availableAppointments.find(
+      (appointment) => appointment.appointmentId === selectedId
+    );
+    if (
+      selectedAppointment &&
+      !matchingAppointments.some(
+        (appointment) => appointment.appointmentId === selectedId
+      )
+    ) {
+      return [selectedAppointment, ...matchingAppointments];
+    }
+    return matchingAppointments;
+  }, [availableAppointments, matchingAppointments, selectedId]);
 
   async function doctorAction(
-    actionName: "accept" | "arrive" | "start" | "complete" | "complete-and-advance" | "no-show"
+    actionName: "accept" | "start" | "complete" | "complete-and-advance" | "no-show"
   ) {
     if (!selected) return;
     setAction(actionName);
@@ -659,7 +694,6 @@ export default function ConsultationRoom({ role }: { role: Role }) {
         ]);
         const labels: Record<Exclude<typeof actionName, "complete-and-advance">, string> = {
           accept: "Appointment accepted. The patient can now pay.",
-          arrive: "Patient arrival confirmed.",
           start: "Consultation started.",
           complete: "Consultation completed. You can now publish a summary.",
           "no-show": "Appointment marked as no-show.",
@@ -832,51 +866,88 @@ export default function ConsultationRoom({ role }: { role: Role }) {
   return (
     <div className="consultation-room">
       <section className="card consultation-room__picker">
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <label className="block text-sm font-medium">
-            Select appointment
-            <select
+        <div className="consultation-room__picker-controls">
+          <label className="consultation-room__search-label">
+            Search appointments
+            <input
               className="field"
-              value={selectedId}
-              onChange={(event) => {
-                setMessages([]);
-                setMessagesAppointmentId("");
-                setSummary(null);
-                setSummaryAppointmentId("");
-                setSummaryForm(EMPTY_SUMMARY_FORM);
-                setSelectedId(event.target.value);
-                const url = new URL(window.location.href);
-                if (event.target.value) url.searchParams.set("appointmentId", event.target.value);
-                else url.searchParams.delete("appointmentId");
-                window.history.replaceState(null, "", url);
-              }}
-              disabled={listLoading || availableAppointments.length === 0}
-            >
-              <option value="">
-                {listLoading ? "Loading appointments…" : "Choose an appointment"}
-              </option>
-              {availableAppointments.map((appointment) => (
-                <option key={appointment.appointmentId} value={appointment.appointmentId}>
-                  {formatAppointment(appointment, role)}
-                </option>
-              ))}
-            </select>
+              type="search"
+              value={appointmentSearch}
+              onChange={(event) => setAppointmentSearch(event.target.value)}
+              placeholder="Patient or doctor, queue number, date, status, or reference"
+              aria-describedby="consultation-appointment-search-count"
+            />
           </label>
-          <button
-            className="secondary-button"
-            type="button"
-            disabled={listLoading}
-            onClick={() => {
-              setListLoading(true);
-              void refreshList(selectedId || undefined)
-                .catch((cause: unknown) =>
-                  setListError(cause instanceof Error ? cause.message : "Unable to refresh appointments.")
-                )
-                .finally(() => setListLoading(false));
-            }}
+          <div className="consultation-room__picker-row">
+            <label className="block text-sm font-medium">
+              Select appointment
+              <select
+                className="field"
+                value={selectedId}
+                onChange={(event) => {
+                  setMessages([]);
+                  setMessagesAppointmentId("");
+                  setSummary(null);
+                  setSummaryAppointmentId("");
+                  setSummaryForm(EMPTY_SUMMARY_FORM);
+                  setSelectedId(event.target.value);
+                  const url = new URL(window.location.href);
+                  if (event.target.value) {
+                    url.searchParams.set("appointmentId", event.target.value);
+                  } else {
+                    url.searchParams.delete("appointmentId");
+                  }
+                  window.history.replaceState(null, "", url);
+                }}
+                disabled={listLoading || availableAppointments.length === 0}
+              >
+                <option value="">
+                  {listLoading ? "Loading appointments…" : "Choose an appointment"}
+                </option>
+                {pickerAppointments.map((appointment) => (
+                  <option
+                    key={appointment.appointmentId}
+                    value={appointment.appointmentId}
+                  >
+                    {appointment.appointmentId === selectedId &&
+                    !matchingAppointments.some(
+                      (match) => match.appointmentId === selectedId
+                    )
+                      ? `Current selection · ${formatAppointment(appointment, role)}`
+                      : formatAppointment(appointment, role)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={listLoading}
+              onClick={() => {
+                setListLoading(true);
+                void refreshList(selectedId || undefined)
+                  .catch((cause: unknown) =>
+                    setListError(cause instanceof Error ? cause.message : "Unable to refresh appointments.")
+                  )
+                  .finally(() => setListLoading(false));
+              }}
+            >
+              Refresh appointments
+            </button>
+          </div>
+          <p
+            className="consultation-room__search-count"
+            id="consultation-appointment-search-count"
+            role="status"
           >
-            Refresh appointments
-          </button>
+            {appointmentSearch.trim()
+              ? `${matchingAppointments.length} matching ${
+                  matchingAppointments.length === 1
+                    ? "appointment"
+                    : "appointments"
+                }`
+              : `${availableAppointments.length} appointments available`}
+          </p>
         </div>
         {listError && <p className="mt-4 text-sm text-red-800" role="alert">{listError}</p>}
         {!listLoading && !listError && availableAppointments.length === 0 && (
@@ -927,18 +998,6 @@ export default function ConsultationRoom({ role }: { role: Role }) {
                       onClick={() => void doctorAction("accept")}
                     >
                       {action === "accept" ? "Accepting…" : "Accept appointment"}
-                    </button>
-                  )}
-                {selected.consultationType === "PHYSICAL" &&
-                  selected.status === "BOOKED" &&
-                  selected.paymentStatus === "PAID" && (
-                    <button
-                      className="primary-button"
-                      type="button"
-                      disabled={Boolean(action)}
-                      onClick={() => void doctorAction("arrive")}
-                    >
-                      {action === "arrive" ? "Confirming…" : "Confirm patient arrival"}
                     </button>
                   )}
                 {canStart && (

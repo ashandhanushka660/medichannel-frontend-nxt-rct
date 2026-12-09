@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
 import SearchableSelect from "@/components/common/searchable-select";
+import { CLINIC_SLOTS, sessionPeriod } from "@/lib/clinic-schedule";
 import { dateKeyInColombo } from "@/lib/dates";
 
 type Doctor = { doctorId: string; firstName: string; lastName: string };
@@ -52,11 +53,11 @@ const emptyForm = (date: string): SessionForm => ({
   doctorId: "",
   roomId: "",
   sessionDate: date,
-  startTime: "09:00",
-  endTime: "12:00",
+  startTime: "07:00",
+  endTime: "11:00",
   consultationType: "PHYSICAL",
   maxAppointments: "20",
-  minutesPerPatient: "10",
+  minutesPerPatient: "5",
   feeLkr: "0",
 });
 
@@ -308,6 +309,12 @@ export default function ManagerSessionManagement() {
       setError("Select a doctor for this session.");
       return;
     }
+    if (!sessionPeriod(form.startTime, form.endTime)) {
+      setError(
+        "Choose one of the published clinic slots: 07:00–11:00 or 13:00–15:00. No numbers are issued during the 11:00–13:00 break."
+      );
+      return;
+    }
     if (form.endTime <= form.startTime) {
       setError("The session end time must be after its start time.");
       return;
@@ -492,12 +499,43 @@ export default function ManagerSessionManagement() {
           <label className="text-sm font-medium">Date
             <input className="field" type="date" value={form.sessionDate} min={initialDate} onChange={(event) => changeForm("sessionDate", event.target.value)} required />
           </label>
-          <label className="text-sm font-medium">Start time
-            <input className="field" type="time" value={form.startTime} onChange={(event) => changeForm("startTime", event.target.value)} required />
+          <label className="text-sm font-medium">Clinic slot
+            <select
+              className="field"
+              value={
+                CLINIC_SLOTS.find(
+                  (slot) =>
+                    slot.start === form.startTime && slot.end === form.endTime
+                )?.key ?? ""
+              }
+              onChange={(event) => {
+                const slot = CLINIC_SLOTS.find(
+                  (item) => item.key === event.target.value
+                );
+                if (!slot) return;
+                changeForm("startTime", slot.start);
+                changeForm("endTime", slot.end);
+              }}
+              required
+            >
+              <option value="" disabled>
+                Select a published slot
+              </option>
+              {CLINIC_SLOTS.map((slot) => (
+                <option key={slot.key} value={slot.key}>
+                  {slot.label} · {slot.start}–{slot.end}
+                </option>
+              ))}
+            </select>
           </label>
-          <label className="text-sm font-medium">End time
-            <input className="field" type="time" value={form.endTime} onChange={(event) => changeForm("endTime", event.target.value)} required />
-          </label>
+          <div className="clinic-slot-guide__inline">
+            <span>
+              <strong>Numbers issued</strong> 07:00–11:00 and 13:00–15:00
+            </span>
+            <span>
+              <strong>Break</strong> 11:00–13:00 · no numbers
+            </span>
+          </div>
           <label className="text-sm font-medium">Maximum appointments (1–60)
             <input className="field" type="number" min={1} max={60} step={1} value={form.maxAppointments} onChange={(event) => changeForm("maxAppointments", event.target.value)} required />
           </label>

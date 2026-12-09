@@ -140,6 +140,7 @@ export default function ManagerReception() {
     reason: "",
   });
   const [loading, setLoading] = useState(true);
+  const [sessionLoadFailed, setSessionLoadFailed] = useState(false);
   const [savingWalkIn, setSavingWalkIn] = useState(false);
   const [actingAppointmentId, setActingAppointmentId] = useState("");
   const [error, setError] = useState("");
@@ -170,11 +171,13 @@ export default function ManagerReception() {
         if (active) {
           setAppointments(result.appointments);
           setSessions(result.sessions);
+          setSessionLoadFailed(false);
           setError("");
         }
       })
       .catch((cause: unknown) => {
         if (active) {
+          setSessionLoadFailed(true);
           setError(cause instanceof Error ? cause.message : "Unable to load reception data.");
         }
       })
@@ -219,7 +222,9 @@ export default function ManagerReception() {
       const result = await fetchReceptionData(date);
       setAppointments(result.appointments);
       setSessions(result.sessions);
+      setSessionLoadFailed(false);
     } catch (cause) {
+      setSessionLoadFailed(true);
       setError(cause instanceof Error ? cause.message : "Unable to refresh reception data.");
     } finally {
       setLoading(false);
@@ -326,8 +331,16 @@ export default function ManagerReception() {
         {walkInConfirmation && <p className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-900" role="status">{walkInConfirmation}</p>}
         <form className="grid gap-4 sm:grid-cols-2" onSubmit={submitWalkIn}>
           <label className="text-sm font-medium sm:col-span-2">Open physical session
-            <select className="field" value={form.sessionId} onChange={(event) => setForm((current) => ({ ...current, sessionId: event.target.value }))} required>
-              <option value="">Select a session</option>
+            <select className="field" value={form.sessionId} onChange={(event) => setForm((current) => ({ ...current, sessionId: event.target.value }))} disabled={loading || walkInSessions.length === 0} required>
+              <option value="">
+                {loading
+                  ? "Loading available sessions…"
+                  : sessionLoadFailed
+                    ? "Unable to load sessions"
+                    : walkInSessions.length === 0
+                    ? "No open physical sessions available"
+                    : "Select a session"}
+              </option>
               {walkInSessions.map((session) => <option key={session.sessionId} value={session.sessionId}>{session.startTime.slice(0, 5)} · {session.doctorName} · {session.specialisation} · {session.remainingAppointments} spots left</option>)}
             </select>
           </label>
@@ -347,7 +360,8 @@ export default function ManagerReception() {
             {savingWalkIn ? "Booking patient…" : "Create walk-in booking"}
           </button>
         </form>
-        {walkInSessions.length === 0 && <p className="mt-3 text-sm text-amber-800">No open physical sessions with available capacity are scheduled for this date.</p>}
+        {loading && <p className="mt-3 text-sm text-slate-500" role="status">Loading available physical sessions…</p>}
+        {!loading && !sessionLoadFailed && walkInSessions.length === 0 && <p className="mt-3 text-sm text-amber-800">No open physical sessions with available capacity are scheduled for this date.</p>}
       </section>
 
       <section className="card">

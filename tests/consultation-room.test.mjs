@@ -44,3 +44,14 @@ test("chat history refreshes faster when live WebSocket updates are unavailable"
   assert.match(ROOM, /setMessages\(\(current\) =>/);
   assert.match(ROOM, /appointments\/\$\{encodeURIComponent\(appointmentId\)\}\/chat\/messages\?limit=100/);
 });
+
+test("consultation appointment picker can search by participant, queue, date and status", () => {
+  assert.match(ROOM, /Search appointments/);
+  assert.match(ROOM, /type="search"/);
+  assert.match(ROOM, /appointment\.patientName/);
+  assert.match(ROOM, /appointment\.doctorName/);
+  assert.match(ROOM, /appointment\.appointmentNumber\?\.toString/);
+  assert.match(ROOM, /appointment\.sessionDate/);
+  assert.match(ROOM, /appointment\.status\.replaceAll/);
+  assert.match(ROOM, /pickerAppointments\.map/);
+});
