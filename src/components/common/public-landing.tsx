@@ -134,6 +134,11 @@ export default function PublicLanding() {
                 New here? <Link href="/register">Create a free account</Link> —
                 it only takes a minute.
               </p>
+              <p className="landing-quick-access">
+                Search doctors and sessions, see numbers left live, read{" "}
+                <Link href="/notices">notices</Link>, <Link href="/register">register</Link>,{" "}
+                <Link href="/login">log in</Link>.
+              </p>
               <ul className="landing-benefits">
                 <li><span aria-hidden="true">✓</span>Free to join</li>
                 <li><span aria-hidden="true">✓</span>No phone queues</li>

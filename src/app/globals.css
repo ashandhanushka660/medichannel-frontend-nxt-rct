@@ -365,6 +365,21 @@ a {
   text-underline-offset: 3px;
 }
 
+.landing-quick-access {
+  margin: 0.75rem 0 0;
+  max-width: 34rem;
+  color: var(--slate);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+.landing-quick-access a {
+  color: var(--brand-dark);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .landing-benefits {
   display: flex;
   flex-wrap: wrap;
