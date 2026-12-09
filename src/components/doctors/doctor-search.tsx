@@ -708,7 +708,7 @@ export default function DoctorSearch() {
                   : "NO SESSION FOR FILTER";
             return (
               <article className="guest-doctor-card" key={doctor.id}>
-                <div className="guest-doctor-card__top">
+                <header className="guest-doctor-card__header">
                   <div className="guest-doctor-card__identity">
                     <span
                       className="guest-doctor-card__avatar"
@@ -730,62 +730,64 @@ export default function DoctorSearch() {
                   >
                     {sessionStatus}
                   </span>
-                </div>
-                {doctor.qualifications && (
-                  <p className="guest-doctor-card__qualifications">
-                    {doctor.qualifications}
-                  </p>
-                )}
-                <dl className="guest-doctor-card__details">
-                  <div>
-                    <dt>Consultation fee</dt>
-                    <dd>{formatMoney(doctor.feeLkr)}</dd>
-                  </div>
-                  <div>
-                    <dt>Matching sessions</dt>
-                    <dd>{upcoming?.length ?? 0}</dd>
-                  </div>
-                  <div>
-                    <dt>Location</dt>
-                    <dd>
-                      {!nextSession
-                        ? "Not scheduled"
-                        : nextSession.consultationType === "ONLINE"
-                          ? "Online"
-                          : nextSession.roomNumber ?? "Room not assigned"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Appointments left</dt>
-                    <dd>{nextSession?.remainingAppointments ?? "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Next matching session</dt>
-                    <dd>
+                </header>
+                <div className="guest-doctor-card__body">
+                  {doctor.qualifications && (
+                    <p className="guest-doctor-card__qualifications">
+                      {doctor.qualifications}
+                    </p>
+                  )}
+                  <dl className="guest-doctor-card__details">
+                    <div>
+                      <dt>Consultation fee</dt>
+                      <dd>{formatMoney(doctor.feeLkr)}</dd>
+                    </div>
+                    <div>
+                      <dt>Matching sessions</dt>
+                      <dd>{upcoming?.length ?? 0}</dd>
+                    </div>
+                    <div>
+                      <dt>Location</dt>
+                      <dd>
+                        {!nextSession
+                          ? "Not scheduled"
+                          : nextSession.consultationType === "ONLINE"
+                            ? "Online"
+                            : nextSession.roomNumber ?? "Room not assigned"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Appointments left</dt>
+                      <dd>{nextSession?.remainingAppointments ?? "—"}</dd>
+                    </div>
+                    <div>
+                      <dt>Next matching session</dt>
+                      <dd>
+                        {nextSession
+                          ? `${formatSessionDate(nextSession.sessionDate)} · ${formatTime(nextSession.startTime)}`
+                          : "No open session"}
+                      </dd>
+                    </div>
+                  </dl>
+                  {nextBookableSession ? (
+                    <Link
+                      className="guest-doctor-card__action"
+                      href={
+                        isGuest
+                          ? `/login?returnTo=${encodeURIComponent(`/appointments?sessionId=${nextBookableSession.sessionId}`)}`
+                          : `/appointments?sessionId=${encodeURIComponent(nextBookableSession.sessionId)}`
+                      }
+                    >
+                      Book next session
+                    </Link>
+                  ) : (
+                    <span className="guest-doctor-card__action guest-doctor-card__action--muted">
                       {nextSession
-                        ? `${formatSessionDate(nextSession.sessionDate)} · ${formatTime(nextSession.startTime)}`
-                        : "No open session"}
-                    </dd>
-                  </div>
-                </dl>
-                {nextBookableSession ? (
-                  <Link
-                    className="guest-doctor-card__action"
-                    href={
-                      isGuest
-                        ? `/login?returnTo=${encodeURIComponent(`/appointments?sessionId=${nextBookableSession.sessionId}`)}`
-                        : `/appointments?sessionId=${encodeURIComponent(nextBookableSession.sessionId)}`
-                    }
-                  >
-                    Book next session
-                  </Link>
-                ) : (
-                  <span className="guest-doctor-card__action guest-doctor-card__action--muted">
-                    {nextSession
-                      ? "No booking available"
-                      : "No session for selected filters"}
-                  </span>
-                )}
+                        ? "No booking available"
+                        : "No session for selected filters"}
+                    </span>
+                  )}
+                </div>
               </article>
             );
           })}

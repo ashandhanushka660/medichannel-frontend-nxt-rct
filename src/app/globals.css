@@ -3378,14 +3378,12 @@ a {
   min-width: 0;
   display: grid;
   align-content: start;
-  gap: 0.9rem;
-  padding: 1.05rem;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid #d9e7ed;
   border-left: 4px solid var(--peach);
   border-radius: 1rem;
-  background:
-    radial-gradient(ellipse at top right, rgb(227 244 249 / 75%), transparent 58%),
-    #fff;
+  background: #fff;
   box-shadow: 0 8px 22px rgb(29 76 96 / 8%);
   transition:
     transform 160ms ease,
@@ -3400,11 +3398,14 @@ a {
   box-shadow: 0 14px 28px rgb(29 76 96 / 13%);
 }
 
-.guest-doctor-card__top {
+.guest-doctor-card__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  padding: 1rem 1.05rem;
+  border-bottom: 1px solid rgb(255 255 255 / 18%);
+  background: linear-gradient(110deg, #17495f, #287a96);
 }
 
 .guest-doctor-card .guest-session-badge {
@@ -3427,10 +3428,10 @@ a {
   height: 3.2rem;
   flex: 0 0 3.2rem;
   place-items: center;
-  border: 1px solid rgb(255 255 255 / 70%);
+  border: 1px solid rgb(255 255 255 / 75%);
   border-radius: 1rem;
-  background: linear-gradient(145deg, #2d819f, #17495f);
-  box-shadow: 0 5px 12px rgb(23 73 95 / 18%);
+  background: linear-gradient(145deg, #f08a60, #d95f3a);
+  box-shadow: 0 5px 12px rgb(12 45 60 / 20%);
   color: #fff;
   font-size: 1rem;
   font-weight: 850;
@@ -3441,27 +3442,33 @@ a {
   min-width: 0;
 }
 
-.guest-doctor-card__top h3 {
+.guest-doctor-card__header h3 {
   margin: 0;
-  color: var(--ink);
+  color: #fff;
   font-size: 1rem;
   font-weight: 850;
   line-height: 1.25;
 }
 
-.guest-doctor-card__top p {
+.guest-doctor-card__header p {
   display: inline-flex;
   margin: 0.35rem 0 0;
   padding: 0.2rem 0.5rem;
   border-radius: 999px;
-  background: var(--blue-tint);
+  background: rgb(255 255 255 / 93%);
   color: var(--brand-deep);
   font-size: 0.68rem;
   font-weight: 800;
 }
 
+.guest-doctor-card__body {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem 1.05rem;
+}
+
 .guest-doctor-card__qualifications {
-  margin: -0.3rem 0 0;
+  margin: 0;
   color: var(--muted);
   font-size: 0.7rem;
   line-height: 1.45;

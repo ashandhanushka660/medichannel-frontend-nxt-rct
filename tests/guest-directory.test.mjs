@@ -40,7 +40,13 @@ test("doctor profiles remain visible when the selected slot has no sessions", ()
     /if \(appliedFilters\.availability === "UNAVAILABLE"\) \{\s*return !hasBookableSession;\s*\}\s*return true;/
   );
   assert.match(DOCTOR_SEARCH, /No sessions are published for these filters/);
+  assert.match(
+    DOCTOR_SEARCH,
+    /<header className="guest-doctor-card__header">[\s\S]*?<h3>\{doctor\.fullName\}<\/h3>/
+  );
+  assert.match(DOCTOR_SEARCH, /className="guest-doctor-card__body"/);
   assert.match(DOCTOR_SEARCH, /guest-doctor-card__avatar/);
+  assert.match(CSS, /\.guest-doctor-card__header\s*\{[\s\S]*?background: linear-gradient/);
   assert.match(CSS, /\.guest-doctor-card:hover/);
   assert.match(
     CSS,
