@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
 import Pagination, { usePagination } from "@/components/common/pagination";
+import { dateKeyInColombo } from "@/lib/dates";
 
 type Doctor = {
   doctorId: string;
@@ -36,6 +37,14 @@ type CreatedDoctor = {
   registrationNumber: string;
   accountStatus: string;
   message: string;
+};
+type AvailabilityBlock = {
+  blockId: string;
+  doctorId: string;
+  doctorName: string;
+  specialisation: string;
+  startAt: string;
+  endAt: string;
 };
 
 const emptyForm: DoctorForm = {
@@ -110,6 +119,33 @@ function parseSpecialisations(value: unknown): Specialisation[] {
   );
 }
 
+function parseAvailabilityBlocks(value: unknown): AvailabilityBlock[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The backend returned invalid availability blocks.");
+  }
+  return value.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.blockId !== "string" ||
+      typeof item.doctorId !== "string" ||
+      typeof item.doctorName !== "string" ||
+      typeof item.specialisation !== "string" ||
+      typeof item.startAt !== "string" ||
+      typeof item.endAt !== "string"
+    ) {
+      throw new Error("The backend returned an incomplete availability block.");
+    }
+    return {
+      blockId: item.blockId,
+      doctorId: item.doctorId,
+      doctorName: item.doctorName,
+      specialisation: item.specialisation,
+      startAt: item.startAt,
+      endAt: item.endAt,
+    };
+  });
+}
+
 function validatePassword(password: string, confirmation: string) {
   if (
     password.length < 8 ||
@@ -128,6 +164,16 @@ function validatePassword(password: string, confirmation: string) {
 
 export default function ManagerDoctors() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [availabilityBlocks, setAvailabilityBlocks] = useState<
+    AvailabilityBlock[]
+  >([]);
+  const [blockDoctorId, setBlockDoctorId] = useState("");
+  const [blockStartDate, setBlockStartDate] = useState("");
+  const [blockStartTime, setBlockStartTime] = useState("");
+  const [blockEndDate, setBlockEndDate] = useState("");
+  const [blockEndTime, setBlockEndTime] = useState("");
+  const [savingBlock, setSavingBlock] = useState(false);
+  const [actingBlockId, setActingBlockId] = useState("");
   const [specialisations, setSpecialisations] = useState<Specialisation[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState("");
@@ -145,12 +191,14 @@ export default function ManagerDoctors() {
   const [message, setMessage] = useState("");
 
   const refresh = useCallback(async () => {
-    const [doctorData, specialisationData] = await Promise.all([
+    const [doctorData, specialisationData, blockData] = await Promise.all([
       apiRequest<unknown>("doctors"),
       apiRequest<unknown>("specialisations"),
+      apiRequest<unknown>("manager/doctor-availability-blocks"),
     ]);
     setDoctors(parseDoctors(doctorData));
     setSpecialisations(parseSpecialisations(specialisationData));
+    setAvailabilityBlocks(parseAvailabilityBlocks(blockData));
   }, []);
 
   useEffect(() => {
@@ -158,11 +206,19 @@ export default function ManagerDoctors() {
     Promise.all([
       apiRequest<unknown>("doctors").then(parseDoctors),
       apiRequest<unknown>("specialisations").then(parseSpecialisations),
+      apiRequest<unknown>("manager/doctor-availability-blocks").then(
+        parseAvailabilityBlocks
+      ),
     ])
-      .then(([doctorRows, specialisationRows]) => {
+      .then(([doctorRows, specialisationRows, availabilityBlockRows]) => {
         if (!active) return;
         setDoctors(doctorRows);
         setSpecialisations(specialisationRows);
+        setAvailabilityBlocks(availabilityBlockRows);
+        const currentDate = dateKeyInColombo();
+        setBlockStartDate(currentDate);
+        setBlockEndDate(currentDate);
+        setBlockDoctorId((current) => current || doctorRows[0]?.doctorId || "");
         setForm((current) => ({
           ...current,
           specialisationId: current.specialisationId || specialisationRows[0]?.id || "",
@@ -310,6 +366,74 @@ export default function ManagerDoctors() {
     }
   }
 
+  async function createAvailabilityBlock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    if (
+      !blockDoctorId ||
+      !blockStartDate ||
+      !blockStartTime ||
+      !blockEndDate ||
+      !blockEndTime
+    ) {
+      setError("Choose a doctor, date, and start and end times.");
+      return;
+    }
+    const startAt = `${blockStartDate}T${blockStartTime}:00`;
+    const endAt = `${blockEndDate}T${blockEndTime}:00`;
+    if (endAt <= startAt) {
+      setError("The unavailable end time must be after its start time.");
+      return;
+    }
+
+    setSavingBlock(true);
+    try {
+      await apiRequest<AvailabilityBlock>("manager/doctor-availability-blocks", {
+        method: "POST",
+        body: JSON.stringify({
+          doctorId: blockDoctorId,
+          startAt,
+          endAt,
+        }),
+      });
+      setMessage("Doctor unavailable time added.");
+      setBlockStartTime("");
+      setBlockEndTime("");
+      await refresh();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to add this unavailable time."
+      );
+    } finally {
+      setSavingBlock(false);
+    }
+  }
+
+  async function removeAvailabilityBlock(block: AvailabilityBlock) {
+    setError("");
+    setMessage("");
+    setActingBlockId(block.blockId);
+    try {
+      await apiRequest<unknown>(
+        `manager/doctor-availability-blocks/${encodeURIComponent(block.blockId)}`,
+        { method: "DELETE" }
+      );
+      setMessage(`${block.doctorName} availability restored.`);
+      await refresh();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to restore doctor availability."
+      );
+    } finally {
+      setActingBlockId("");
+    }
+  }
+
   async function activateCreatedDoctor() {
     if (!created) return;
     setError("");
@@ -384,6 +508,129 @@ export default function ManagerDoctors() {
 
   return (
     <div className="space-y-6">
+      <section className="card">
+        <div className="mb-5">
+          <h2 className="text-lg font-bold">Doctor unavailable times</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Block a doctor for a specific date and time range. All times use
+            Asia/Colombo; existing sessions must be rescheduled or cancelled
+            before a conflicting block can be added.
+          </p>
+        </div>
+        <form
+          className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-6"
+          onSubmit={createAvailabilityBlock}
+        >
+          <label className="text-sm font-medium">
+            Doctor
+            <select
+              className="field"
+              value={blockDoctorId}
+              onChange={(event) => setBlockDoctorId(event.target.value)}
+              required
+            >
+              <option value="">Select doctor</option>
+              {doctors.map((doctor) => (
+                <option key={doctor.doctorId} value={doctor.doctorId}>
+                  Dr. {doctor.firstName} {doctor.lastName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium">
+            Start date
+            <input
+              className="field"
+              type="date"
+              min={dateKeyInColombo()}
+              value={blockStartDate}
+              onChange={(event) => setBlockStartDate(event.target.value)}
+              required
+            />
+          </label>
+          <label className="text-sm font-medium">
+            Start time (Colombo)
+            <input
+              className="field"
+              type="time"
+              value={blockStartTime}
+              onChange={(event) => setBlockStartTime(event.target.value)}
+              required
+            />
+          </label>
+          <label className="text-sm font-medium">
+            End date
+            <input
+              className="field"
+              type="date"
+              min={dateKeyInColombo()}
+              value={blockEndDate}
+              onChange={(event) => setBlockEndDate(event.target.value)}
+              required
+            />
+          </label>
+          <label className="text-sm font-medium">
+            End time (Colombo)
+            <input
+              className="field"
+              type="time"
+              value={blockEndTime}
+              onChange={(event) => setBlockEndTime(event.target.value)}
+              required
+            />
+          </label>
+          <div className="flex items-end">
+            <button
+              className="primary-button w-full"
+              type="submit"
+              disabled={savingBlock || doctors.length === 0}
+            >
+              {savingBlock ? "Saving…" : "Block time"}
+            </button>
+          </div>
+        </form>
+
+        {availabilityBlocks.length === 0 ? (
+          <p className="workspace-empty">No upcoming doctor time blocks.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="workspace-table">
+              <thead>
+                <tr>
+                  <th>Doctor</th>
+                  <th>Specialisation</th>
+                  <th>Unavailable from</th>
+                  <th>Unavailable until</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {availabilityBlocks.map((block) => (
+                  <tr key={block.blockId}>
+                    <td>{block.doctorName}</td>
+                    <td>{block.specialisation}</td>
+                    <td>{block.startAt.replace("T", " ")}</td>
+                    <td>{block.endAt.replace("T", " ")}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        disabled={actingBlockId === block.blockId}
+                        onClick={() => void removeAvailabilityBlock(block)}
+                      >
+                        {actingBlockId === block.blockId
+                          ? "Restoring…"
+                          : "Restore availability"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <section className="card">
         <div className="mb-5">
           <h2 className="text-lg font-bold">{editingId ? "Edit doctor profile" : "Create a doctor account"}</h2>

@@ -4,11 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import Pagination, { usePagination } from "@/components/common/pagination";
-import {
-  CLINIC_SLOTS,
-  sessionPeriod,
-  type ClinicPeriod,
-} from "@/lib/clinic-schedule";
 import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
 import { connectStompSubscriptions } from "@/lib/stomp-client";
 
@@ -17,6 +12,7 @@ type Doctor = {
   fullName: string;
   qualifications: string | null;
   specialisation: string;
+  specialisationId: string;
   feeLkr: number | null;
   available: boolean;
 };
@@ -40,10 +36,17 @@ type SearchFilters = {
   doctor: string;
   specialisation: string;
   date: string;
-  timeSlot: ClinicPeriod | "";
+  timeSlot: string;
   availability: string;
   consultationType: string;
 };
+
+const SLOT_TIMES = Array.from({ length: 48 }, (_, index) => {
+  const minutes = index * 30;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(
+    minutes % 60
+  ).padStart(2, "0")}`;
+});
 
 type ViewerRole =
   | "CUSTOMER"
@@ -100,6 +103,8 @@ function parseDoctors(value: unknown): Doctor[] {
         .join(" "),
       qualifications: optionalString(item.qualification),
       specialisation: optionalString(item.specialisation) ?? "General",
+      specialisationId:
+        optionalString(item.specialisationId) ?? "",
       feeLkr: optionalNumber(item.consultationFee),
       available: item.available === true,
     };
@@ -208,7 +213,6 @@ function bookingClosesAt(session: Session) {
 
 function isBookable(session: Session, doctor: Doctor | undefined) {
   return (
-    sessionPeriod(session.startTime, session.endTime) !== null &&
     session.status === "OPEN" &&
     session.remainingAppointments !== null &&
     session.remainingAppointments > 0 &&
@@ -221,22 +225,25 @@ export default function DoctorSearch() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [specialisations, setSpecialisations] = useState<string[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [availableDoctorIds, setAvailableDoctorIds] = useState<string[] | null>(
+    null
+  );
   const [today, setToday] = useState("");
   const [viewerRole, setViewerRole] = useState<ViewerRole>("CHECKING");
   const [viewerError, setViewerError] = useState("");
   const [doctorFilter, setDoctorFilter] = useState("");
   const [specialisationFilter, setSpecialisationFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
-  const [timeSlotFilter, setTimeSlotFilter] = useState<ClinicPeriod | "">("");
+  const [timeSlotFilter, setTimeSlotFilter] = useState("09:00");
   const [availabilityFilter, setAvailabilityFilter] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("PHYSICAL");
   const [appliedFilters, setAppliedFilters] = useState<SearchFilters>({
     doctor: "",
     specialisation: "",
     date: "",
-    timeSlot: "",
+    timeSlot: "09:00",
     availability: "",
-    consultationType: "",
+    consultationType: "PHYSICAL",
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -351,12 +358,6 @@ export default function DoctorSearch() {
           !appliedFilters.consultationType ||
           session.consultationType === appliedFilters.consultationType
       )
-      .filter(
-        (session) =>
-          !appliedFilters.timeSlot ||
-          sessionPeriod(session.startTime, session.endTime) ===
-            appliedFilters.timeSlot
-      )
       .sort((a, b) => {
         const dateOrder = a.sessionDate.localeCompare(b.sessionDate);
         return dateOrder || a.startTime.localeCompare(b.startTime);
@@ -388,7 +389,10 @@ export default function DoctorSearch() {
           doctor.specialisation === appliedFilters.specialisation
       )
       .filter((doctor) => {
-        const hasBookableSession = bookableDoctorIds.has(doctor.id);
+        const hasBookableSession =
+          availableDoctorIds === null
+            ? bookableDoctorIds.has(doctor.id)
+            : availableDoctorIds.includes(doctor.id);
         if (appliedFilters.availability === "AVAILABLE") {
           return hasBookableSession;
         }
@@ -398,7 +402,7 @@ export default function DoctorSearch() {
         return true;
       })
       .sort((a, b) => a.fullName.localeCompare(b.fullName));
-  }, [appliedFilters, bookableDoctorIds, doctors, today]);
+  }, [appliedFilters, availableDoctorIds, bookableDoctorIds, doctors, today]);
 
   const doctorPage = usePagination(filteredDoctors, 12);
 
@@ -476,32 +480,64 @@ export default function DoctorSearch() {
     };
   }, [isGuest]);
 
-  function applySearch() {
-    setAppliedFilters({
+  function invalidateAvailabilitySearch() {
+    setAvailableDoctorIds(null);
+  }
+
+  async function applySearch() {
+    const searchDate = dateFilter || today;
+    const filters = {
       doctor: doctorFilter,
       specialisation: specialisationFilter,
-      date: dateFilter,
+      date: searchDate,
       timeSlot: timeSlotFilter,
       availability: availabilityFilter,
       consultationType: typeFilter,
-    });
-    void loadDirectory(true);
+    };
+    setAppliedFilters(filters);
+    setError("");
+    setRefreshing(true);
+    try {
+      const query = new URLSearchParams({
+        date: searchDate,
+        startTime: timeSlotFilter,
+        consultationType: typeFilter,
+      });
+      const specialisationId = doctors.find(
+        (doctor) => doctor.specialisation === specialisationFilter
+      )?.specialisationId;
+      if (specialisationId) query.set("specialisationId", specialisationId);
+      const results = await apiRequest<
+        Array<{ doctorId: string }>
+      >(`sessions/available-doctors?${query}`);
+      setAvailableDoctorIds(results.map((doctor) => doctor.doctorId));
+    } catch (cause) {
+      setAvailableDoctorIds([]);
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to check availability for the selected time."
+      );
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   function clearSearch() {
     setDoctorFilter("");
     setSpecialisationFilter("");
     setDateFilter("");
-    setTimeSlotFilter("");
+    setTimeSlotFilter("09:00");
     setAvailabilityFilter("");
-    setTypeFilter("");
+    setTypeFilter("PHYSICAL");
+    setAvailableDoctorIds(null);
     setAppliedFilters({
       doctor: "",
       specialisation: "",
       date: "",
-      timeSlot: "",
+      timeSlot: "09:00",
       availability: "",
-      consultationType: "",
+      consultationType: "PHYSICAL",
     });
     void loadDirectory(true);
   }
@@ -540,10 +576,9 @@ export default function DoctorSearch() {
         <h1>Hospital doctors</h1>
         <div className="guest-directory-intro__body">
           <p>
-            See who is available, their specialisation, room, consultation fee,
-            clinic hours and current capacity before you sign in. After signing
-            in, use <strong>Book a session</strong> to choose a doctor and book
-            as usual.
+            Browse the complete doctor roster, filter by specialisation, and
+            check availability for a selected date, time, and consultation
+            type. Sign in to book a matching slot.
           </p>
           <Link className="guest-directory-intro__register" href="/register">
             Create an account
@@ -554,7 +589,7 @@ export default function DoctorSearch() {
       <section className="guest-doctor-search" aria-label="Browse doctors">
         <header className="guest-doctor-search__heading">
           <h2>Browse doctors</h2>
-          <p>All times Asia/Colombo · availability refreshes automatically</p>
+          <p>Check doctor availability for a selected 30-minute slot.</p>
         </header>
         <div className="guest-doctor-search__filters">
           <label>
@@ -564,7 +599,11 @@ export default function DoctorSearch() {
               type="search"
               placeholder="e.g. Perera"
               value={doctorFilter}
-              onChange={(event) => setDoctorFilter(event.target.value)}
+              disabled={refreshing}
+              onChange={(event) => {
+                setDoctorFilter(event.target.value);
+                invalidateAvailabilitySearch();
+              }}
             />
           </label>
           <label>
@@ -572,7 +611,11 @@ export default function DoctorSearch() {
             <select
               className="field"
               value={specialisationFilter}
-              onChange={(event) => setSpecialisationFilter(event.target.value)}
+              disabled={refreshing}
+              onChange={(event) => {
+                setSpecialisationFilter(event.target.value);
+                invalidateAvailabilitySearch();
+              }}
             >
               <option value="">All specialisations</option>
               {specialisations.map((specialisation) => (
@@ -589,25 +632,27 @@ export default function DoctorSearch() {
               type="date"
               min={today || undefined}
               value={dateFilter}
-              onChange={(event) => setDateFilter(event.target.value)}
+              disabled={refreshing}
+              onChange={(event) => {
+                setDateFilter(event.target.value);
+                invalidateAvailabilitySearch();
+              }}
             />
           </label>
           <label>
-            Time slot
+            Time
             <select
               className="field"
               value={timeSlotFilter}
+              disabled={refreshing}
               onChange={(event) => {
-                const value = event.target.value;
-                setTimeSlotFilter(
-                  value === "MORNING" || value === "EVENING" ? value : ""
-                );
+                setTimeSlotFilter(event.target.value);
+                invalidateAvailabilitySearch();
               }}
             >
-              <option value="">All slots</option>
-              {CLINIC_SLOTS.map((slot) => (
-                <option key={slot.key} value={slot.key}>
-                  {slot.label} · {slot.start}–{slot.end}
+              {SLOT_TIMES.map((time) => (
+                <option key={time} value={time}>
+                  {time}
                 </option>
               ))}
             </select>
@@ -620,8 +665,8 @@ export default function DoctorSearch() {
               onChange={(event) => setAvailabilityFilter(event.target.value)}
             >
               <option value="">All doctors</option>
-              <option value="AVAILABLE">Available to book</option>
-              <option value="UNAVAILABLE">No bookable session</option>
+              <option value="AVAILABLE">Available at selected time</option>
+              <option value="UNAVAILABLE">Not available at selected time</option>
             </select>
           </label>
           <label>
@@ -629,9 +674,12 @@ export default function DoctorSearch() {
             <select
               className="field"
               value={typeFilter}
-              onChange={(event) => setTypeFilter(event.target.value)}
+              disabled={refreshing}
+              onChange={(event) => {
+                setTypeFilter(event.target.value);
+                invalidateAvailabilitySearch();
+              }}
             >
-              <option value="">All types</option>
               <option value="PHYSICAL">Physical</option>
               <option value="ONLINE">Online</option>
             </select>
@@ -639,7 +687,7 @@ export default function DoctorSearch() {
           <button
             className="primary-button guest-doctor-search__submit"
             type="button"
-            onClick={applySearch}
+            onClick={() => void applySearch()}
             disabled={loading || refreshing}
           >
             {refreshing ? "Searching…" : "Search doctors"}
@@ -663,14 +711,12 @@ export default function DoctorSearch() {
 
       {!loading &&
         !error &&
-        filteredDoctors.length > 0 &&
-        matchingFutureSessions.length === 0 &&
-        (appliedFilters.date ||
-          appliedFilters.timeSlot ||
-          appliedFilters.consultationType) && (
+        availableDoctorIds !== null &&
+        availableDoctorIds.length === 0 && (
           <p className="guest-doctor-search__notice" role="status">
-            No sessions are published for these filters. Doctor profiles remain
-            visible, but booking requires a matching scheduled session.
+            No doctors are bookable for this date, time, and consultation type.
+            Try another time or mode. All published doctor profiles remain
+            visible.
           </p>
         )}
 
@@ -695,17 +741,26 @@ export default function DoctorSearch() {
           {doctorPage.pageItems.map((doctor) => {
             const upcoming = doctorSessions.get(doctor.id);
             const nextSession = upcoming?.[0];
-            const nextBookableSession = upcoming?.find((session) =>
-              isBookable(session, doctor)
-            );
-            const hasBookableSession = Boolean(nextBookableSession);
+            const hasBookableSession =
+              availableDoctorIds?.includes(doctor.id) ?? false;
             const sessionStatus = !doctor.available
               ? "UNAVAILABLE"
               : hasBookableSession
-                ? "BOOKABLE"
-                : upcoming?.length
-                  ? "FULL OR CLOSED"
-                  : "NO SESSION FOR FILTER";
+                ? "AVAILABLE"
+                : availableDoctorIds === null
+                  ? "SELECT DATE AND TIME"
+                  : "NOT AVAILABLE AT SELECTED TIME";
+            const preferredSlotQuery = new URLSearchParams({
+              date: appliedFilters.date || today,
+              startTime: appliedFilters.timeSlot,
+              consultationType: appliedFilters.consultationType,
+              doctorId: doctor.id,
+            });
+            const preferredSlotHref = `/appointments?${preferredSlotQuery}`;
+            const bookingHref =
+              availableDoctorIds === null
+                ? "/appointments"
+                : preferredSlotHref;
             return (
               <article className="guest-doctor-card" key={doctor.id}>
                 <header className="guest-doctor-card__header">
@@ -743,7 +798,7 @@ export default function DoctorSearch() {
                       <dd>{formatMoney(doctor.feeLkr)}</dd>
                     </div>
                     <div>
-                      <dt>Matching sessions</dt>
+                      <dt>Upcoming sessions</dt>
                       <dd>{upcoming?.length ?? 0}</dd>
                     </div>
                     <div>
@@ -769,22 +824,22 @@ export default function DoctorSearch() {
                       </dd>
                     </div>
                   </dl>
-                  {nextBookableSession ? (
+                  {hasBookableSession || availableDoctorIds === null ? (
                     <Link
                       className="guest-doctor-card__action"
                       href={
                         isGuest
-                          ? `/login?returnTo=${encodeURIComponent(`/appointments?sessionId=${nextBookableSession.sessionId}`)}`
-                          : `/appointments?sessionId=${encodeURIComponent(nextBookableSession.sessionId)}`
+                          ? `/login?returnTo=${encodeURIComponent(bookingHref)}`
+                          : bookingHref
                       }
                     >
-                      Book next session
+                      {availableDoctorIds === null
+                        ? "Choose a time"
+                        : "Book this time"}
                     </Link>
                   ) : (
                     <span className="guest-doctor-card__action guest-doctor-card__action--muted">
-                      {nextSession
-                        ? "No booking available"
-                        : "No session for selected filters"}
+                      Not available at selected time
                     </span>
                   )}
                 </div>
