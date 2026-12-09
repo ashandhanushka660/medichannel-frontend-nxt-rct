@@ -41,7 +41,10 @@ html {
 
 body {
   margin: 0;
-  background: var(--snow);
+  background:
+    radial-gradient(900px 420px at 8% -10%, rgba(191, 227, 242, 0.85), transparent 65%),
+    radial-gradient(700px 360px at 92% 0%, rgba(252, 233, 224, 0.9), transparent 60%),
+    linear-gradient(180deg, #f8fcff 0%, #f7f9fa 45%, #f6fbf8 100%);
   color: var(--ink);
   font-family: "Plus Jakarta Sans", Arial, Helvetica, sans-serif;
 }
@@ -65,11 +68,11 @@ a {
 }
 
 .card {
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  border: 1px solid #d7e6ee;
   border-radius: 14px;
   padding: 22px;
-  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 8px 24px rgba(43, 122, 158, 0.08);
 }
 
 .field {
@@ -86,24 +89,25 @@ a {
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  background: var(--brand);
+  background: linear-gradient(135deg, #2b7a9e 0%, #1f6a8d 100%);
   color: var(--on-primary);
   padding: 11px 18px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 6px 16px rgba(43, 122, 158, 0.22);
 }
 
 .primary-button:hover {
-  background: var(--brand-dark);
+  background: linear-gradient(135deg, #226583 0%, #1a5673 100%);
 }
 
 .secondary-button {
   display: inline-flex;
-  border: 1px solid var(--line);
+  border: 1px solid #bfd6e2;
   border-radius: 8px;
   padding: 10px 16px;
   color: var(--brand-dark);
-  background: var(--surface);
+  background: #f4fafd;
 }
 
 .page-title {
@@ -1141,6 +1145,9 @@ a {
   flex: 1;
   margin: 0 auto;
   padding: clamp(1rem, 3vw, 2rem);
+  background:
+    radial-gradient(700px 260px at 10% 0%, rgba(191, 227, 242, 0.35), transparent 70%),
+    radial-gradient(520px 220px at 90% 0%, rgba(252, 233, 224, 0.45), transparent 72%);
 }
 
 .workspace-doctor-layout {
@@ -1222,8 +1229,11 @@ a {
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1.25rem;
-  padding: 0.45rem 0 1rem;
-  border-bottom: 1px solid var(--line);
+  padding: 1rem 1.1rem;
+  border: 1px solid #d8e8ef;
+  border-radius: 1rem;
+  background: linear-gradient(110deg, #edf7fb 0%, #ffffff 55%, #fff4ee 100%);
+  box-shadow: 0 8px 22px rgba(43, 122, 158, 0.06);
 }
 
 .workspace-page-head__eyebrow {
@@ -1298,11 +1308,11 @@ a {
 .workspace-metric {
   min-height: 6rem;
   padding: 1rem 1.1rem;
-  border: 1px solid var(--line);
+  border: 1px solid #d8e8ef;
   border-left: 4px solid var(--brand);
   border-radius: 0.85rem;
-  background: #fff;
-  box-shadow: 0 4px 14px rgb(24 53 65 / 4%);
+  background: linear-gradient(180deg, #ffffff 0%, #f7fbfd 100%);
+  box-shadow: 0 6px 18px rgb(43 122 158 / 8%);
 }
 
 .workspace-metric:nth-child(3n + 2) {
@@ -1361,7 +1371,8 @@ a {
   justify-content: space-between;
   gap: 0.6rem 1rem;
   padding: 1rem 1.2rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #d8e8ef;
+  background: linear-gradient(90deg, #f2f9fc 0%, #fff8f4 100%);
 }
 
 .workspace-section__head h2 {
@@ -1512,7 +1523,7 @@ a {
   align-items: end;
   gap: 1.25rem;
   padding: clamp(1rem, 2.5vw, 1.5rem);
-  background: var(--peach);
+  background: linear-gradient(120deg, #ffb28f 0%, #f08a60 45%, #63b0ce 100%);
   color: #183541;
 }
 
@@ -3553,8 +3564,8 @@ a {
 }
 
 .workspace-notifications__button:hover {
-  border-color: var(--brand);
-  background: #f2f9fb;
+  border-color: #8fc2d8;
+  background: #eef8fc;
 }
 
 .workspace-notifications__badge {
