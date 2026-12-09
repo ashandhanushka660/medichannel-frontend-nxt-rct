@@ -3234,7 +3234,7 @@ a {
 
 .guest-doctor-search__filters {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.9rem;
   padding: clamp(1rem, 2vw, 1.4rem);
 }
@@ -3265,6 +3265,7 @@ a {
 }
 
 .guest-doctor-search__reset {
+  grid-column: span 3;
   justify-content: center;
   cursor: pointer;
 }
@@ -3312,7 +3313,7 @@ a {
   text-align: right;
 }
 
-.guest-session-results__empty {
+.guest-doctor-list__empty {
   margin: 0;
   padding: 1rem 1.2rem;
   border: 1px dashed var(--brand);
@@ -3664,6 +3665,11 @@ a {
 @media (max-width: 900px) {
   .guest-doctor-search__filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .guest-doctor-search__submit,
+  .guest-doctor-search__reset {
+    grid-column: span 2;
   }
 
   .guest-session-list {

@@ -5,10 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import Pagination, { usePagination } from "@/components/common/pagination";
 import {
-  CLINIC_BREAK,
   CLINIC_SLOTS,
   sessionPeriod,
-  periodLabel,
+  type ClinicPeriod,
 } from "@/lib/clinic-schedule";
 import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
 import { connectStompSubscriptions } from "@/lib/stomp-client";
@@ -42,6 +41,7 @@ type SearchFilters = {
   doctor: string;
   specialisation: string;
   date: string;
+  timeSlot: ClinicPeriod | "";
   availability: string;
   consultationType: string;
 };
@@ -154,13 +154,6 @@ function parseSessions(value: unknown): Session[] {
   });
 }
 
-function addCalendarDays(value: string, days: number) {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day + days))
-    .toISOString()
-    .slice(0, 10);
-}
-
 function formatSessionDate(value: string) {
   const date = new Date(`${value}T12:00:00+05:30`);
   if (Number.isNaN(date.getTime())) return value;
@@ -222,21 +215,20 @@ export default function DoctorSearch() {
   const [doctorFilter, setDoctorFilter] = useState("");
   const [specialisationFilter, setSpecialisationFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [timeSlotFilter, setTimeSlotFilter] = useState<ClinicPeriod | "">("");
   const [availabilityFilter, setAvailabilityFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
-  const [sessionSearch, setSessionSearch] = useState("");
-  const [sessionSlot, setSessionSlot] = useState("");
   const [appliedFilters, setAppliedFilters] = useState<SearchFilters>({
     doctor: "",
     specialisation: "",
     date: "",
+    timeSlot: "",
     availability: "",
     consultationType: "",
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [refreshedAt, setRefreshedAt] = useState("");
   const requestIdRef = useRef(0);
   const activeRef = useRef(false);
 
@@ -286,13 +278,6 @@ export default function DoctorSearch() {
       setSpecialisations(parseSpecialisations(specialisationRows));
       setSessions(parseSessions(sessionRows));
       setToday(dateKeyInColombo());
-      setRefreshedAt(
-        new Intl.DateTimeFormat("en-LK", {
-          timeZone: "Asia/Colombo",
-          hour: "2-digit",
-          minute: "2-digit",
-        }).format(new Date())
-      );
     } catch (cause) {
       if (!activeRef.current || requestId !== requestIdRef.current) return;
       setError(
@@ -355,41 +340,28 @@ export default function DoctorSearch() {
           !appliedFilters.consultationType ||
           session.consultationType === appliedFilters.consultationType
       )
-      .filter((session) => {
-        const doctor = doctorByName.get(session.doctorName.toLocaleLowerCase());
-        const available = isBookable(session, doctor);
-        return (
-          !appliedFilters.availability ||
-          (appliedFilters.availability === "AVAILABLE" && available) ||
-          (appliedFilters.availability === "UNAVAILABLE" && !available)
-        );
-      })
+      .filter(
+        (session) =>
+          !appliedFilters.timeSlot ||
+          sessionPeriod(session.startTime, session.endTime) ===
+            appliedFilters.timeSlot
+      )
       .sort((a, b) => {
         const dateOrder = a.sessionDate.localeCompare(b.sessionDate);
         return dateOrder || a.startTime.localeCompare(b.startTime);
       });
-  }, [appliedFilters, doctorByName, sessions, today]);
-
-  const weekEnd = today ? addCalendarDays(today, 6) : "";
-  const thisWeekSessions = matchingFutureSessions.filter(
-    (session) => session.sessionDate <= weekEnd
-  );
-  const showingNextAvailable = !appliedFilters.date && thisWeekSessions.length === 0;
-  const visibleSessions =
-    appliedFilters.date || showingNextAvailable
-      ? matchingFutureSessions
-      : thisWeekSessions;
+  }, [appliedFilters, sessions, today]);
 
   const bookableDoctorNames = useMemo(() => {
     const names = new Set<string>();
-    for (const session of sessions) {
+    for (const session of matchingFutureSessions) {
       const doctor = doctorByName.get(session.doctorName.toLocaleLowerCase());
       if (doctor && isBookable(session, doctor)) {
         names.add(doctor.fullName.toLocaleLowerCase());
       }
     }
     return names;
-  }, [doctorByName, sessions]);
+  }, [doctorByName, matchingFutureSessions]);
 
   const filteredDoctors = useMemo(() => {
     if (!today) return [];
@@ -405,37 +377,38 @@ export default function DoctorSearch() {
           doctor.specialisation === appliedFilters.specialisation
       )
       .filter((doctor) => {
-        if (!appliedFilters.availability) return true;
         const hasBookableSession = bookableDoctorNames.has(
           doctor.fullName.toLocaleLowerCase()
         );
-        return appliedFilters.availability === "AVAILABLE"
-          ? hasBookableSession
-          : !hasBookableSession;
+        if (appliedFilters.availability === "AVAILABLE") {
+          return hasBookableSession;
+        }
+        if (appliedFilters.availability === "UNAVAILABLE") {
+          return !hasBookableSession;
+        }
+        if (
+          appliedFilters.date ||
+          appliedFilters.timeSlot ||
+          appliedFilters.consultationType
+        ) {
+          return matchingFutureSessions.some(
+            (session) =>
+              session.doctorName.toLocaleLowerCase() ===
+              doctor.fullName.toLocaleLowerCase()
+          );
+        }
+        return true;
       })
       .sort((a, b) => a.fullName.localeCompare(b.fullName));
-  }, [appliedFilters, bookableDoctorNames, doctors, today]);
+  }, [
+    appliedFilters,
+    bookableDoctorNames,
+    doctors,
+    matchingFutureSessions,
+    today,
+  ]);
 
   const doctorPage = usePagination(filteredDoctors, 12);
-
-  const searchedSessions = useMemo(() => {
-    const needle = sessionSearch.trim().toLocaleLowerCase();
-    return visibleSessions
-      .filter(
-        (session) =>
-          !needle ||
-          `${session.doctorName} ${session.specialisation} ${session.consultationType} ${session.roomNumber ?? ""}`
-            .toLocaleLowerCase()
-            .includes(needle)
-      )
-      .filter(
-        (session) =>
-          !sessionSlot ||
-          sessionPeriod(session.startTime, session.endTime) === sessionSlot
-      );
-  }, [sessionSearch, sessionSlot, visibleSessions]);
-
-  const sessionPage = usePagination(searchedSessions, 10);
 
   const doctorSessions = useMemo(() => {
     const map = new Map<string, Session[]>();
@@ -516,6 +489,7 @@ export default function DoctorSearch() {
       doctor: doctorFilter,
       specialisation: specialisationFilter,
       date: dateFilter,
+      timeSlot: timeSlotFilter,
       availability: availabilityFilter,
       consultationType: typeFilter,
     });
@@ -526,12 +500,14 @@ export default function DoctorSearch() {
     setDoctorFilter("");
     setSpecialisationFilter("");
     setDateFilter("");
+    setTimeSlotFilter("");
     setAvailabilityFilter("");
     setTypeFilter("");
     setAppliedFilters({
       doctor: "",
       specialisation: "",
       date: "",
+      timeSlot: "",
       availability: "",
       consultationType: "",
     });
@@ -625,6 +601,26 @@ export default function DoctorSearch() {
             />
           </label>
           <label>
+            Time slot
+            <select
+              className="field"
+              value={timeSlotFilter}
+              onChange={(event) => {
+                const value = event.target.value;
+                setTimeSlotFilter(
+                  value === "MORNING" || value === "EVENING" ? value : ""
+                );
+              }}
+            >
+              <option value="">All slots</option>
+              {CLINIC_SLOTS.map((slot) => (
+                <option key={slot.key} value={slot.key}>
+                  {slot.label} · {slot.start}–{slot.end}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             Availability
             <select
               className="field"
@@ -667,6 +663,12 @@ export default function DoctorSearch() {
         </div>
       </section>
 
+      {error && (
+        <p className="workspace-inline-error" role="alert">
+          {error}
+        </p>
+      )}
+
       <section className="guest-doctor-list" aria-label="Hospital doctors">
         <div className="guest-doctor-list__heading">
           <div>
@@ -680,7 +682,7 @@ export default function DoctorSearch() {
           </span>
         </div>
         {!loading && filteredDoctors.length === 0 && (
-          <p className="guest-session-results__empty">
+          <p className="guest-doctor-list__empty">
             No doctors match these filters. Try another name or specialisation.
           </p>
         )}
@@ -690,6 +692,8 @@ export default function DoctorSearch() {
               doctor.fullName.toLocaleLowerCase()
             );
             const nextSession = upcoming?.[0];
+            const hasBookableSession =
+              upcoming?.some((session) => isBookable(session, doctor)) ?? false;
             return (
               <article className="guest-doctor-card" key={doctor.id}>
                 <div className="guest-doctor-card__top">
@@ -702,12 +706,16 @@ export default function DoctorSearch() {
                   </div>
                   <span
                     className={`guest-session-badge${
-                      doctor.available
+                      hasBookableSession
                         ? " guest-session-badge--available"
                         : " guest-session-badge--unavailable"
                     }`}
                   >
-                    {doctor.available ? "AVAILABLE" : "UNAVAILABLE"}
+                    {!doctor.available
+                      ? "UNAVAILABLE"
+                      : hasBookableSession
+                        ? "AVAILABLE"
+                        : "NO OPEN SESSION"}
                   </span>
                 </div>
                 <dl className="guest-doctor-card__details">
@@ -755,235 +763,6 @@ export default function DoctorSearch() {
         />
       </section>
 
-      <section className="guest-session-results" aria-label="Upcoming sessions">
-        <div className="guest-session-results__heading">
-          <div>
-            <h2>
-              {showingNextAvailable && visibleSessions.length
-                ? `No sessions for ${formatSessionDate(today)} – ${formatSessionDate(weekEnd)}. Showing the next available sessions:`
-                : "Upcoming sessions"}
-            </h2>
-            <p>Availability updates automatically after a booking or cancellation.</p>
-          </div>
-          <div className="guest-session-results__meta">
-            <span>
-              {loading
-                ? "Loading sessions…"
-                : sessionSearch || sessionSlot
-                  ? `${searchedSessions.length} of ${visibleSessions.length} sessions`
-                  : `${visibleSessions.length} sessions`}
-            </span>
-            {refreshedAt && <span>Updated {refreshedAt}</span>}
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => void loadDirectory(true)}
-              disabled={loading || refreshing}
-            >
-              {refreshing ? "Refreshing…" : "Refresh"}
-            </button>
-          </div>
-        </div>
-
-        <div className="guest-session-search">
-          <label>
-            <span>Search sessions</span>
-            <input
-              className="field"
-              type="search"
-              placeholder="Doctor, specialisation or room"
-              value={sessionSearch}
-              onChange={(event) => setSessionSearch(event.target.value)}
-            />
-          </label>
-          <label>
-            <span>Time slot</span>
-            <select
-              className="field"
-              value={sessionSlot}
-              onChange={(event) => setSessionSlot(event.target.value)}
-            >
-              <option value="">All slots</option>
-              {CLINIC_SLOTS.map((slot) => (
-                <option key={slot.key} value={slot.key}>
-                  {slot.label} {slot.start}–{slot.end}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>
-            Number issuing: {CLINIC_SLOTS.map((slot) => `${slot.start}–${slot.end}`).join(" and ")}.
-            No numbers are issued during the {CLINIC_BREAK.start}–{CLINIC_BREAK.end} break.
-          </p>
-        </div>
-
-        {error && <p className="workspace-inline-error" role="alert">{error}</p>}
-        {loading && <p className="workspace-empty" role="status">Loading doctors and sessions…</p>}
-        {!loading && !error && visibleSessions.length === 0 && (
-          <p className="guest-session-results__empty">
-            {doctors.length
-              ? "No upcoming sessions match these filters. Try another specialisation or consultation type."
-              : "No doctors are published yet. Please check back shortly."}
-          </p>
-        )}
-        {!loading && !error && visibleSessions.length > 0 && searchedSessions.length === 0 && (
-          <div className="guest-session-results__empty">
-            {visibleSessions.some(
-              (session) => sessionPeriod(session.startTime, session.endTime) === null
-            ) ? (
-              <p>
-                Published sessions are outside the current number-issuing
-                windows. No number can be booked until the schedule is updated.
-              </p>
-            ) : (
-              <p>
-                No sessions match this search in the selected time slot.{" "}
-                {visibleSessions.length} session
-                {visibleSessions.length === 1 ? " is" : "s are"} available at
-                other times.
-              </p>
-            )}
-            {sessionSlot && (
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() => setSessionSlot("")}
-              >
-                Show all time slots
-              </button>
-            )}
-          </div>
-        )}
-
-        <div className="guest-session-list">
-          {sessionPage.pageItems.map((session) => {
-            const doctor = doctorByName.get(session.doctorName.toLocaleLowerCase());
-            const available = isBookable(session, doctor);
-            const bookingCutoff = bookingClosesAt(session);
-            const remaining = session.remainingAppointments;
-            const capacity = session.maxAppointments;
-            const progress =
-              remaining !== null && capacity !== null && capacity > 0
-                ? Math.max(0, Math.min(100, (remaining / capacity) * 100))
-                : null;
-
-            return (
-              <article className="guest-session-card" key={session.sessionId}>
-                <div className="guest-session-card__top">
-                  <div>
-                    <h3>{session.doctorName.startsWith("Dr.")
-                      ? session.doctorName
-                      : `Dr. ${session.doctorName}`}
-                    </h3>
-                    <p className="guest-session-card__specialisation">
-                      {session.specialisation}
-                      {doctor?.qualifications
-                        ? ` · ${doctor.qualifications}`
-                        : ""}
-                    </p>
-                  </div>
-                  <div className="guest-session-card__badges">
-                    <span className={`guest-session-badge guest-session-badge--${session.consultationType.toLowerCase()}`}>
-                      {session.consultationType}
-                    </span>
-                    <span className={`guest-session-badge${available ? " guest-session-badge--available" : " guest-session-badge--unavailable"}`}>
-                      {available ? "AVAILABLE" : "UNAVAILABLE"}
-                    </span>
-                    <span className={`guest-session-badge guest-session-badge--slot guest-session-badge--slot-${(sessionPeriod(session.startTime, session.endTime) ?? "outside").toLowerCase()}`}>
-                      {periodLabel(sessionPeriod(session.startTime, session.endTime))}
-                    </span>
-                    <span className="guest-session-badge guest-session-badge--queue">
-                      {session.status === "IN_PROGRESS"
-                        ? "SESSION IN PROGRESS"
-                        : "QUEUE NOT STARTED"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="guest-session-card__details">
-                  <p>
-                    <strong>
-                      {session.sessionDate ? "Session" : "Date"}
-                    </strong>
-                    {session.sessionDate
-                      ? `${formatSessionDate(session.sessionDate)} · ${formatTime(session.startTime)}${session.endTime ? `–${formatTime(session.endTime)}` : ""}`
-                      : "Schedule not published"}
-                  </p>
-                  <p>
-                    <strong>Visit</strong>
-                    {session.consultationType === "ONLINE"
-                      ? "Online consultation"
-                      : session.roomNumber
-                        ? `Physical · Room ${session.roomNumber}`
-                        : "Physical consultation"}
-                  </p>
-                  <p>
-                    <strong>Clinic pace</strong>
-                    {session.minutesPerPatient
-                      ? `${session.minutesPerPatient} min per patient`
-                      : "Duration not published"}
-                  </p>
-                  <p className="guest-session-card__fee">{formatMoney(session.feeLkr)}</p>
-                </div>
-
-                <div className="guest-session-card__availability">
-                  <div>
-                    <span><i aria-hidden="true" /> Spots left</span>
-                    <strong>
-                      {remaining === null
-                        ? "Not reported"
-                        : capacity === null
-                          ? `${remaining} remaining`
-                          : `${remaining} of ${capacity}`}
-                    </strong>
-                  </div>
-                  {progress !== null && (
-                    <progress
-                      max={capacity ?? 1}
-                      value={remaining ?? 0}
-                      aria-label={`${remaining} of ${capacity} appointment spots remain`}
-                    />
-                  )}
-                  <div className="guest-session-card__footer">
-                    <p>
-                      {bookingCutoff
-                        ? bookingCutoff.closed
-                          ? "Booking closed"
-                          : `Booking closes ${bookingCutoff.time} (${bookingCutoff.cutoffMinutes} min before)`
-                        : "Booking deadline unavailable"}
-                    </p>
-                    {available && (isGuest || viewerRole === "CUSTOMER") ? (
-                      <Link
-                        className="guest-session-card__book"
-                        href={
-                          isGuest
-                            ? `/login?returnTo=${encodeURIComponent(`/appointments?sessionId=${session.sessionId}`)}`
-                            : `/appointments?sessionId=${encodeURIComponent(session.sessionId)}`
-                        }
-                      >
-                        Book
-                      </Link>
-                    ) : (
-                      <button
-                        className="guest-session-card__book"
-                        type="button"
-                        disabled
-                      >
-                        {available ? "Patient login required" : "Unavailable"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-        <Pagination
-          page={sessionPage.page}
-          totalPages={sessionPage.totalPages}
-          onChange={sessionPage.setPage}
-        />
-      </section>
     </div>
   );
 }

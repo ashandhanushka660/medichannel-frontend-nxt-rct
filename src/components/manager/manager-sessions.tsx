@@ -40,6 +40,7 @@ type SessionForm = {
   doctorId: string;
   roomId: string;
   sessionDate: string;
+  coverage: "FULL_DAY" | "MORNING_ONLY" | "AFTERNOON_ONLY";
   startTime: string;
   endTime: string;
   consultationType: "PHYSICAL" | "ONLINE";
@@ -53,6 +54,7 @@ const emptyForm = (date: string): SessionForm => ({
   doctorId: "",
   roomId: "",
   sessionDate: date,
+  coverage: "FULL_DAY",
   startTime: "07:00",
   endTime: "12:30",
   consultationType: "PHYSICAL",
@@ -309,13 +311,13 @@ export default function ManagerSessionManagement() {
       setError("Select a doctor for this session.");
       return;
     }
-    if (!sessionPeriod(form.startTime, form.endTime)) {
+    if (editingId && !sessionPeriod(form.startTime, form.endTime)) {
       setError(
         "Choose one of the published clinic slots: 07:00–12:30 or 13:30–15:00. No numbers are issued during the 12:30–13:30 break."
       );
       return;
     }
-    if (form.endTime <= form.startTime) {
+    if (editingId && form.endTime <= form.startTime) {
       setError("The session end time must be after its start time.");
       return;
     }
@@ -326,30 +328,45 @@ export default function ManagerSessionManagement() {
     const maximum = Number(form.maxAppointments);
     const minutesPerPatient = Number(form.minutesPerPatient);
     const fee = Number(form.feeLkr);
-    if (!Number.isInteger(maximum) || maximum < 1 || maximum > 60 || !Number.isInteger(minutesPerPatient) || minutesPerPatient < 5 || minutesPerPatient > 30 || !Number.isFinite(fee) || fee < 0) {
-      setError("Capacity must be 1–60, minutes per patient 5–30, and fee must be non-negative.");
+    if (!Number.isInteger(maximum) || maximum < 1 || maximum > 30 || !Number.isInteger(minutesPerPatient) || minutesPerPatient !== 5 || !Number.isFinite(fee) || fee < 0) {
+      setError("Capacity must be 1–30 per slot, minutes per patient exactly 5, and fee must be non-negative.");
       return;
     }
     setSaving(true);
     try {
-      await apiRequest<unknown>(
-        editingId ? `sessions/${encodeURIComponent(editingId)}` : "sessions",
-        {
-          method: editingId ? "PUT" : "POST",
-          body: JSON.stringify({
+      const sessionDetails = {
             doctorId: form.doctorId,
             roomId: form.consultationType === "PHYSICAL" ? form.roomId : null,
             sessionDate: form.sessionDate,
-            startTime: form.startTime,
-            endTime: form.endTime,
             consultationType: form.consultationType,
             maxAppointments: maximum,
             minutesPerPatient,
             feeLkr: fee,
+      };
+      if (editingId) {
+        await apiRequest<unknown>(`sessions/${encodeURIComponent(editingId)}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            ...sessionDetails,
+            startTime: form.startTime,
+            endTime: form.endTime,
           }),
-        }
-      );
-      setMessage(editingId ? "Session updated." : "Session created.");
+        });
+        setMessage("Session updated.");
+      } else {
+        await apiRequest<unknown>("sessions/day", {
+          method: "POST",
+          body: JSON.stringify({
+            ...sessionDetails,
+            coverage: form.coverage,
+          }),
+        });
+        setMessage(
+          form.coverage === "FULL_DAY"
+            ? "Full-day schedule created with morning and afternoon slots."
+            : `${form.coverage === "MORNING_ONLY" ? "Morning" : "Afternoon"} half-day schedule created.`
+        );
+      }
       setEditingId("");
       setForm(emptyForm(initialDate));
       await refresh();
@@ -429,6 +446,10 @@ export default function ManagerSessionManagement() {
       sessionDate: session.sessionDate,
       startTime: sessionTime(session.startTime),
       endTime: sessionTime(session.endTime),
+      coverage:
+        sessionPeriod(session.startTime, session.endTime) === "EVENING"
+          ? "AFTERNOON_ONLY"
+          : "MORNING_ONLY",
       consultationType: session.consultationType,
       maxAppointments: String(session.maxAppointments),
       minutesPerPatient: String(session.minutesPerPatient),
@@ -459,7 +480,9 @@ export default function ManagerSessionManagement() {
       <section className="card">
         <div className="mb-5">
           <h2 className="text-lg font-bold">{editingId ? "Update session" : "Schedule a session"}</h2>
-          <p className="mt-1 text-sm text-slate-500">The backend enforces room conflicts, clinic hours, capacity, and booking rules.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Full-day schedules publish both clinic slots by default. Choose a half-day when the doctor is only working one slot; cancel any existing other-slot session first. Doctor-wide unavailability is managed from Doctors.
+          </p>
         </div>
         <form className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" onSubmit={saveSession}>
           <SearchableSelect
@@ -499,35 +522,58 @@ export default function ManagerSessionManagement() {
           <label className="text-sm font-medium">Date
             <input className="field" type="date" value={form.sessionDate} min={initialDate} onChange={(event) => changeForm("sessionDate", event.target.value)} required />
           </label>
-          <label className="text-sm font-medium">Clinic slot
-            <select
-              className="field"
-              value={
-                CLINIC_SLOTS.find(
-                  (slot) =>
-                    slot.start === form.startTime && slot.end === form.endTime
-                )?.key ?? ""
-              }
-              onChange={(event) => {
-                const slot = CLINIC_SLOTS.find(
-                  (item) => item.key === event.target.value
-                );
-                if (!slot) return;
-                changeForm("startTime", slot.start);
-                changeForm("endTime", slot.end);
-              }}
-              required
-            >
-              <option value="" disabled>
-                Select a published slot
-              </option>
-              {CLINIC_SLOTS.map((slot) => (
-                <option key={slot.key} value={slot.key}>
-                  {slot.label} · {slot.start}–{slot.end}
+          {editingId ? (
+            <label className="text-sm font-medium">Clinic slot
+              <select
+                className="field"
+                value={
+                  CLINIC_SLOTS.find(
+                    (slot) =>
+                      slot.start === form.startTime && slot.end === form.endTime
+                  )?.key ?? ""
+                }
+                onChange={(event) => {
+                  const slot = CLINIC_SLOTS.find(
+                    (item) => item.key === event.target.value
+                  );
+                  if (!slot) return;
+                  changeForm("startTime", slot.start);
+                  changeForm("endTime", slot.end);
+                }}
+                required
+              >
+                <option value="" disabled>
+                  Select a published slot
                 </option>
-              ))}
-            </select>
-          </label>
+                {CLINIC_SLOTS.map((slot) => (
+                  <option key={slot.key} value={slot.key}>
+                    {slot.label} · {slot.start}–{slot.end}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label className="text-sm font-medium">Doctor&apos;s hours
+              <select
+                className="field"
+                value={form.coverage}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (
+                    value === "FULL_DAY" ||
+                    value === "MORNING_ONLY" ||
+                    value === "AFTERNOON_ONLY"
+                  ) {
+                    changeForm("coverage", value);
+                  }
+                }}
+              >
+                <option value="FULL_DAY">Full day · both slots</option>
+                <option value="MORNING_ONLY">Morning only · half day</option>
+                <option value="AFTERNOON_ONLY">Afternoon only · half day</option>
+              </select>
+            </label>
+          )}
           <div className="clinic-slot-guide__inline">
             <span>
               <strong>Numbers issued</strong> 07:00–12:30 and 13:30–15:00
@@ -536,18 +582,18 @@ export default function ManagerSessionManagement() {
               <strong>Break</strong> 12:30–13:30 · no numbers
             </span>
           </div>
-          <label className="text-sm font-medium">Maximum appointments (1–60)
-            <input className="field" type="number" min={1} max={60} step={1} value={form.maxAppointments} onChange={(event) => changeForm("maxAppointments", event.target.value)} required />
+          <label className="text-sm font-medium">Maximum appointments per slot (1–30)
+            <input className="field" type="number" min={1} max={30} step={1} value={form.maxAppointments} onChange={(event) => changeForm("maxAppointments", event.target.value)} required />
           </label>
-          <label className="text-sm font-medium">Minutes per patient (5–30)
-            <input className="field" type="number" min={5} max={30} step={1} value={form.minutesPerPatient} onChange={(event) => changeForm("minutesPerPatient", event.target.value)} required />
+          <label className="text-sm font-medium">Minutes per patient (5)
+            <input className="field" type="number" min={5} max={5} step={1} value={form.minutesPerPatient} onChange={(event) => changeForm("minutesPerPatient", event.target.value)} required />
           </label>
           <label className="text-sm font-medium">Fee (LKR)
             <input className="field" type="number" min={0} step="0.01" value={form.feeLkr} onChange={(event) => changeForm("feeLkr", event.target.value)} required />
           </label>
           <div className="flex flex-wrap gap-3 sm:col-span-2 xl:col-span-3">
             <button type="submit" className="primary-button" disabled={saving || doctors.length === 0 || (form.consultationType === "PHYSICAL" && rooms.every((room) => !room.active))}>
-              {saving ? "Saving…" : editingId ? "Save session changes" : "Create session"}
+              {saving ? "Saving…" : editingId ? "Save session changes" : "Create schedule"}
             </button>
             {editingId && <button type="button" className="secondary-button" onClick={() => { setEditingId(""); setForm(emptyForm(initialDate)); }}>Stop editing</button>}
           </div>

@@ -39,19 +39,23 @@ test("patients pick a date and slot, then book through the existing appointment 
   assert.match(PATIENT, /Booking closes 60 minutes before a physical session/);
 });
 
-test("the guest session list has its own search, slot filter and pagination", () => {
-  assert.match(GUEST, /sessionSearch/);
-  assert.match(GUEST, /sessionSlot/);
-  assert.match(GUEST, /Search sessions/);
-  assert.match(GUEST, /onClick=\{\(\) => void loadDirectory\(true\)\}/);
-  assert.match(GUEST, /Show all time slots/);
-  assert.match(GUEST, /outside the current number-issuing[\s\S]*windows/);
-  assert.match(GUEST, /const sessionPage = usePagination\(searchedSessions, 10\)/);
+test("guest doctor search filters doctor cards by time slot without a separate session list", () => {
+  assert.match(GUEST, /Time slot/);
+  assert.match(GUEST, /CLINIC_SLOTS\.map/);
+  assert.match(GUEST, /appliedFilters\.timeSlot/);
   assert.match(GUEST, /sessionPeriod\(session\.startTime, session\.endTime\)/);
+  assert.match(GUEST, /aria-label="Hospital doctors"/);
+  assert.doesNotMatch(GUEST, /guest-session-results/);
+  assert.doesNotMatch(GUEST, /Search sessions/);
 });
 
-test("session scheduling only offers published slots and rejects the break", () => {
+test("manager schedules full-day shifts by default and supports half-days", () => {
   assert.match(MANAGER, /import \{ CLINIC_SLOTS, sessionPeriod \}/);
+  assert.match(MANAGER, /FULL_DAY/);
+  assert.match(MANAGER, /MORNING_ONLY/);
+  assert.match(MANAGER, /AFTERNOON_ONLY/);
+  assert.match(MANAGER, /apiRequest<unknown>\("sessions\/day"/);
+  assert.match(MANAGER, /Maximum appointments per slot \(1–30\)/);
   assert.match(MANAGER, /Choose one of the published clinic slots: 07:00–12:30 or 13:30–15:00/);
   assert.match(MANAGER, /startTime: "07:00"/);
   assert.match(MANAGER, /endTime: "12:30"/);

@@ -19,15 +19,17 @@ const CSS = readFileSync(
   "utf8"
 );
 
-test("guest doctor directory searches live specialisations and refreshes session availability", () => {
+test("guest doctor directory searches live doctors and filters by published clinic slot", () => {
   assert.match(DOCTOR_SEARCH, /apiRequest<unknown>\("doctors"\)/);
   assert.match(DOCTOR_SEARCH, /apiRequest<unknown>\("specialisations"\)/);
   assert.match(DOCTOR_SEARCH, /apiRequest<unknown>\("sessions"\)/);
   assert.match(DOCTOR_SEARCH, /setInterval\([\s\S]*?30_000\)/);
   assert.match(DOCTOR_SEARCH, /appliedFilters\.consultationType/);
-  assert.match(DOCTOR_SEARCH, /showingNextAvailable/);
-  assert.match(DOCTOR_SEARCH, /outside the current number-issuing[\s\S]*windows/);
-  assert.match(DOCTOR_SEARCH, /Show all time slots/);
+  assert.match(DOCTOR_SEARCH, /Time slot/);
+  assert.match(DOCTOR_SEARCH, /appliedFilters\.timeSlot/);
+  assert.match(DOCTOR_SEARCH, /sessionPeriod\(session\.startTime, session\.endTime\)/);
+  assert.doesNotMatch(DOCTOR_SEARCH, /guest-session-results/);
+  assert.doesNotMatch(DOCTOR_SEARCH, /Search sessions/);
 });
 
 test("guest booking is gated to login and unavailable sessions cannot be booked", () => {
@@ -36,8 +38,10 @@ test("guest booking is gated to login and unavailable sessions cannot be booked"
   assert.match(DOCTOR_SEARCH, /\/login\?returnTo=%2Fappointments/);
   assert.match(DOCTOR_SEARCH, /href=\{welcomeHref\}/);
   assert.match(DOCTOR_SEARCH, /isBookable\(session, doctor\)/);
-  assert.match(DOCTOR_SEARCH, /type="button"\s+disabled/);
-  assert.match(DOCTOR_SEARCH, /"Patient login required" : "Unavailable"/);
+  assert.match(DOCTOR_SEARCH, /nextSession\s*&&\s*isBookable\(nextSession, doctor\)/);
+  assert.match(DOCTOR_SEARCH, /No bookable session/);
+  assert.match(DOCTOR_SEARCH, /"UNAVAILABLE"/);
+  assert.match(DOCTOR_SEARCH, /"NO OPEN SESSION"/);
   assert.match(CSS, /\.guest-welcome__action \{[\s\S]*?border: 1px solid #fff/);
 });
 
