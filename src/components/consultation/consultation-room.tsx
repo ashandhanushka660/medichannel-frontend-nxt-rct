@@ -27,6 +27,17 @@ type ConsultationAppointment = {
   paymentStatus: string;
   acceptanceStatus: string | null;
 };
+type FollowUpSession = {
+  sessionId: string;
+  doctorName: string;
+  sessionDate: string;
+  startTime: string;
+  consultationType: "ONLINE" | "PHYSICAL";
+  doctorAvailable: boolean;
+  status: string;
+  remainingAppointments: number;
+  feeLkr: number;
+};
 type ChatMessage = {
   messageId: string;
   appointmentId: string;
@@ -181,6 +192,11 @@ function canDoctorStart(appointment: ConsultationAppointment) {
     : appointment.status === "ARRIVED";
 }
 
+function nextCalendarDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+}
+
 export default function ConsultationRoom({ role }: { role: Role }) {
   const [appointments, setAppointments] = useState<ConsultationAppointment[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -200,6 +216,12 @@ export default function ConsultationRoom({ role }: { role: Role }) {
   const [listLoading, setListLoading] = useState(true);
   const [roomLoading, setRoomLoading] = useState(false);
   const [action, setAction] = useState("");
+  const [followUpOpen, setFollowUpOpen] = useState(false);
+  const [followUpDate, setFollowUpDate] = useState("");
+  const [followUpSessions, setFollowUpSessions] = useState<FollowUpSession[]>([]);
+  const [followUpSessionId, setFollowUpSessionId] = useState("");
+  const [followUpLoading, setFollowUpLoading] = useState(false);
+  const [followUpError, setFollowUpError] = useState("");
   const [savingSummary, setSavingSummary] = useState(false);
   const [savingReview, setSavingReview] = useState(false);
   const [sending, setSending] = useState(false);
@@ -297,6 +319,57 @@ export default function ConsultationRoom({ role }: { role: Role }) {
     ]);
     return appointment;
   }, [role, selectedId]);
+
+  useEffect(() => {
+    if (!followUpOpen || !selected || !followUpDate) {
+      return;
+    }
+
+    let active = true;
+    const query = new URLSearchParams({
+      from: followUpDate,
+      to: followUpDate,
+      consultationType: selected.consultationType,
+    });
+    apiRequest<FollowUpSession[]>(`sessions?${query}`)
+      .then((rows) => {
+        if (!active) return;
+        const now = Date.now();
+        setFollowUpSessions(
+          rows.filter((session) => {
+            const start = new Date(
+              `${session.sessionDate}T${session.startTime}+05:30`
+            ).getTime();
+            return (
+              session.doctorName === selected.doctorName &&
+              session.consultationType === selected.consultationType &&
+              session.sessionDate === followUpDate &&
+              session.status === "OPEN" &&
+              session.doctorAvailable &&
+              session.remainingAppointments > 0 &&
+              Number.isFinite(start) &&
+              start > now
+            );
+          })
+        );
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setFollowUpError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load sessions for the follow-up."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setFollowUpLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [followUpDate, followUpOpen, selected]);
 
   const refreshMessages = useCallback(async (appointmentId: string) => {
     const next = parseChatMessages(
@@ -685,7 +758,11 @@ export default function ConsultationRoom({ role }: { role: Role }) {
               ? "Consultation completed. The next patient must complete payment before the queue can advance."
               : "Consultation completed. There are no eligible patients waiting."
         );
-        await refreshList();
+        const nextId =
+          isRecord(updated.next) && typeof updated.next.appointmentId === "string"
+            ? updated.next.appointmentId
+            : undefined;
+        await refreshList(nextId);
       } else {
         const nextAppointment = parseAppointment(updated);
         setAppointments((current) => [
@@ -711,6 +788,51 @@ export default function ConsultationRoom({ role }: { role: Role }) {
           setRoomError(cause.message);
         }
       }
+    } finally {
+      setAction("");
+    }
+  }
+
+  async function completeWithFollowUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || !followUpSessionId) {
+      setFollowUpError("Choose an available follow-up session.");
+      return;
+    }
+
+    setAction("follow-up");
+    setFollowUpError("");
+    setRoomError("");
+    setNotice("");
+    try {
+      const result = await apiRequest<unknown>(
+        `doctor/appointments/${encodeURIComponent(selected.appointmentId)}/follow-up`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ sessionId: followUpSessionId }),
+        }
+      );
+      if (!isRecord(result) || !isRecord(result.followUp)) {
+        throw new Error("The backend returned an invalid follow-up confirmation.");
+      }
+      const followUp = parseAppointment(result.followUp);
+      const nextId =
+        isRecord(result.next) && typeof result.next.appointmentId === "string"
+          ? result.next.appointmentId
+          : undefined;
+      setFollowUpOpen(false);
+      await refreshList(nextId);
+      setNotice(
+        `Consultation completed and follow-up ${followUp.bookingReference} booked. ` +
+          "The follow-up is a separate appointment and requires its own payment." +
+          (nextId ? " The next patient has been called." : "")
+      );
+    } catch (cause) {
+      setFollowUpError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to complete the consultation and book a follow-up."
+      );
     } finally {
       setAction("");
     }
@@ -1028,7 +1150,22 @@ export default function ConsultationRoom({ role }: { role: Role }) {
                       disabled={Boolean(action)}
                       onClick={() => void doctorAction("complete-and-advance")}
                     >
-                      {action === "complete-and-advance" ? "Completing…" : "Complete and advance queue"}
+                      {action === "complete-and-advance" ? "Calling next…" : "Next patient"}
+                    </button>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={Boolean(action)}
+                      onClick={() => {
+                        setFollowUpDate(nextCalendarDate(selected.sessionDate));
+                        setFollowUpSessionId("");
+                        setFollowUpSessions([]);
+                        setFollowUpLoading(true);
+                        setFollowUpError("");
+                        setFollowUpOpen(true);
+                      }}
+                    >
+                      Complete &amp; schedule follow-up
                     </button>
                     <button
                       className="secondary-button"
@@ -1062,6 +1199,107 @@ export default function ConsultationRoom({ role }: { role: Role }) {
             {notice && <p className="mt-4 text-sm text-green-800" role="status">{notice}</p>}
             {roomLoading && <p className="mt-4 text-sm text-slate-500" role="status">Loading consultation…</p>}
           </section>
+
+          {role === "doctor" && followUpOpen && (
+            <div
+              className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="consultation-follow-up-title"
+            >
+              <form
+                className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+                onSubmit={completeWithFollowUp}
+              >
+                <div>
+                  <h2
+                    id="consultation-follow-up-title"
+                    className="text-xl font-bold text-slate-900"
+                  >
+                    Complete and schedule follow-up
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    The current consultation will be completed and a linked
+                    appointment will be booked with {selected.doctorName}.
+                    The follow-up is a separate appointment and requires its
+                    own payment.
+                  </p>
+                </div>
+                <label className="block text-sm font-medium text-slate-700">
+                  Follow-up date
+                  <input
+                    className="field"
+                    type="date"
+                    value={followUpDate}
+                    onChange={(event) => {
+                      setFollowUpDate(event.target.value);
+                      setFollowUpSessionId("");
+                      setFollowUpSessions([]);
+                      setFollowUpLoading(true);
+                      setFollowUpError("");
+                    }}
+                    required
+                  />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">
+                  Open session
+                  <select
+                    className="field"
+                    value={followUpSessionId}
+                    onChange={(event) => setFollowUpSessionId(event.target.value)}
+                    disabled={followUpLoading || followUpSessions.length === 0}
+                    required
+                  >
+                    <option value="">
+                      {followUpLoading
+                        ? "Loading available sessions…"
+                        : followUpSessions.length === 0
+                          ? "No open sessions available for this date"
+                          : "Select a session"}
+                    </option>
+                    {followUpSessions.map((session) => (
+                      <option key={session.sessionId} value={session.sessionId}>
+                        {session.startTime.slice(0, 5)} · {session.sessionDate} ·{" "}
+                        {session.remainingAppointments} spots left
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {followUpError && (
+                  <p className="text-sm text-red-700" role="alert">
+                    {followUpError}
+                  </p>
+                )}
+                <div className="flex flex-wrap justify-end gap-3">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={Boolean(action)}
+                    onClick={() => {
+                      setFollowUpOpen(false);
+                      setFollowUpSessions([]);
+                      setFollowUpLoading(false);
+                    }}
+                  >
+                    Keep current appointment
+                  </button>
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={
+                      Boolean(action) ||
+                      followUpLoading ||
+                      !followUpSessionId
+                    }
+                  >
+                    {action === "follow-up"
+                      ? "Completing and booking…"
+                      : "Complete and book follow-up"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
 
           <div className="consultation-room__grid">
           <section className="card consultation-room__chat">

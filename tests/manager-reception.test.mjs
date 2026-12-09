@@ -22,3 +22,18 @@ test("the session picker distinguishes loading, unavailable and load-error state
   assert.match(SOURCE, /No open physical sessions available/);
   assert.match(SOURCE, /!loading && !sessionLoadFailed && walkInSessions\.length === 0/);
 });
+
+test("walk-in sessions load independently of appointments and can be delayed in a modal", () => {
+  assert.match(SOURCE, /Promise\.allSettled/);
+  assert.match(SOURCE, /setSessions\(result\.sessions\)/);
+  assert.match(SOURCE, /sessions\/\$\{encodeURIComponent\(delayTarget\.sessionId\)\}\/delay/);
+  assert.match(SOURCE, /id="manager-session-delay-title"/);
+  assert.match(SOURCE, /max=\{2147483647\}/);
+});
+
+test("staff can review pending refunds and explicitly confirm manual processing", () => {
+  assert.match(SOURCE, /admin\/refunds/);
+  assert.match(SOURCE, /Mark processed/);
+  assert.match(SOURCE, /Confirm refund processing/);
+  assert.match(SOURCE, /money\s+has been returned outside this app/);
+});

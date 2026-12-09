@@ -595,7 +595,7 @@ export default function DoctorConsole() {
                               disabled={Boolean(actingKey)}
                               onClick={() => void runAppointmentAction(appointment.appointmentId, "complete-and-advance")}
                             >
-                              Complete &amp; next
+                              Next patient
                             </button>
                             <button
                               type="button"

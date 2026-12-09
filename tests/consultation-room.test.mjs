@@ -29,6 +29,9 @@ test("patient and doctor React consultation pages share the private room workflo
 
 test("consultation actions, live chat, summary and patient feedback use backend contracts", () => {
   assert.match(ROOM, /complete-and-advance/);
+  assert.match(ROOM, /Next patient/);
+  assert.match(ROOM, /doctor\/appointments\/\$\{encodeURIComponent\(selected\.appointmentId\)\}\/follow-up/);
+  assert.match(ROOM, /refreshList\(nextId\)/);
   assert.match(ROOM, /\/consultation\/join/);
   assert.match(ROOM, /chat\/messages\?limit=100/);
   assert.match(ROOM, /\/topic\/appointments\/\$\{encodeURIComponent\(selectedId\)\}\/chat/);

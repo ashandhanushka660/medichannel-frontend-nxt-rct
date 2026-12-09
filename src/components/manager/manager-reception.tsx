@@ -30,6 +30,21 @@ type WalkInSession = {
   roomNumber: string | null;
   status: string;
   remainingAppointments: number;
+  doctorAvailable: boolean;
+  delayMinutes: number;
+};
+type RefundRequest = {
+  refundId: string;
+  appointmentId: string;
+  bookingReference: string;
+  appointmentNumber: number | null;
+  patientName: string;
+  doctorName: string;
+  sessionDate: string;
+  sessionStartTime: string;
+  amount: number;
+  status: string;
+  reason: string;
 };
 type WalkInForm = {
   sessionId: string;
@@ -107,8 +122,65 @@ function parseSessionPage(value: unknown): WalkInSession[] {
       roomNumber: typeof row.roomNumber === "string" ? row.roomNumber : null,
       status: row.status,
       remainingAppointments: row.remainingAppointments,
+      doctorAvailable: row.doctorAvailable !== false,
+      delayMinutes:
+        typeof row.delayMinutes === "number" ? row.delayMinutes : 0,
     };
   });
+}
+
+function parseRefundRequests(value: unknown): RefundRequest[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The backend returned invalid refund data.");
+  }
+  return value.map((row) => {
+    if (
+      !isRecord(row) ||
+      typeof row.refundId !== "string" ||
+      typeof row.appointmentId !== "string" ||
+      typeof row.bookingReference !== "string" ||
+      typeof row.amount !== "number" ||
+      typeof row.status !== "string"
+    ) {
+      throw new Error("The backend returned an incomplete refund request.");
+    }
+    return {
+      refundId: row.refundId,
+      appointmentId: row.appointmentId,
+      bookingReference: row.bookingReference,
+      appointmentNumber:
+        typeof row.appointmentNumber === "number" ? row.appointmentNumber : null,
+      patientName: typeof row.patientName === "string" ? row.patientName : "Patient",
+      doctorName: typeof row.doctorName === "string" ? row.doctorName : "Doctor",
+      sessionDate: typeof row.sessionDate === "string" ? row.sessionDate : "",
+      sessionStartTime:
+        typeof row.sessionStartTime === "string" ? row.sessionStartTime : "",
+      amount: row.amount,
+      status: row.status,
+      reason: typeof row.reason === "string" ? row.reason : "",
+    };
+  });
+}
+
+function parseSettled<T>(
+  result: PromiseSettledResult<unknown>,
+  parser: (value: unknown) => T,
+  fallback: string
+) {
+  if (result.status === "rejected") {
+    return {
+      value: null,
+      error: result.reason instanceof Error ? result.reason.message : fallback,
+    };
+  }
+  try {
+    return { value: parser(result.value), error: "" };
+  } catch (cause) {
+    return {
+      value: null,
+      error: cause instanceof Error ? cause.message : fallback,
+    };
+  }
 }
 
 function formatTime(value: string) {
@@ -132,6 +204,7 @@ export default function ManagerReception() {
   const [searchQuery, setSearchQuery] = useState("");
   const [appointments, setAppointments] = useState<ReceptionAppointment[]>([]);
   const [sessions, setSessions] = useState<WalkInSession[]>([]);
+  const [refunds, setRefunds] = useState<RefundRequest[]>([]);
   const [form, setForm] = useState<WalkInForm>({
     sessionId: "",
     firstName: "",
@@ -141,8 +214,16 @@ export default function ManagerReception() {
   });
   const [loading, setLoading] = useState(true);
   const [sessionLoadFailed, setSessionLoadFailed] = useState(false);
+  const [sessionLoadError, setSessionLoadError] = useState("");
+  const [refundLoadError, setRefundLoadError] = useState("");
   const [savingWalkIn, setSavingWalkIn] = useState(false);
   const [actingAppointmentId, setActingAppointmentId] = useState("");
+  const [actingRefundId, setActingRefundId] = useState("");
+  const [delayTarget, setDelayTarget] = useState<WalkInSession | null>(null);
+  const [delayMinutes, setDelayMinutes] = useState("15");
+  const [savingDelay, setSavingDelay] = useState(false);
+  const [refundToComplete, setRefundToComplete] =
+    useState<RefundRequest | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [walkInConfirmation, setWalkInConfirmation] = useState("");
@@ -154,13 +235,33 @@ export default function ManagerReception() {
       page: "0",
       size: "100",
     });
-    const [appointmentData, sessionData] = await Promise.all([
+    const [appointmentResult, sessionResult, refundResult] = await Promise.allSettled([
       apiRequest<unknown>(`admin/appointments?date=${encodeURIComponent(selectedDate)}`),
       apiRequest<unknown>(`sessions/manage?${query}`),
+      apiRequest<unknown>("admin/refunds"),
     ]);
+    const appointmentData = parseSettled(
+      appointmentResult,
+      parseAppointments,
+      "Unable to read appointments."
+    );
+    const sessionData = parseSettled(
+      sessionResult,
+      parseSessionPage,
+      "Unable to read sessions."
+    );
+    const refundData = parseSettled(
+      refundResult,
+      parseRefundRequests,
+      "Unable to read refund requests."
+    );
     return {
-      appointments: parseAppointments(appointmentData),
-      sessions: parseSessionPage(sessionData),
+      appointments: appointmentData.value ?? [],
+      sessions: sessionData.value ?? [],
+      refunds: refundData.value ?? [],
+      appointmentsError: appointmentData.error,
+      sessionsError: sessionData.error,
+      refundsError: refundData.error,
     };
   }, []);
 
@@ -171,8 +272,11 @@ export default function ManagerReception() {
         if (active) {
           setAppointments(result.appointments);
           setSessions(result.sessions);
-          setSessionLoadFailed(false);
-          setError("");
+          setRefunds(result.refunds);
+          setSessionLoadFailed(Boolean(result.sessionsError));
+          setSessionLoadError(result.sessionsError);
+          setRefundLoadError(result.refundsError);
+          setError(result.appointmentsError);
         }
       })
       .catch((cause: unknown) => {
@@ -189,16 +293,20 @@ export default function ManagerReception() {
     };
   }, [date, fetchReceptionData]);
 
-  const walkInSessions = useMemo(
+  const openPhysicalSessions = useMemo(
     () =>
       sessions.filter(
         (session) =>
           session.sessionDate === date &&
           session.consultationType === "PHYSICAL" &&
-          session.status === "OPEN" &&
-          session.remainingAppointments > 0
+          session.doctorAvailable &&
+          session.status === "OPEN"
       ),
     [date, sessions]
+  );
+  const walkInSessions = useMemo(
+    () => openPhysicalSessions.filter((session) => session.remainingAppointments > 0),
+    [openPhysicalSessions]
   );
 
   const visibleAppointments = useMemo(() => {
@@ -222,7 +330,11 @@ export default function ManagerReception() {
       const result = await fetchReceptionData(date);
       setAppointments(result.appointments);
       setSessions(result.sessions);
-      setSessionLoadFailed(false);
+      setRefunds(result.refunds);
+      setSessionLoadFailed(Boolean(result.sessionsError));
+      setSessionLoadError(result.sessionsError);
+      setRefundLoadError(result.refundsError);
+      setError(result.appointmentsError);
     } catch (cause) {
       setSessionLoadFailed(true);
       setError(cause instanceof Error ? cause.message : "Unable to refresh reception data.");
@@ -321,6 +433,63 @@ export default function ManagerReception() {
     }
   }
 
+  async function saveSessionDelay(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!delayTarget) return;
+    const minutes = Number(delayMinutes);
+    if (
+      !Number.isSafeInteger(minutes) ||
+      minutes < 0 ||
+      minutes > 2_147_483_647
+    ) {
+      setError("Enter a whole-number delay from 0 to 2147483647 minutes.");
+      return;
+    }
+
+    setSavingDelay(true);
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest<unknown>(
+        `sessions/${encodeURIComponent(delayTarget.sessionId)}/delay`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ delayMinutes: minutes }),
+        }
+      );
+      setDelayTarget(null);
+      setMessage(
+        minutes === 0
+          ? "Session delay cleared."
+          : `Session delay set to ${minutes} minutes.`
+      );
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to update session delay.");
+    } finally {
+      setSavingDelay(false);
+    }
+  }
+
+  async function completeRefund(refund: RefundRequest) {
+    setActingRefundId(refund.refundId);
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest<unknown>(
+        `admin/refunds/${encodeURIComponent(refund.refundId)}/complete`,
+        { method: "PATCH" }
+      );
+      setRefundToComplete(null);
+      setMessage("Refund marked as processed.");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to process refund.");
+    } finally {
+      setActingRefundId("");
+    }
+  }
+
   return (
     <div className="space-y-6">
       <section className="card">
@@ -341,7 +510,7 @@ export default function ManagerReception() {
                     ? "No open physical sessions available"
                     : "Select a session"}
               </option>
-              {walkInSessions.map((session) => <option key={session.sessionId} value={session.sessionId}>{session.startTime.slice(0, 5)} · {session.doctorName} · {session.specialisation} · {session.remainingAppointments} spots left</option>)}
+              {walkInSessions.map((session) => <option key={session.sessionId} value={session.sessionId}>{session.startTime.slice(0, 5)} · {session.doctorName} · {session.specialisation} · {session.remainingAppointments} spots left{session.delayMinutes > 0 ? ` · +${session.delayMinutes}m` : ""}</option>)}
             </select>
           </label>
           <label className="text-sm font-medium">First name
@@ -361,8 +530,182 @@ export default function ManagerReception() {
           </button>
         </form>
         {loading && <p className="mt-3 text-sm text-slate-500" role="status">Loading available physical sessions…</p>}
+        {!loading && sessionLoadFailed && (
+          <p className="mt-3 text-sm text-red-800" role="alert">
+            {sessionLoadError || "Unable to load sessions. Refresh and try again."}
+          </p>
+        )}
         {!loading && !sessionLoadFailed && walkInSessions.length === 0 && <p className="mt-3 text-sm text-amber-800">No open physical sessions with available capacity are scheduled for this date.</p>}
+        {!loading && openPhysicalSessions.length > 0 && (
+          <div className="mt-5 space-y-2" aria-label="Open physical sessions">
+            <h3 className="text-sm font-semibold">Open physical sessions</h3>
+            {openPhysicalSessions.map((session) => (
+              <div
+                key={session.sessionId}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 text-sm"
+              >
+                <span>
+                  {formatTime(session.startTime)} · {session.doctorName} ·{" "}
+                  {session.specialisation} · {session.remainingAppointments} spots
+                  {session.delayMinutes > 0 ? ` · delayed ${session.delayMinutes}m` : ""}
+                </span>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={Boolean(savingDelay)}
+                  onClick={() => {
+                    setDelayTarget(session);
+                    setDelayMinutes("15");
+                    setError("");
+                  }}
+                >
+                  Delay session
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
+
+      {delayTarget && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="manager-session-delay-title"
+        >
+          <form
+            className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+            onSubmit={saveSessionDelay}
+          >
+            <div>
+              <h2 id="manager-session-delay-title" className="text-xl font-bold">
+                Delay session
+              </h2>
+              <p className="mt-2 text-sm text-slate-600">
+                {delayTarget.doctorName} · {formatTime(delayTarget.startTime)}.
+                Enter the total delay in minutes (15 minutes is preselected).
+              </p>
+            </div>
+            <label className="block text-sm font-medium">
+              Delay in minutes
+              <input
+                className="field"
+                type="number"
+                min={0}
+                max={2147483647}
+                step={1}
+                value={delayMinutes}
+                onChange={(event) => setDelayMinutes(event.target.value)}
+                required
+              />
+            </label>
+            {error && <p className="text-sm text-red-800" role="alert">{error}</p>}
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={savingDelay}
+                onClick={() => setDelayTarget(null)}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="primary-button" disabled={savingDelay}>
+                {savingDelay ? "Saving…" : "Save delay"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <section className="card">
+        <div className="mb-4">
+          <h2 className="text-lg font-bold">Refund requests</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Refunds are not sent by this app. Process them through the payment
+            provider or reception, then record completion here.
+          </p>
+        </div>
+        {refundLoadError && <p className="mb-3 text-sm text-red-800" role="alert">{refundLoadError}</p>}
+        {!refundLoadError && refunds.length === 0 && (
+          <p className="workspace-empty">No refund requests are waiting for staff.</p>
+        )}
+        {refunds.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="workspace-table">
+              <thead>
+                <tr>
+                  <th>Patient / booking</th>
+                  <th>Doctor</th>
+                  <th>Session</th>
+                  <th>Refund</th>
+                  <th>Reason</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {refunds.map((refund) => (
+                  <tr key={refund.refundId}>
+                    <td>{refund.patientName} · {bookingReference(refund.bookingReference)}</td>
+                    <td>{refund.doctorName}</td>
+                    <td>{refund.sessionDate} · {formatTime(refund.sessionStartTime)}</td>
+                    <td>{formatMoney(refund.amount)}</td>
+                    <td>{refund.reason}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        disabled={actingRefundId === refund.refundId}
+                        onClick={() => setRefundToComplete(refund)}
+                      >
+                        {actingRefundId === refund.refundId ? "Updating…" : "Mark processed"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {refundToComplete && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="refund-confirm-title"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 id="refund-confirm-title" className="text-xl font-bold">
+              Confirm refund processing
+            </h2>
+            <p className="text-sm leading-6 text-slate-600">
+              Mark {formatMoney(refundToComplete.amount)} for{" "}
+              {refundToComplete.patientName} as processed only after the money
+              has been returned outside this app.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={Boolean(actingRefundId)}
+                onClick={() => setRefundToComplete(null)}
+              >
+                Go back
+              </button>
+              <button
+                type="button"
+                className="primary-button"
+                disabled={Boolean(actingRefundId)}
+                onClick={() => void completeRefund(refundToComplete)}
+              >
+                {actingRefundId ? "Updating…" : "Confirm processed"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <section className="card">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -423,7 +766,7 @@ export default function ManagerReception() {
                 </tbody>
               </table>
             </div>
-            {visibleAppointments.length === 0 && (
+            {visibleAppointments.length === 0 && !error && (
               <p className="workspace-empty">
                 {appointments.length === 0
                   ? "No appointments are scheduled for this date."

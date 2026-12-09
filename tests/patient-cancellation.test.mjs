@@ -19,3 +19,10 @@ test("patient cancellation requires a reason and submits it to the backend", () 
   );
   assert.match(SOURCE, /maxLength=\{500\}/);
 });
+
+test("paid and unpaid booked appointments can be cancelled and rescheduled before cutoff", () => {
+  assert.match(SOURCE, /appointment\.status === "BOOKED" &&\s+canCancel\(appointment\)/);
+  assert.match(SOURCE, /refundStatus === "PENDING"/);
+  assert.match(SOURCE, /appointments\/\$\{encodeURIComponent\(rescheduleTarget\.appointmentId\)\}\/reschedule/);
+  assert.match(SOURCE, /Any paid amount carries over/);
+});

@@ -44,6 +44,7 @@ type SessionSearchFilters = {
 type Appointment = {
   appointmentId: string;
   bookingReference: string;
+  doctorId?: string;
   sessionId: string;
   appointmentNumber: number;
   sessionDate: string;
@@ -52,6 +53,11 @@ type Appointment = {
   status: string;
   paymentStatus: string;
   consultationFeeLkr: number;
+  amountPaidLkr?: number;
+  amountDueLkr?: number;
+  refundAmountLkr?: number;
+  refundStatus?: "PENDING" | "COMPLETED" | null;
+  followUpForAppointmentId?: string | null;
   doctorName: string;
   specialisation: string;
   consultationType: "PHYSICAL" | "ONLINE";
@@ -236,6 +242,13 @@ export default function PatientAppointments() {
   const [cancellationTarget, setCancellationTarget] =
     useState<Appointment | null>(null);
   const [cancellationReason, setCancellationReason] = useState("");
+  const [rescheduleTarget, setRescheduleTarget] =
+    useState<Appointment | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleSessions, setRescheduleSessions] = useState<Session[]>([]);
+  const [rescheduleSessionId, setRescheduleSessionId] = useState("");
+  const [rescheduleLoading, setRescheduleLoading] = useState(false);
+  const [rescheduleError, setRescheduleError] = useState("");
   const [paymentTarget, setPaymentTarget] = useState<Appointment | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD">("CARD");
   const [loading, setLoading] = useState(true);
@@ -245,6 +258,65 @@ export default function PatientAppointments() {
   const [actingAppointmentId, setActingAppointmentId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!rescheduleTarget || !rescheduleDate) {
+      return;
+    }
+
+    let active = true;
+    const query = new URLSearchParams({
+      from: rescheduleDate,
+      to: rescheduleDate,
+      consultationType: rescheduleTarget.consultationType,
+    });
+    if (rescheduleTarget.doctorId) {
+      query.set("doctorId", rescheduleTarget.doctorId);
+    }
+    apiRequest<Session[]>(`sessions?${query}`)
+      .then((rows) => {
+        if (!active) return;
+        const oldStart = colomboDateTime(
+          rescheduleTarget.sessionDate,
+          rescheduleTarget.sessionStartTime
+        );
+        setRescheduleSessions(
+          rows.filter((session) => {
+            const start = colomboDateTime(session.sessionDate, session.startTime);
+            const sameDoctor = rescheduleTarget.doctorId
+              ? session.doctorId === rescheduleTarget.doctorId
+              : session.doctorName === rescheduleTarget.doctorName;
+            return (
+              sameDoctor &&
+              session.consultationType === rescheduleTarget.consultationType &&
+              session.sessionDate === rescheduleDate &&
+              session.status === "OPEN" &&
+              session.doctorAvailable &&
+              (session.remainingAppointments ?? 0) > 0 &&
+              start !== null &&
+              oldStart !== null &&
+              start.getTime() > oldStart.getTime()
+            );
+          })
+        );
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setRescheduleError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load sessions for rescheduling."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setRescheduleLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [rescheduleDate, rescheduleTarget]);
 
   const refreshData = useCallback(async () => {
     setError("");
@@ -622,7 +694,7 @@ export default function PatientAppointments() {
     setMessage("");
     setActingAppointmentId(appointmentId);
     try {
-      await apiRequest<Appointment>(
+      const updated = await apiRequest<Appointment>(
         `appointments/${encodeURIComponent(appointmentId)}/${action}`,
         {
           method: "PATCH",
@@ -631,7 +703,11 @@ export default function PatientAppointments() {
             : {}),
         }
       );
-      setMessage("Appointment cancelled.");
+      setMessage(
+        updated.refundStatus === "PENDING"
+          ? "Appointment cancelled. A refund request is waiting for clinic staff to process it manually."
+          : "Appointment cancelled."
+      );
       await refreshData();
       return true;
     } catch (cause) {
@@ -651,7 +727,6 @@ export default function PatientAppointments() {
       setError("Enter a reason for cancelling this appointment.");
       return;
     }
-
     if (
       await updateAppointment(
         cancellationTarget.appointmentId,
@@ -661,6 +736,42 @@ export default function PatientAppointments() {
     ) {
       setCancellationTarget(null);
       setCancellationReason("");
+    }
+  }
+
+  async function confirmReschedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!rescheduleTarget || !rescheduleSessionId) {
+      setRescheduleError("Choose an available session.");
+      return;
+    }
+    setRescheduleError("");
+    setError("");
+    setActingAppointmentId(rescheduleTarget.appointmentId);
+    try {
+      const updated = await apiRequest<Appointment>(
+        `appointments/${encodeURIComponent(rescheduleTarget.appointmentId)}/reschedule`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ sessionId: rescheduleSessionId }),
+        }
+      );
+      setRescheduleTarget(null);
+      setRescheduleSessionId("");
+      setMessage(
+        updated.refundStatus === "PENDING"
+          ? "Appointment rescheduled. The fee difference is awaiting a manual refund."
+          : (updated.amountDueLkr ?? 0) > 0
+            ? `Appointment rescheduled. ${formatMoney(updated.amountDueLkr ?? 0)} remains due.`
+            : "Appointment rescheduled."
+      );
+      await refreshData();
+    } catch (cause) {
+      setRescheduleError(
+        cause instanceof Error ? cause.message : "Unable to reschedule this appointment."
+      );
+    } finally {
+      setActingAppointmentId("");
     }
   }
 
@@ -715,7 +826,9 @@ export default function PatientAppointments() {
               </h2>
               <p className="mt-2 text-sm leading-6 text-slate-600">
                 Appointment #{paymentTarget.appointmentNumber} ·{" "}
-                {formatMoney(paymentTarget.consultationFeeLkr)}
+                {formatMoney(
+                  paymentTarget.amountDueLkr ?? paymentTarget.consultationFeeLkr
+                )}
               </p>
             </div>
             <fieldset className="space-y-2">
@@ -799,6 +912,13 @@ export default function PatientAppointments() {
                 {cancellationTarget.appointmentNumber}. This appointment will
                 remain in your history.
               </p>
+              {cancellationTarget.paymentStatus === "PAID" && (
+                <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                  A refund request will be sent to clinic staff. Refunds are
+                  processed manually; cancelling here does not issue an
+                  automatic payment refund.
+                </p>
+              )}
             </div>
             <label className="block text-sm font-medium text-slate-700">
               Reason for cancellation
@@ -836,6 +956,109 @@ export default function PatientAppointments() {
                 {actingAppointmentId === cancellationTarget.appointmentId
                   ? "Cancelling…"
                   : "Confirm cancellation"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {rescheduleTarget && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="appointment-reschedule-title"
+        >
+          <form
+            className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+            onSubmit={confirmReschedule}
+          >
+            <div>
+              <h2
+                id="appointment-reschedule-title"
+                className="text-xl font-bold text-slate-900"
+              >
+                Reschedule appointment
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                Choose a later open session with {rescheduleTarget.doctorName}.
+                Any paid amount carries over; a remaining balance or refund is
+                calculated from the new session fee.
+              </p>
+            </div>
+            <label className="block text-sm font-medium text-slate-700">
+              New session date
+              <input
+                className="field"
+                type="date"
+                min={rescheduleTarget.sessionDate}
+                value={rescheduleDate}
+                onChange={(event) => {
+                  setRescheduleDate(event.target.value);
+                  setRescheduleSessionId("");
+                  setRescheduleSessions([]);
+                  setRescheduleLoading(true);
+                  setRescheduleError("");
+                }}
+                required
+              />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Available session
+              <select
+                className="field"
+                value={rescheduleSessionId}
+                onChange={(event) => setRescheduleSessionId(event.target.value)}
+                disabled={rescheduleLoading || rescheduleSessions.length === 0}
+                required
+              >
+                <option value="">
+                  {rescheduleLoading
+                    ? "Loading available sessions…"
+                    : rescheduleSessions.length === 0
+                      ? "No later sessions available for this date"
+                      : "Select a session"}
+                </option>
+                {rescheduleSessions.map((session) => (
+                  <option key={session.sessionId} value={session.sessionId}>
+                    {formatTime(session.startTime)} · {session.sessionDate} ·{" "}
+                    {formatMoney(session.feeLkr)} · {session.remainingAppointments} spots
+                  </option>
+                ))}
+              </select>
+            </label>
+            {rescheduleError && (
+              <p className="text-sm text-red-700" role="alert">
+                {rescheduleError}
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-3">
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={actingAppointmentId === rescheduleTarget.appointmentId}
+                onClick={() => {
+                  setRescheduleTarget(null);
+                  setRescheduleSessionId("");
+                  setRescheduleSessions([]);
+                  setRescheduleLoading(false);
+                  setRescheduleError("");
+                }}
+              >
+                Keep appointment
+              </button>
+              <button
+                className="primary-button disabled:cursor-wait disabled:opacity-60"
+                type="submit"
+                disabled={
+                  rescheduleLoading ||
+                  !rescheduleSessionId ||
+                  actingAppointmentId === rescheduleTarget.appointmentId
+                }
+              >
+                {actingAppointmentId === rescheduleTarget.appointmentId
+                  ? "Rescheduling…"
+                  : "Confirm reschedule"}
               </button>
             </div>
           </form>
@@ -1388,6 +1611,15 @@ export default function PatientAppointments() {
                   <span>{appointment.bookingReference}</span>
                   <strong>Queue #{appointment.appointmentNumber}</strong>
                   <span>{formatMoney(appointment.consultationFeeLkr)}</span>
+                  {appointment.amountDueLkr !== undefined &&
+                    appointment.amountDueLkr > 0 && (
+                      <span className="text-amber-700">
+                        Due {formatMoney(appointment.amountDueLkr)}
+                      </span>
+                    )}
+                  {appointment.refundStatus === "PENDING" && (
+                    <span className="text-amber-700">Refund pending</span>
+                  )}
                 </div>
               </div>
               <div className="patient-appointment-card__status">
@@ -1480,31 +1712,45 @@ export default function PatientAppointments() {
                     </button>
                   )}
                 {appointment.status === "BOOKED" &&
-                  appointment.paymentStatus === "PENDING" &&
                   canCancel(appointment) && (
-                    <button
-                      className="patient-appointment-card__cancel"
-                      type="button"
-                      disabled={actingAppointmentId === appointment.appointmentId}
-                      onClick={() => {
-                        setCancellationTarget(appointment);
-                        setCancellationReason("");
-                      }}
-                    >
-                      Cancel appointment
-                    </button>
+                    <>
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        disabled={actingAppointmentId === appointment.appointmentId}
+                        onClick={() => {
+                          setRescheduleTarget(appointment);
+                          setRescheduleDate(addCalendarDays(appointment.sessionDate, 1));
+                          setRescheduleSessionId("");
+                          setRescheduleSessions([]);
+                          setRescheduleLoading(true);
+                          setRescheduleError("");
+                        }}
+                      >
+                        Reschedule
+                      </button>
+                      <button
+                        className="patient-appointment-card__cancel"
+                        type="button"
+                        disabled={actingAppointmentId === appointment.appointmentId}
+                        onClick={() => {
+                          setCancellationTarget(appointment);
+                          setCancellationReason("");
+                        }}
+                      >
+                        Cancel appointment
+                      </button>
+                    </>
                   )}
                 {appointment.status === "BOOKED" &&
-                  appointment.paymentStatus === "PENDING" &&
                   !canCancel(appointment) && (
                     <span className="text-xs text-slate-500">
-                      Cancellation closes 3 hours before the session.
+                      Rescheduling and cancellation close 3 hours before the session.
                     </span>
                   )}
-                {appointment.status === "BOOKED" &&
-                  appointment.paymentStatus === "PAID" && (
+                {appointment.refundStatus === "PENDING" && (
                     <span className="text-xs text-slate-500">
-                      Paid appointments cannot be cancelled online.
+                      Refund pending · clinic staff will process it manually.
                     </span>
                   )}
                 {(appointment.status === "IN_CONSULTATION" ||
