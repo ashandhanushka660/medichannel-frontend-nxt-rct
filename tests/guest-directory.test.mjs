@@ -32,16 +32,31 @@ test("guest doctor directory searches live doctors and filters by published clin
   assert.doesNotMatch(DOCTOR_SEARCH, /Search sessions/);
 });
 
+test("doctor profiles remain visible when the selected slot has no sessions", () => {
+  assert.match(DOCTOR_SEARCH, /typeof item\.doctorId !== "string"/);
+  assert.match(DOCTOR_SEARCH, /doctorById\.get\(session\.doctorId\)/);
+  assert.match(
+    DOCTOR_SEARCH,
+    /if \(appliedFilters\.availability === "UNAVAILABLE"\) \{\s*return !hasBookableSession;\s*\}\s*return true;/
+  );
+  assert.match(DOCTOR_SEARCH, /No sessions are published for these filters/);
+  assert.match(DOCTOR_SEARCH, /guest-doctor-card__avatar/);
+  assert.match(CSS, /\.guest-doctor-card:hover/);
+});
+
 test("guest booking is gated to login and unavailable sessions cannot be booked", () => {
   assert.match(DOCTOR_SEARCH, /fetch\("\/api\/auth\/me"/);
   assert.match(DOCTOR_SEARCH, /dashboardByRole\[viewerRole\]/);
   assert.match(DOCTOR_SEARCH, /\/login\?returnTo=%2Fappointments/);
   assert.match(DOCTOR_SEARCH, /href=\{welcomeHref\}/);
   assert.match(DOCTOR_SEARCH, /isBookable\(session, doctor\)/);
-  assert.match(DOCTOR_SEARCH, /nextSession\s*&&\s*isBookable\(nextSession, doctor\)/);
+  assert.match(
+    DOCTOR_SEARCH,
+    /nextBookableSession\s*\?/
+  );
   assert.match(DOCTOR_SEARCH, /No bookable session/);
   assert.match(DOCTOR_SEARCH, /"UNAVAILABLE"/);
-  assert.match(DOCTOR_SEARCH, /"NO OPEN SESSION"/);
+  assert.match(DOCTOR_SEARCH, /"NO SESSION FOR FILTER"/);
   assert.match(CSS, /\.guest-welcome__action \{[\s\S]*?border: 1px solid #fff/);
 });
 

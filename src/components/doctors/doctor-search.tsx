@@ -23,8 +23,7 @@ type Doctor = {
 
 type Session = {
   sessionId: string;
-  doctorName: string;
-  specialisation: string;
+  doctorId: string;
   sessionDate: string;
   startTime: string;
   endTime: string;
@@ -128,6 +127,7 @@ function parseSessions(value: unknown): Session[] {
     if (
       !isRecord(item) ||
       typeof item.sessionId !== "string" ||
+      typeof item.doctorId !== "string" ||
       typeof item.sessionDate !== "string" ||
       typeof item.startTime !== "string" ||
       typeof item.status !== "string" ||
@@ -138,8 +138,7 @@ function parseSessions(value: unknown): Session[] {
     }
     return {
       sessionId: item.sessionId,
-      doctorName: optionalString(item.doctorName) ?? "Doctor",
-      specialisation: optionalString(item.specialisation) ?? "General",
+      doctorId: item.doctorId,
       sessionDate: item.sessionDate,
       startTime: item.startTime,
       endTime: optionalString(item.endTime) ?? "",
@@ -176,6 +175,19 @@ function formatMoney(value: number | null) {
     currency: "LKR",
     maximumFractionDigits: 2,
   }).format(value);
+}
+
+function doctorInitials(name: string) {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toLocaleUpperCase() || "MD"
+  );
 }
 
 function bookingClosesAt(session: Session) {
@@ -309,11 +321,8 @@ export default function DoctorSearch() {
     };
   }, [loadDirectory]);
 
-  const doctorByName = useMemo(
-    () =>
-      new Map(
-        doctors.map((doctor) => [doctor.fullName.toLocaleLowerCase(), doctor])
-      ),
+  const doctorById = useMemo(
+    () => new Map(doctors.map((doctor) => [doctor.id, doctor])),
     [doctors]
   );
 
@@ -326,15 +335,17 @@ export default function DoctorSearch() {
           ? session.sessionDate === appliedFilters.date
           : session.sessionDate >= today
       )
-      .filter(
-        (session) =>
-          !query || session.doctorName.toLocaleLowerCase().includes(query)
-      )
-      .filter(
-        (session) =>
+      .filter((session) => {
+        const doctor = doctorById.get(session.doctorId);
+        return !query || doctor?.fullName.toLocaleLowerCase().includes(query);
+      })
+      .filter((session) => {
+        const doctor = doctorById.get(session.doctorId);
+        return (
           !appliedFilters.specialisation ||
-          session.specialisation === appliedFilters.specialisation
-      )
+          doctor?.specialisation === appliedFilters.specialisation
+        );
+      })
       .filter(
         (session) =>
           !appliedFilters.consultationType ||
@@ -350,18 +361,18 @@ export default function DoctorSearch() {
         const dateOrder = a.sessionDate.localeCompare(b.sessionDate);
         return dateOrder || a.startTime.localeCompare(b.startTime);
       });
-  }, [appliedFilters, sessions, today]);
+  }, [appliedFilters, doctorById, sessions, today]);
 
-  const bookableDoctorNames = useMemo(() => {
-    const names = new Set<string>();
+  const bookableDoctorIds = useMemo(() => {
+    const ids = new Set<string>();
     for (const session of matchingFutureSessions) {
-      const doctor = doctorByName.get(session.doctorName.toLocaleLowerCase());
+      const doctor = doctorById.get(session.doctorId);
       if (doctor && isBookable(session, doctor)) {
-        names.add(doctor.fullName.toLocaleLowerCase());
+        ids.add(doctor.id);
       }
     }
-    return names;
-  }, [doctorByName, matchingFutureSessions]);
+    return ids;
+  }, [doctorById, matchingFutureSessions]);
 
   const filteredDoctors = useMemo(() => {
     if (!today) return [];
@@ -377,43 +388,24 @@ export default function DoctorSearch() {
           doctor.specialisation === appliedFilters.specialisation
       )
       .filter((doctor) => {
-        const hasBookableSession = bookableDoctorNames.has(
-          doctor.fullName.toLocaleLowerCase()
-        );
+        const hasBookableSession = bookableDoctorIds.has(doctor.id);
         if (appliedFilters.availability === "AVAILABLE") {
           return hasBookableSession;
         }
         if (appliedFilters.availability === "UNAVAILABLE") {
           return !hasBookableSession;
         }
-        if (
-          appliedFilters.date ||
-          appliedFilters.timeSlot ||
-          appliedFilters.consultationType
-        ) {
-          return matchingFutureSessions.some(
-            (session) =>
-              session.doctorName.toLocaleLowerCase() ===
-              doctor.fullName.toLocaleLowerCase()
-          );
-        }
         return true;
       })
       .sort((a, b) => a.fullName.localeCompare(b.fullName));
-  }, [
-    appliedFilters,
-    bookableDoctorNames,
-    doctors,
-    matchingFutureSessions,
-    today,
-  ]);
+  }, [appliedFilters, bookableDoctorIds, doctors, today]);
 
   const doctorPage = usePagination(filteredDoctors, 12);
 
   const doctorSessions = useMemo(() => {
     const map = new Map<string, Session[]>();
     for (const session of matchingFutureSessions) {
-      const key = session.doctorName.toLocaleLowerCase();
+      const key = session.doctorId;
       const list = map.get(key) ?? [];
       list.push(session);
       map.set(key, list);
@@ -669,6 +661,19 @@ export default function DoctorSearch() {
         </p>
       )}
 
+      {!loading &&
+        !error &&
+        filteredDoctors.length > 0 &&
+        matchingFutureSessions.length === 0 &&
+        (appliedFilters.date ||
+          appliedFilters.timeSlot ||
+          appliedFilters.consultationType) && (
+          <p className="guest-doctor-search__notice" role="status">
+            No sessions are published for these filters. Doctor profiles remain
+            visible, but booking requires a matching scheduled session.
+          </p>
+        )}
+
       <section className="guest-doctor-list" aria-label="Hospital doctors">
         <div className="guest-doctor-list__heading">
           <div>
@@ -688,21 +693,33 @@ export default function DoctorSearch() {
         )}
         <div className="guest-doctor-grid">
           {doctorPage.pageItems.map((doctor) => {
-            const upcoming = doctorSessions.get(
-              doctor.fullName.toLocaleLowerCase()
-            );
+            const upcoming = doctorSessions.get(doctor.id);
             const nextSession = upcoming?.[0];
-            const hasBookableSession =
-              upcoming?.some((session) => isBookable(session, doctor)) ?? false;
+            const nextBookableSession = upcoming?.find((session) =>
+              isBookable(session, doctor)
+            );
+            const hasBookableSession = Boolean(nextBookableSession);
+            const sessionStatus = !doctor.available
+              ? "UNAVAILABLE"
+              : hasBookableSession
+                ? "BOOKABLE"
+                : upcoming?.length
+                  ? "FULL OR CLOSED"
+                  : "NO SESSION FOR FILTER";
             return (
               <article className="guest-doctor-card" key={doctor.id}>
                 <div className="guest-doctor-card__top">
-                  <div>
-                    <h3>{doctor.fullName}</h3>
-                    <p>{doctor.specialisation}</p>
-                    {doctor.qualifications && (
-                      <span>{doctor.qualifications}</span>
-                    )}
+                  <div className="guest-doctor-card__identity">
+                    <span
+                      className="guest-doctor-card__avatar"
+                      aria-hidden="true"
+                    >
+                      {doctorInitials(doctor.fullName)}
+                    </span>
+                    <div className="guest-doctor-card__identity-copy">
+                      <h3>{doctor.fullName}</h3>
+                      <p>{doctor.specialisation}</p>
+                    </div>
                   </div>
                   <span
                     className={`guest-session-badge${
@@ -711,24 +728,39 @@ export default function DoctorSearch() {
                         : " guest-session-badge--unavailable"
                     }`}
                   >
-                    {!doctor.available
-                      ? "UNAVAILABLE"
-                      : hasBookableSession
-                        ? "AVAILABLE"
-                        : "NO OPEN SESSION"}
+                    {sessionStatus}
                   </span>
                 </div>
+                {doctor.qualifications && (
+                  <p className="guest-doctor-card__qualifications">
+                    {doctor.qualifications}
+                  </p>
+                )}
                 <dl className="guest-doctor-card__details">
                   <div>
                     <dt>Consultation fee</dt>
                     <dd>{formatMoney(doctor.feeLkr)}</dd>
                   </div>
                   <div>
-                    <dt>Upcoming sessions</dt>
+                    <dt>Matching sessions</dt>
                     <dd>{upcoming?.length ?? 0}</dd>
                   </div>
                   <div>
-                    <dt>Next session</dt>
+                    <dt>Location</dt>
+                    <dd>
+                      {!nextSession
+                        ? "Not scheduled"
+                        : nextSession.consultationType === "ONLINE"
+                          ? "Online"
+                          : nextSession.roomNumber ?? "Room not assigned"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Appointments left</dt>
+                    <dd>{nextSession?.remainingAppointments ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Next matching session</dt>
                     <dd>
                       {nextSession
                         ? `${formatSessionDate(nextSession.sessionDate)} · ${formatTime(nextSession.startTime)}`
@@ -736,20 +768,22 @@ export default function DoctorSearch() {
                     </dd>
                   </div>
                 </dl>
-                {nextSession && isBookable(nextSession, doctor) ? (
+                {nextBookableSession ? (
                   <Link
                     className="guest-doctor-card__action"
                     href={
                       isGuest
-                        ? `/login?returnTo=${encodeURIComponent(`/appointments?sessionId=${nextSession.sessionId}`)}`
-                        : `/appointments?sessionId=${encodeURIComponent(nextSession.sessionId)}`
+                        ? `/login?returnTo=${encodeURIComponent(`/appointments?sessionId=${nextBookableSession.sessionId}`)}`
+                        : `/appointments?sessionId=${encodeURIComponent(nextBookableSession.sessionId)}`
                     }
                   >
                     Book next session
                   </Link>
                 ) : (
                   <span className="guest-doctor-card__action guest-doctor-card__action--muted">
-                    No bookable session
+                    {nextSession
+                      ? "No booking available"
+                      : "No session for selected filters"}
                   </span>
                 )}
               </article>
