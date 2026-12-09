@@ -227,6 +227,8 @@ export default function PatientAppointments() {
   const [cancellationTarget, setCancellationTarget] =
     useState<Appointment | null>(null);
   const [cancellationReason, setCancellationReason] = useState("");
+  const [paymentTarget, setPaymentTarget] = useState<Appointment | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "CARD">("CARD");
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -490,16 +492,17 @@ export default function PatientAppointments() {
     }
   }
 
-  async function payAppointment(appointmentId: string) {
+  async function payAppointment(appointmentId: string, method: "CASH" | "CARD") {
     setError("");
     setMessage("");
     setActingAppointmentId(appointmentId);
     try {
       await apiRequest(`appointments/${encodeURIComponent(appointmentId)}/payments`, {
         method: "POST",
-        body: JSON.stringify({ method: "CARD" }),
+        body: JSON.stringify({ method }),
       });
-      setMessage("Payment recorded.");
+      setMessage(`${method === "CASH" ? "Cash" : "Card"} payment completed.`);
+      setPaymentTarget(null);
       await refreshData();
     } catch (cause) {
       setError(
@@ -508,6 +511,19 @@ export default function PatientAppointments() {
     } finally {
       setActingAppointmentId("");
     }
+  }
+
+  function openPayment(appointment: Appointment) {
+    setError("");
+    setMessage("");
+    setPaymentMethod("CARD");
+    setPaymentTarget(appointment);
+  }
+
+  async function confirmPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!paymentTarget) return;
+    await payAppointment(paymentTarget.appointmentId, paymentMethod);
   }
 
   async function updateAppointment(
@@ -590,6 +606,87 @@ export default function PatientAppointments() {
 
       {queueAppointment && (
         <PatientQueueTracker appointment={queueAppointment} />
+      )}
+
+      {paymentTarget && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="appointment-payment-title"
+        >
+          <form
+            className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+            onSubmit={confirmPayment}
+          >
+            <div>
+              <h2
+                id="appointment-payment-title"
+                className="text-xl font-bold text-slate-900"
+              >
+                Confirm payment
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                Appointment #{paymentTarget.appointmentNumber} ·{" "}
+                {formatMoney(paymentTarget.consultationFeeLkr)}
+              </p>
+            </div>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-slate-700">
+                Payment method
+              </legend>
+              <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+                <input
+                  type="radio"
+                  name="payment-method"
+                  value="CASH"
+                  checked={paymentMethod === "CASH"}
+                  onChange={() => setPaymentMethod("CASH")}
+                />
+                <span>
+                  <strong>Cash</strong>
+                  <small className="block text-slate-500">Pay at the hospital reception</small>
+                </span>
+              </label>
+              <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3">
+                <input
+                  type="radio"
+                  name="payment-method"
+                  value="CARD"
+                  checked={paymentMethod === "CARD"}
+                  onChange={() => setPaymentMethod("CARD")}
+                />
+                <span>
+                  <strong>Card</strong>
+                  <small className="block text-slate-500">Record a card payment</small>
+                </span>
+              </label>
+            </fieldset>
+            {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+            <div className="flex flex-wrap justify-end gap-3">
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={actingAppointmentId === paymentTarget.appointmentId}
+                onClick={() => {
+                  setPaymentTarget(null);
+                  setError("");
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                className="primary-button disabled:cursor-wait disabled:opacity-60"
+                type="submit"
+                disabled={actingAppointmentId === paymentTarget.appointmentId}
+              >
+                {actingAppointmentId === paymentTarget.appointmentId
+                  ? "Processing…"
+                  : `Confirm ${paymentMethod.toLowerCase()} payment`}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {cancellationTarget && (
@@ -919,7 +1016,7 @@ export default function PatientAppointments() {
                   className="primary-button"
                   type="button"
                   disabled={actingAppointmentId === lastBooked.appointmentId}
-                  onClick={() => void payAppointment(lastBooked.appointmentId)}
+                  onClick={() => openPayment(lastBooked)}
                 >
                   {actingAppointmentId === lastBooked.appointmentId
                     ? "Processing payment…"
@@ -1161,7 +1258,7 @@ export default function PatientAppointments() {
                       className="secondary-button"
                       type="button"
                       disabled={actingAppointmentId === appointment.appointmentId}
-                      onClick={() => void payAppointment(appointment.appointmentId)}
+                      onClick={() => openPayment(appointment)}
                     >
                       {actingAppointmentId === appointment.appointmentId
                         ? "Processing…"

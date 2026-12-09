@@ -774,6 +774,14 @@ export default function DoctorSearch() {
                   : `${visibleSessions.length} sessions`}
             </span>
             {refreshedAt && <span>Updated {refreshedAt}</span>}
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => void loadDirectory(true)}
+              disabled={loading || refreshing}
+            >
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </button>
           </div>
         </div>
 

@@ -54,7 +54,7 @@ const emptyForm = (date: string): SessionForm => ({
   roomId: "",
   sessionDate: date,
   startTime: "07:00",
-  endTime: "11:00",
+  endTime: "11:30",
   consultationType: "PHYSICAL",
   maxAppointments: "20",
   minutesPerPatient: "5",
@@ -311,7 +311,7 @@ export default function ManagerSessionManagement() {
     }
     if (!sessionPeriod(form.startTime, form.endTime)) {
       setError(
-        "Choose one of the published clinic slots: 07:00–11:00 or 13:00–15:00. No numbers are issued during the 11:00–13:00 break."
+        "Choose one of the published clinic slots: 07:00–11:30 or 12:30–15:00. No numbers are issued during the 11:30–12:30 break."
       );
       return;
     }
@@ -530,10 +530,10 @@ export default function ManagerSessionManagement() {
           </label>
           <div className="clinic-slot-guide__inline">
             <span>
-              <strong>Numbers issued</strong> 07:00–11:00 and 13:00–15:00
+              <strong>Numbers issued</strong> 07:00–11:30 and 12:30–15:00
             </span>
             <span>
-              <strong>Break</strong> 11:00–13:00 · no numbers
+              <strong>Break</strong> 11:30–12:30 · no numbers
             </span>
           </div>
           <label className="text-sm font-medium">Maximum appointments (1–60)
