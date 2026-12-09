@@ -1,7 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import Workspace from "@/components/common/workspace";
 import Pagination from "@/components/common/pagination";
 import PaymentDialog from "@/components/common/payment-dialog";
@@ -10,20 +17,18 @@ import {
   LoadingIndicator,
   Spinner,
 } from "@/components/common/loading-indicator";
+import {
+  CLINIC_BREAK,
+  CLINIC_SLOTS,
+  DOCTOR_DUTY,
+  type ClinicPeriod,
+  periodRange,
+} from "@/lib/clinic-schedule";
+import {
+  colomboDateTime,
+  earliestBookableDateInColombo,
+} from "@/lib/dates";
 import { apiRequest } from "@/lib/api";
-
-type Session = {
-  sessionId: string;
-  doctorName: string;
-  specialisation: string;
-  sessionDate: string;
-  startTime: string;
-  consultationType: "PHYSICAL" | "ONLINE";
-  roomNumber: string | null;
-  remainingAppointments: number;
-  feeLkr: number;
-  status: string;
-};
 
 type Appointment = {
   appointmentId: string;
@@ -32,6 +37,7 @@ type Appointment = {
   appointmentNumber: number;
   sessionDate: string;
   sessionStartTime: string;
+  acceptanceStatus?: string;
   estimatedConsultationTime: string | null;
   status: string;
   paymentStatus: string;
@@ -40,6 +46,21 @@ type Appointment = {
   specialisation: string;
   consultationType: "PHYSICAL" | "ONLINE";
   roomNumber: string | null;
+};
+
+type Doctor = {
+  doctorId: string;
+  specialisation: string;
+  specialisationId: string;
+};
+
+type AvailableDoctor = {
+  doctorId: string;
+  firstName: string;
+  lastName: string;
+  specialisation: string;
+  specialisationId: string;
+  consultationFee: number | null;
 };
 
 const APPOINTMENT_PAGE_SIZE = 25;
@@ -55,42 +76,62 @@ type PagedResponse<T> = {
 };
 
 function canCancel(appointment: Appointment) {
-  if (!appointment.sessionDate) return false;
-  const start = new Date(
-    `${appointment.sessionDate}T${appointment.sessionStartTime || "00:00"}:00`
+  if (
+    !appointment.sessionDate ||
+    ["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status)
+  ) return false;
+  const start = colomboDateTime(
+    appointment.sessionDate,
+    appointment.sessionStartTime || "00:00"
   );
-  return !Number.isNaN(start.getTime()) && Date.now() < start.getTime() - 3 * 60 * 60 * 1000;
+  const cutoffMinutes =
+    appointment.consultationType === "PHYSICAL" ? 60 : 30;
+  return start !== null && Date.now() <= start.getTime() - cutoffMinutes * 60_000;
 }
 
-function periodForStart(startTime: string) {
-  const start = String(startTime || "").slice(0, 5);
-  if (start === "07:00") return "MORNING";
-  if (start === "13:00") return "EVENING";
-  return "";
+function cancellationCutoffMinutes(appointment: Appointment) {
+  return appointment.consultationType === "PHYSICAL" ? 60 : 30;
 }
 
-function isClinicBreakNow() {
-  const clock = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Colombo",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date());
-  return clock >= "11:00" && clock < "13:00";
-}
-
-export default function AppointmentsPage() {
+function AppointmentsContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedPeriod = searchParams.get("period");
+  const initialPeriod: ClinicPeriod =
+    requestedPeriod === "EVENING" ? "EVENING" : "MORNING";
+  const requestedDate = searchParams.get("date");
+  const minimumDate = earliestBookableDateInColombo(initialPeriod);
   const [activeAppointments, setActiveAppointments] = useState<Appointment[]>([]);
   const [historyAppointments, setHistoryAppointments] = useState<Appointment[]>([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [historyTotalElements, setHistoryTotalElements] = useState(0);
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [sessionId, setSessionId] = useState("");
-  const [period, setPeriod] = useState("");
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [availabilityDate, setAvailabilityDate] = useState(() =>
+    requestedDate &&
+    /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) &&
+    requestedDate >= minimumDate
+      ? requestedDate
+      : minimumDate
+  );
+  const [period, setPeriod] = useState<ClinicPeriod>(initialPeriod);
+  const [consultationType, setConsultationType] =
+    useState<"PHYSICAL" | "ONLINE">(
+      searchParams.get("consultationType") === "ONLINE" ? "ONLINE" : "PHYSICAL"
+    );
+  const [specialisationId, setSpecialisationId] = useState(
+    searchParams.get("specialisationId") || ""
+  );
+  const [doctorName, setDoctorName] = useState("");
+  const [availableDoctors, setAvailableDoctors] = useState<AvailableDoctor[]>([]);
+  const [selectedDoctorId, setSelectedDoctorId] = useState("");
+  const [requestedDoctorId, setRequestedDoctorId] = useState(
+    searchParams.get("doctorId") || ""
+  );
+  const [availabilitySearching, setAvailabilitySearching] = useState(false);
+  const [availabilitySearchCompleted, setAvailabilitySearchCompleted] =
+    useState(false);
   const [reason, setReason] = useState("");
-  const [today, setToday] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -98,6 +139,7 @@ export default function AppointmentsPage() {
   const [appointmentPage, setAppointmentPage] = useState(0);
   const [paymentAppointment, setPaymentAppointment] = useState<Appointment | null>(null);
   const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [lastBooked, setLastBooked] = useState<Appointment | null>(null);
 
   const fetchAppData = useCallback(
     (signal?: AbortSignal, targetPage = page) =>
@@ -107,7 +149,7 @@ export default function AppointmentsPage() {
           `appointments/me/history?page=${targetPage}&size=${APPOINTMENT_PAGE_SIZE}`,
           { signal }
         ),
-        apiRequest<Session[]>("sessions", { signal }),
+        apiRequest<Doctor[]>("doctors", { signal }),
       ]),
     [page]
   );
@@ -129,13 +171,12 @@ export default function AppointmentsPage() {
     async (targetPage = page) => {
       setError("");
       try {
-        const [activeRows, historyPayload, sessionRows] = await fetchAppData(
+        const [activeRows, historyPayload, doctorRows] = await fetchAppData(
           undefined,
           targetPage
         );
         applyAppointmentsPayload(activeRows, historyPayload);
-        setSessions(sessionRows);
-        setToday(new Date().toISOString().slice(0, 10));
+        setDoctors(doctorRows);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Unable to load appointments.");
       } finally {
@@ -150,11 +191,10 @@ export default function AppointmentsPage() {
     let active = true;
 
     fetchAppData(controller.signal)
-      .then(([activeRows, historyPayload, sessionRows]) => {
+      .then(([activeRows, historyPayload, doctorRows]) => {
         if (!active) return;
         applyAppointmentsPayload(activeRows, historyPayload);
-        setSessions(sessionRows);
-        setToday(new Date().toISOString().slice(0, 10));
+        setDoctors(doctorRows);
       })
       .catch((cause: unknown) => {
         if (!active) return;
@@ -170,15 +210,30 @@ export default function AppointmentsPage() {
     };
   }, [applyAppointmentsPayload, fetchAppData]);
 
-  const availableSessions = useMemo(() => {
-    if (!today) return [];
-    return sessions.filter(
-      (session) =>
-        session.sessionDate >= today &&
-        session.remainingAppointments > 0 &&
-        ["OPEN", "SCHEDULED"].includes(session.status)
+  const specialisations = useMemo(
+    () =>
+      [...new Map(
+        doctors.map((doctor) => [
+          doctor.specialisationId,
+          { id: doctor.specialisationId, name: doctor.specialisation },
+        ])
+      ).values()].sort((a, b) => a.name.localeCompare(b.name)),
+    [doctors]
+  );
+
+  const filteredAvailableDoctors = useMemo(() => {
+    const query = doctorName.trim().toLocaleLowerCase();
+    return availableDoctors.filter((doctor) =>
+      !query ||
+      `Dr. ${doctor.firstName} ${doctor.lastName}`
+        .toLocaleLowerCase()
+        .includes(query)
     );
-  }, [sessions, today]);
+  }, [availableDoctors, doctorName]);
+
+  const selectedDoctor = filteredAvailableDoctors.find(
+    (doctor) => doctor.doctorId === selectedDoctorId
+  );
 
   const activePendingPaymentCount = activeAppointments.filter(
     (appointment) => appointment.paymentStatus === "PENDING"
@@ -195,38 +250,68 @@ export default function AppointmentsPage() {
     (currentAppointmentPage + 1) * APPOINTMENT_PAGE_SIZE
   );
 
+  async function searchAvailableDoctors() {
+    setError("");
+    setMessage("");
+    setSelectedDoctorId("");
+    setAvailabilitySearchCompleted(false);
+    setAvailabilitySearching(true);
+    try {
+      const query = new URLSearchParams({
+        date: availabilityDate,
+        period,
+        consultationType,
+      });
+      if (specialisationId) query.set("specialisationId", specialisationId);
+      const rows = await apiRequest<AvailableDoctor[]>(
+        `sessions/available-doctors?${query}`
+      );
+      setAvailableDoctors(rows);
+      setAvailabilitySearchCompleted(true);
+      if (requestedDoctorId && rows.some((doctor) => doctor.doctorId === requestedDoctorId)) {
+        setSelectedDoctorId(requestedDoctorId);
+      }
+      setRequestedDoctorId("");
+    } catch (cause) {
+      setAvailableDoctors([]);
+      setAvailabilitySearchCompleted(false);
+      setError(cause instanceof Error ? cause.message : "Unable to search doctors.");
+    } finally {
+      setAvailabilitySearching(false);
+    }
+  }
+
   async function bookAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setMessage("");
-    const selectedSession = sessions.find((item) => item.sessionId === sessionId);
-
-    if (!period) {
-      setError("Please choose Morning or Evening for this booking.");
-      setSaving(false);
+    if (!selectedDoctor) {
+      setError("Choose an available doctor before confirming your booking.");
       return;
     }
-    if (period !== periodForStart(selectedSession?.startTime || "")) {
-      setError("The selected period does not match this session.");
-      setSaving(false);
-      return;
-    }
-    if (isClinicBreakNow()) {
-      setError("No appointment numbers are issued during the 11:00–13:00 break.");
-      setSaving(false);
+    if (reason.trim().length < 5 || reason.trim().length > 500) {
+      setError("Enter a reason between 5 and 500 characters.");
       return;
     }
 
     setSaving(true);
     try {
-      const created = await apiRequest<Appointment>("appointments", {
+      const created = await apiRequest<Appointment>("appointments/preferred-slot", {
         method: "POST",
-        body: JSON.stringify({ sessionId, reason, period }),
+        body: JSON.stringify({
+          doctorId: selectedDoctor.doctorId,
+          sessionDate: availabilityDate,
+          period,
+          consultationType,
+          reason: reason.trim(),
+        }),
       });
+      setLastBooked(created);
       setMessage(`Appointment booked: ${created.bookingReference}`);
       setReason("");
-      setPeriod("");
-      setSessionId("");
+      setAvailableDoctors([]);
+      setSelectedDoctorId("");
+      setAvailabilitySearchCompleted(false);
       await loadData();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to book appointment.");
@@ -293,74 +378,211 @@ export default function AppointmentsPage() {
         <div className="card"><p className="text-sm text-slate-500">Active pending payments</p><p className="mt-2 text-2xl font-bold">{activePendingPaymentCount}</p></div>
       </div>
 
-      <section className="card mt-6">
-        <h2 className="text-lg font-bold">Book an Appointment</h2>
-        <form onSubmit={bookAppointment} className="mt-4 grid gap-4">
+      <section className="card mt-6 space-y-4" aria-label="Book an appointment">
+        <div>
+          <h2 className="text-lg font-bold">Book an Appointment</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Choose a date and number-issuing period, then select an available
+            doctor. Online bookings are open 24/7 for future dates.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="text-sm font-medium">
-            Available session
-            <select
+            Appointment date
+            <input
               className="field"
-              value={sessionId}
+              type="date"
+              min={earliestBookableDateInColombo(period)}
+              value={availabilityDate}
               onChange={(event) => {
-                const nextId = event.target.value;
-                setSessionId(nextId);
-                setPeriod(
-                  periodForStart(
-                    sessions.find((item) => item.sessionId === nextId)?.startTime || ""
-                  )
-                );
+                setAvailabilityDate(event.target.value);
+                setAvailableDoctors([]);
+                setSelectedDoctorId("");
+                setAvailabilitySearchCompleted(false);
               }}
               required
-              disabled={availableSessions.length === 0}
+            />
+          </label>
+          <label className="text-sm font-medium">
+            Number-issuing period
+            <select
+              className="field"
+              value={period}
+              onChange={(event) => {
+                setPeriod(event.target.value as ClinicPeriod);
+                const nextPeriod = event.target.value as ClinicPeriod;
+                const minimumDate = earliestBookableDateInColombo(nextPeriod);
+                setAvailabilityDate((current) =>
+                  !current || current < minimumDate ? minimumDate : current
+                );
+                setAvailableDoctors([]);
+                setSelectedDoctorId("");
+                setAvailabilitySearchCompleted(false);
+              }}
             >
-              <option value="">Select a session</option>
-              {availableSessions.map((session) => (
-                <option key={session.sessionId} value={session.sessionId}>
-                  {session.doctorName} · {session.specialisation} · {session.sessionDate} {session.startTime} · {session.consultationType} · LKR {session.feeLkr}
+              {CLINIC_SLOTS.map((slot) => (
+                <option key={slot.key} value={slot.key}>
+                  {slot.label} · {slot.start}–{slot.end}
                 </option>
               ))}
             </select>
           </label>
           <label className="text-sm font-medium">
-            Time period
+            Consultation type
             <select
               className="field"
-              value={period}
-              onChange={(event) => setPeriod(event.target.value)}
-              required
+              value={consultationType}
+              onChange={(event) => {
+                setConsultationType(event.target.value as "PHYSICAL" | "ONLINE");
+                setAvailableDoctors([]);
+                setSelectedDoctorId("");
+                setAvailabilitySearchCompleted(false);
+              }}
             >
-              <option value="">Choose a period</option>
-              <option value="MORNING">Morning · 07:00 – 11:00</option>
-              <option value="EVENING">Evening · 13:00 – 15:00</option>
+              <option value="PHYSICAL">Physical</option>
+              <option value="ONLINE">Online</option>
             </select>
           </label>
           <label className="text-sm font-medium">
-            Reason for visit
-            <textarea
-              className="field min-h-24"
-              maxLength={2000}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              required
+            Specialisation
+            <select
+              className="field"
+              value={specialisationId}
+              onChange={(event) => {
+                setSpecialisationId(event.target.value);
+                setAvailableDoctors([]);
+                setSelectedDoctorId("");
+                setAvailabilitySearchCompleted(false);
+              }}
+            >
+              <option value="">All specialisations</option>
+              {specialisations.map((specialisation) => (
+                <option key={specialisation.id} value={specialisation.id}>
+                  {specialisation.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm font-medium">
+            Doctor name
+            <input
+              className="field"
+              type="search"
+              value={doctorName}
+              onChange={(event) => setDoctorName(event.target.value)}
+              placeholder="Filter available doctors"
             />
           </label>
-          <button className="primary-button sm:w-fit" disabled={saving || !sessionId || !period || isClinicBreakNow()}>
-            {saving ? (
-              <>
-                <Spinner small /> Booking...
-              </>
-            ) : (
-              "Book appointment"
+          <div className="flex items-end">
+            <button
+              className="primary-button w-full"
+              type="button"
+              onClick={() => void searchAvailableDoctors()}
+              disabled={loading || availabilitySearching || !availabilityDate}
+            >
+              {availabilitySearching ? "Searching…" : "Search availability"}
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 text-sm text-slate-600">
+          <span>
+            Doctor duty: {DOCTOR_DUTY.start}–{DOCTOR_DUTY.end}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            Lunch break: {CLINIC_BREAK.start}–{CLINIC_BREAK.end}
+          </span>
+        </div>
+
+        {availableDoctors.length > 0 && (
+          <div className="grid gap-3 md:grid-cols-2">
+            {filteredAvailableDoctors.map((doctor) => (
+              <label
+                key={doctor.doctorId}
+                className={`cursor-pointer rounded-xl border p-4 transition ${
+                  selectedDoctorId === doctor.doctorId
+                    ? "border-blue-600 bg-blue-50 ring-2 ring-blue-100"
+                    : "border-slate-200 hover:border-blue-300"
+                }`}
+              >
+                <span className="flex items-start gap-3">
+                  <input
+                    type="radio"
+                    name="available-doctor"
+                    value={doctor.doctorId}
+                    checked={selectedDoctorId === doctor.doctorId}
+                    onChange={() => setSelectedDoctorId(doctor.doctorId)}
+                    className="mt-1"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <strong className="block">
+                      Dr. {doctor.firstName} {doctor.lastName}
+                    </strong>
+                    <span className="block text-sm text-slate-600">
+                      {doctor.specialisation}
+                    </span>
+                    <span className="mt-2 block text-sm font-semibold text-blue-800">
+                      {doctor.consultationFee === null
+                        ? "Fee not published"
+                        : `LKR ${doctor.consultationFee.toLocaleString()}`}
+                    </span>
+                  </span>
+                </span>
+              </label>
+            ))}
+            {filteredAvailableDoctors.length === 0 && (
+              <p className="text-sm text-slate-600" role="status">
+                No available doctors match that name. Try another search.
+              </p>
             )}
-          </button>
-        </form>
-        {!loading && !error && (
+          </div>
+        )}
+        {availabilitySearchCompleted && availableDoctors.length === 0 && (
           <DataStatus
-            count={availableSessions.length}
-            noun="available sessions"
-            className="mt-3 text-sm text-slate-500"
-            emptyMessage="No future sessions with availability were returned by the backend."
+            count={0}
+            noun="available doctors"
+            className="text-sm text-slate-500"
+            emptyMessage="No doctors are available for this date, period, and consultation type."
           />
+        )}
+        {lastBooked && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+            <p className="font-semibold text-emerald-900">
+              Booking sent to the doctor · {lastBooked.bookingReference}
+            </p>
+            <p className="mt-1 text-sm text-emerald-900">
+              Queue number <strong>#{lastBooked.appointmentNumber}</strong>.
+              Payment is available after doctor acceptance.
+            </p>
+          </div>
+        )}
+        {selectedDoctor && (
+          <form onSubmit={bookAppointment} className="grid gap-4 border-t pt-4">
+            <h3 className="font-semibold">
+              Confirm visit with Dr. {selectedDoctor.firstName}{" "}
+              {selectedDoctor.lastName} · {periodRange(period)}
+            </h3>
+            <label className="text-sm font-medium">
+              Reason for visit
+              <textarea
+                className="field min-h-24"
+                minLength={5}
+                maxLength={500}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                required
+              />
+            </label>
+            <button className="primary-button sm:w-fit" disabled={saving}>
+              {saving ? (
+                <>
+                  <Spinner small /> Booking...
+                </>
+              ) : (
+                "Confirm booking"
+              )}
+            </button>
+          </form>
         )}
       </section>
 
@@ -400,6 +622,7 @@ export default function AppointmentsPage() {
               </div>
               <div className="mt-4 flex flex-wrap gap-3">
                 {appointment.paymentStatus === "PENDING" &&
+                  appointment.acceptanceStatus === "ACCEPTED" &&
                   ["BOOKED", "ARRIVED"].includes(appointment.status) && (
                     <button
                       className="secondary-button"
@@ -408,6 +631,13 @@ export default function AppointmentsPage() {
                       Pay now
                     </button>
                   )}
+                {appointment.paymentStatus === "PENDING" &&
+                  appointment.acceptanceStatus === "PENDING" &&
+                  appointment.status === "BOOKED" && (
+                    <span className="text-sm text-amber-800">
+                      Awaiting doctor acceptance before payment.
+                    </span>
+                  )}
                 {appointment.consultationType === "PHYSICAL" &&
                   appointment.status === "BOOKED" &&
                   appointment.paymentStatus === "PAID" && (
@@ -415,12 +645,19 @@ export default function AppointmentsPage() {
                       Check in
                     </button>
                   )}
-                {appointment.status === "BOOKED" &&
-                  appointment.paymentStatus === "PENDING" &&
-                  canCancel(appointment) && (
-                    <button className="text-sm font-semibold text-red-700" onClick={() => void updateAppointment(appointment.appointmentId, "cancel")}>
+                {canCancel(appointment) && (
+                    <button
+                      className="text-sm font-semibold text-red-700"
+                      onClick={() => void updateAppointment(appointment.appointmentId, "cancel")}
+                    >
                       Cancel appointment
                     </button>
+                  )}
+                {!canCancel(appointment) &&
+                  !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status) && (
+                    <span className="text-xs text-slate-500">
+                      Cancellation closes {cancellationCutoffMinutes(appointment)} minutes before the session.
+                    </span>
                   )}
                 {(appointment.status === "IN_CONSULTATION" ||
                   appointment.status === "COMPLETED") && (
@@ -550,5 +787,13 @@ export default function AppointmentsPage() {
       {message && <p role="status" className="mt-4 text-sm text-green-700">{message}</p>}
       {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-700">{error}</p>}
     </Workspace>
+  );
+}
+
+export default function AppointmentsPage() {
+  return (
+    <Suspense fallback={<p className="p-6 text-slate-600">Loading appointments…</p>}>
+      <AppointmentsContent />
+    </Suspense>
   );
 }

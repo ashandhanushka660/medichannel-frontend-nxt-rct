@@ -13,6 +13,13 @@ type LoginResponse = {
   token?: string;
 };
 
+function safeInternalReturnTo(value: string | null) {
+  if (!value?.startsWith("/") || value.startsWith("//")) return null;
+  const destination = new URL(value, window.location.origin);
+  if (destination.origin !== window.location.origin) return null;
+  return `${destination.pathname}${destination.search}${destination.hash}`;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -55,7 +62,13 @@ export default function LoginPage() {
         ADMIN: "/admin/dashboard",
       };
 
-      router.push(destinations[result.user.role]);
+      const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+      const safeReturnTo = safeInternalReturnTo(returnTo);
+      const destination =
+        result.user.role === "CUSTOMER" && safeReturnTo
+          ? safeReturnTo
+          : destinations[result.user.role];
+      router.push(destination);
       router.refresh();
     } catch (err) {
       setStatus("");

@@ -70,7 +70,10 @@ export default function Workspace({
       if (!active) return;
       if (outcome.status === "redirect") {
         if (outcome.destination === "/login") {
-          if (active) router.replace("/login");
+          const returnTo = `${window.location.pathname}${window.location.search}`;
+          if (active) {
+            router.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+          }
         } else {
           router.replace(outcome.destination);
         }

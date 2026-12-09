@@ -27,5 +27,8 @@ test("private pages abort or guard requests when they unmount", () => {
   assert.match(APPOINTMENTS, /controller\.abort\(\)/);
   assert.match(DOCTOR_SEARCH, /signal: controller\.signal/);
   assert.match(DOCTOR_SEARCH, /return \(\) => controller\.abort\(\)/);
-  assert.match(WORKSPACE, /if \(active\) router\.replace\("\/login"\)/);
+  assert.match(
+    WORKSPACE,
+    /if \(active\)\s*\{\s*router\.replace\(`\/login\?returnTo=/
+  );
 });

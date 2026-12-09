@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import Pagination from "@/components/common/pagination";
 import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
 import { apiRequest } from "@/lib/api";
+import { earliestBookableDateInColombo } from "@/lib/dates";
 type DoctorResponse = {
   doctorId: string;
   firstName: string;
@@ -75,6 +77,7 @@ export default function DoctorSearch() {
     currentPage * PAGE_SIZE,
     (currentPage + 1) * PAGE_SIZE
   );
+  const bookingDate = earliestBookableDateInColombo("MORNING");
 
   return (
     <div>
@@ -124,6 +127,19 @@ export default function DoctorSearch() {
             </p>
             {!doctor.available && (
               <p className="mt-2 text-sm font-medium text-amber-700">Not currently available</p>
+            )}
+            {doctor.available && (
+              <Link
+                className="primary-button mt-4 inline-flex"
+                href={`/appointments?${new URLSearchParams({
+                  date: bookingDate,
+                  period: "MORNING",
+                  consultationType: "PHYSICAL",
+                  doctorId: doctor.id,
+                })}`}
+              >
+                Make a booking
+              </Link>
             )}
           </article>
         ))}
