@@ -281,8 +281,6 @@ export default function AdminUsers() {
             <li>Use the deployed HTTPS site; do not send passwords through email, chat, or logs.</li>
           </ul>
         </section>
-
-        <AdminStaffManagement />
       </div>
     </Workspace>
   );

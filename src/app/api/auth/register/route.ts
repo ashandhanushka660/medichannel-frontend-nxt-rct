@@ -102,42 +102,9 @@ export async function POST(request: NextRequest) {
     }
 
     const nic = typeof input.nic === "string" ? input.nic.trim().toUpperCase() : "";
-    const phone =
-      typeof input.phone === "string" ? input.phone.trim().replace(/[\s-]+/g, "") : "";
-    const dateOfBirth =
-      typeof input.dateOfBirth === "string" ? input.dateOfBirth.trim() : "";
-    const gender =
-      typeof input.gender === "string" ? input.gender.trim().toUpperCase() : "";
-    const address =
-      typeof input.address === "string" ? input.address.trim() : "";
-
-    if (!nic || !/^(?:\d{9}[VX]|\d{12})$/.test(nic)) {
+    if (nic && !/^(?:\d{9}[VX]|\d{12})$/.test(nic)) {
       return NextResponse.json(
-        { message: "Enter a valid Sri Lankan NIC number (9 digits + V/X or 12 digits)." },
-        { status: 400 }
-      );
-    }
-    if (!phone || !/^07\d{8}$/.test(phone)) {
-      return NextResponse.json(
-        { message: "Enter a valid Sri Lankan mobile number in the 07XXXXXXXX format." },
-        { status: 400 }
-      );
-    }
-    if (!dateOfBirth || Number.isNaN(Date.parse(dateOfBirth)) || new Date(dateOfBirth) >= new Date()) {
-      return NextResponse.json(
-        { message: "Enter a valid date of birth in the past." },
-        { status: 400 }
-      );
-    }
-    if (!["MALE", "FEMALE", "OTHER"].includes(gender)) {
-      return NextResponse.json(
-        { message: "Select a valid gender." },
-        { status: 400 }
-      );
-    }
-    if (!address || address.length > 500) {
-      return NextResponse.json(
-        { message: "Enter a postal address (up to 500 characters)." },
+        { message: "Enter a valid Sri Lankan NIC number." },
         { status: 400 }
       );
     }
@@ -198,11 +165,11 @@ export async function POST(request: NextRequest) {
     const profile = {
       firstName,
       lastName,
-      phone,
-      nic,
-      dateOfBirth,
-      gender,
-      address,
+      phone: input.phone,
+      nic: nic || undefined,
+      dateOfBirth: input.dateOfBirth,
+      gender: input.gender,
+      address: typeof input.address === "string" ? input.address.trim() : undefined,
     };
     const authorization = { Authorization: `Bearer ${login.accessToken}` };
     const profileResponse = await fetch(`${apiUrl}/api/v1/patients/me`, {

@@ -10,7 +10,7 @@ export default function PublicLayout({
   return (
     <>
       <Navbar />
-      <main id="main-content" className="container-main public-page-main min-h-[70vh] py-10">
+      <main className="container-main min-h-[70vh] py-10">
         {children}
       </main>
       <Footer />

@@ -20,11 +20,7 @@ const PROFILE_PAGE = readFileSync(
   "utf8"
 );
 const APPOINTMENTS_PAGE = readFileSync(
-  new URL("../src/components/patient/patient-appointments.tsx", import.meta.url),
-  "utf8"
-);
-const PATIENT_QUEUE = readFileSync(
-  new URL("../src/components/patient/patient-queue-tracker.tsx", import.meta.url),
+  new URL("../src/app/appointments/page.tsx", import.meta.url),
   "utf8"
 );
 const CONSULTATION_PAGE = readFileSync(
@@ -367,23 +363,8 @@ test("direct Next.js patient pages no longer contradict the implemented API", ()
   assert.match(PROFILE_PAGE, /address: form\.address\.trim\(\) \|\| null/);
   assert.match(APPOINTMENTS_PAGE, /Pay now/);
   assert.match(APPOINTMENTS_PAGE, /appointment\.paymentStatus === "PENDING"/);
-  assert.match(APPOINTMENTS_PAGE, /aria-labelledby="appointment-payment-title"/);
-  assert.match(APPOINTMENTS_PAGE, /setPaymentMethod\("CASH"\)/);
-  assert.match(APPOINTMENTS_PAGE, /setPaymentMethod\("CARD"\)/);
-  assert.match(APPOINTMENTS_PAGE, /JSON\.stringify\(\{ method \}\)/);
   assert.doesNotMatch(APPOINTMENTS_PAGE, /not currently exposed by a patient queue API/);
   assert.doesNotMatch(CONSULTATION_PAGE, /will be enabled after the Spring Boot WebSocket service/);
-});
-
-test("patient booking confirms the issued number and displays the live queue", () => {
-  assert.match(APPOINTMENTS_PAGE, /apiRequest<Appointment>\("appointments"/);
-  assert.match(APPOINTMENTS_PAGE, /setLastBooked\(created\)/);
-  assert.match(APPOINTMENTS_PAGE, /Your queue number is allocated as soon as the booking is confirmed/);
-  assert.match(APPOINTMENTS_PAGE, /<PatientQueueTracker appointment=\{queueAppointment\} \/>/);
-  assert.match(PATIENT_QUEUE, /sessions\/\$\{encodeURIComponent\(appointment\.sessionId\)\}\/queue/);
-  assert.match(PATIENT_QUEUE, /\/topic\/sessions\/\$\{encodeURIComponent\(appointment\.sessionId\)\}\/queue/);
-  assert.match(PATIENT_QUEUE, /setSummary\(parseQueueSummary\(JSON\.parse\(message\.body\)\)\)/);
-  assert.match(PATIENT_QUEUE, /setInterval\(\(\) => void refresh\(\), 30000\)/);
 });
 
 test("chat publishing waits for the real connection instead of throwing a raw transport error", () => {

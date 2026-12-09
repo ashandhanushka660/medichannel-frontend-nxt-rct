@@ -18,15 +18,11 @@ export const metadata: Metadata = {
   },
 };
 
-export const instant = false;
-
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  await connection();
-
   return (
     <html lang="en">
       <body>{children}</body>

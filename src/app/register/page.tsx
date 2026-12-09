@@ -7,7 +7,7 @@ import { Spinner } from "@/components/common/loading-indicator";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [form, setForm] = useState<RegisterForm>({
+  const [form, setForm] = useState({
     fullName: "",
     nic: "",
     dateOfBirth: "",
@@ -18,7 +18,6 @@ export default function RegisterPage() {
     password: "",
     confirmPassword: "",
   });
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
   const [profileSetupRequired, setProfileSetupRequired] = useState(false);
@@ -27,11 +26,7 @@ export default function RegisterPage() {
   function update(
     event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) {
-    const field = event.target.name as keyof RegisterForm;
-    setForm((current) => ({ ...current, [field]: event.target.value }));
-    if (fieldErrors[field]) {
-      setFieldErrors((current) => ({ ...current, [field]: undefined }));
-    }
+    setForm({ ...form, [event.target.name]: event.target.value });
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -40,23 +35,18 @@ export default function RegisterPage() {
     setError("");
     setStatusMessage("Submitting your details to the backend...");
     setProfileSetupRequired(false);
-
-    const validationErrors = validateRegistration(form);
-    if (Object.keys(validationErrors).length > 0) {
-      setFieldErrors(validationErrors);
-      setError("Please fix the highlighted fields before continuing.");
-      return;
-    }
-
     setLoading(true);
+
     try {
       const nic = form.nic.trim().toUpperCase();
-      const phone = form.phone.trim().replace(/[\s-]+/g, "");
+      if (!/^(?:\d{9}[VX]|\d{12})$/.test(nic)) {
+        throw new Error("Enter a valid Sri Lankan NIC number.");
+      }
 
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, nic, phone }),
+        body: JSON.stringify({ ...form, nic }),
       });
       const data = await response.json();
 
@@ -93,8 +83,6 @@ export default function RegisterPage() {
     }
   }
 
-  const maxDob = dateKeyInColombo();
-
   return (
     <PublicLayout>
       <div className="mx-auto max-w-2xl card">
@@ -103,84 +91,51 @@ export default function RegisterPage() {
           Register as a patient to book appointments.
         </p>
 
-        <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
-          {(
-            [
-              ["fullName", "Full Name", "text", "e.g. Kasun Perera"],
-              ["nic", "NIC Number", "text", "9 digits + V/X or 12 digits"],
-              ["dateOfBirth", "Date of Birth", "date", ""],
-              ["phone", "Phone Number", "tel", "07XXXXXXXX"],
-              ["email", "Email Address", "email", "name@example.com"],
-              ["password", "Password", "password", "8+ chars, letter, number, symbol"],
-              ["confirmPassword", "Confirm Password", "password", "Re-enter password"],
-            ] as const
-          ).map(([name, label, type, placeholder]) => (
+        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+          {[
+            ["fullName", "Full Name", "text"],
+            ["nic", "NIC Number", "text"],
+            ["dateOfBirth", "Date of Birth", "date"],
+            ["phone", "Phone Number", "tel"],
+            ["email", "Email Address", "email"],
+            ["password", "Password", "password"],
+            ["confirmPassword", "Confirm Password", "password"],
+          ].map(([name, label, type]) => (
             <label key={name} className="text-sm font-medium">
               {label}
               <input
                 className="field"
                 name={name}
                 type={type}
-                placeholder={placeholder || undefined}
-                value={form[name]}
+                value={form[name as keyof typeof form]}
                 onChange={update}
                 required
-                max={name === "dateOfBirth" ? maxDob : undefined}
                 minLength={
-                  name === "password" || name === "confirmPassword" ? 8 : undefined
+                  name === "password" || name === "confirmPassword" ? 12 : undefined
                 }
                 maxLength={
                   name === "password" || name === "confirmPassword" ? 72 : undefined
                 }
-                aria-invalid={Boolean(fieldErrors[name]) || undefined}
               />
-              {fieldErrors[name] && (
-                <span className="mt-1 block text-xs font-medium text-red-700" role="alert">
-                  {fieldErrors[name]}
-                </span>
-              )}
             </label>
           ))}
 
           <label className="text-sm font-medium">
             Gender
-            <select
-              className="field"
-              name="gender"
-              value={form.gender}
-              onChange={update}
-              required
-              aria-invalid={Boolean(fieldErrors.gender) || undefined}
-            >
+            <select className="field" name="gender" value={form.gender} onChange={update} required>
               <option value="">Select gender</option>
               <option value="MALE">Male</option>
               <option value="FEMALE">Female</option>
               <option value="OTHER">Other</option>
             </select>
-            {fieldErrors.gender && (
-              <span className="mt-1 block text-xs font-medium text-red-700" role="alert">
-                {fieldErrors.gender}
-              </span>
-            )}
           </label>
 
           <label className="text-sm font-medium sm:col-span-2">
             Address
-            <input
-              className="field"
-              name="address"
-              maxLength={500}
-              placeholder="House no., street, city"
-              value={form.address}
-              onChange={update}
-              required
-              aria-invalid={Boolean(fieldErrors.address) || undefined}
-            />
-            {fieldErrors.address && (
-              <span className="mt-1 block text-xs font-medium text-red-700" role="alert">
-                {fieldErrors.address}
-              </span>
-            )}
+            <input className="field" name="address" value={form.address} onChange={update} required />
+            <span className="mt-1 block text-xs text-amber-700">
+              Address is collected by this form but is not saved because the backend profile API does not support it.
+            </span>
           </label>
 
           {statusMessage && (

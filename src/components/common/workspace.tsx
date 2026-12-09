@@ -12,71 +12,36 @@ import Footer from "@/components/common/footer";
 import { LoadingIndicator } from "@/components/common/loading-indicator";
 import { verifyWorkspaceSession } from "@/lib/workspace-session";
 
-type Item = { label: string; href: string };
-type Role = "patient" | "doctor" | "manager" | "admin";
+type Item = {
+  label: string;
+  href: string;
+};
 
-const navigation: Record<Role, Item[]> = {
+const navigation: Record<string, Item[]> = {
   patient: [
-    { label: "Find doctors", href: "/doctors" },
-    { label: "My appointments", href: "/appointments" },
-    { label: "My profile", href: "/profile" },
+    { label: "My Appointments", href: "/appointments" },
+    { label: "Find Doctors", href: "/doctors" },
+    { label: "My Profile", href: "/profile" },
     { label: "Consultation", href: "/consultation" },
   ],
   doctor: [
-    { label: "Sessions and appointments", href: "/doctor/dashboard" },
-    { label: "Consultation window", href: "/doctor/consultation" },
+    { label: "Dashboard", href: "/doctor/dashboard" },
+    { label: "My Sessions", href: "/doctor/sessions" },
+    { label: "Consultations", href: "/doctor/consultation" },
   ],
   manager: [
     { label: "Dashboard", href: "/manager/dashboard" },
     { label: "Doctors", href: "/manager/doctors" },
-    { label: "Rooms", href: "/manager/rooms" },
     { label: "Sessions", href: "/manager/sessions" },
     { label: "Reception", href: "/manager/reception" },
     { label: "Reports", href: "/manager/reports" },
-    { label: "Notices", href: "/manager/notices" },
-    { label: "Feedback", href: "/manager/feedback" },
   ],
   admin: [
     { label: "Dashboard", href: "/admin/dashboard" },
-    { label: "Staff accounts", href: "/admin/users" },
-    { label: "Audit logs", href: "/admin/audit-logs" },
+    { label: "Staff Accounts", href: "/admin/users" },
+    { label: "Audit Logs", href: "/admin/audit-logs" },
   ],
 };
-
-const doctorSidebar = [
-  {
-    label: "Patient List",
-    href: "/doctor/dashboard#patient-list",
-    activePaths: ["/doctor/dashboard", "/doctor/sessions"],
-  },
-  {
-    label: "Past consultations",
-    href: "/doctor/past-consultations",
-    activePaths: ["/doctor/past-consultations"],
-  },
-  {
-    label: "Notes",
-    href: "/doctor/notes",
-    activePaths: ["/doctor/notes"],
-  },
-  {
-    label: "Consultation window",
-    href: "/doctor/consultation",
-    activePaths: ["/doctor/consultation"],
-    badge: "Live Chat",
-  },
-];
-
-const roleLabels: Record<Role, string> = {
-  patient: "Patient portal",
-  doctor: "Doctor console",
-  manager: "Hospital operations",
-  admin: "System administration",
-};
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export default function Workspace({
   role,
@@ -84,16 +49,17 @@ export default function Workspace({
   description,
   children,
 }: {
-  role: Role;
+  role: "patient" | "doctor" | "manager" | "admin";
   title: string;
   description: string;
   children?: ReactNode;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const [sessionRole, setSessionRole] = useState<Role | null>(null);
-  const [sessionEmail, setSessionEmail] = useState("");
+  const [sessionRole, setSessionRole] = useState<
+    "patient" | "doctor" | "manager" | "admin" | null
+  >(null);
   const [sessionError, setSessionError] = useState("");
+  const items = navigation[role];
 
   useEffect(() => {
     let active = true;
@@ -147,11 +113,7 @@ export default function Workspace({
   }
 
   if (sessionError) {
-    return (
-      <main className="workspace-message" role="alert">
-        {sessionError}
-      </main>
-    );
+    return <p role="alert" className="p-6 text-red-700">{sessionError}</p>;
   }
   if (!sessionRole) {
     return (
@@ -184,91 +146,23 @@ export default function Workspace({
           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400 md:mb-4">
             Navigation
           </p>
-          <h1>{title}</h1>
-          <p>{description}</p>
-        </div>
-        <span className="workspace-page-head__mark" aria-hidden="true">✚</span>
-      </div>
-      {sessionError && (
-        <p className="workspace-inline-error" role="alert">{sessionError}</p>
-      )}
-      {children}
-    </>
-  );
-
-  return (
-    <div className="workspace-page">
-      <header className="workspace-topbar">
-        <div className="workspace-topbar__main">
-          <div className="workspace-topbar__brand">
-            <Link href="/" className="site-brand" aria-label="MediChannel home">
-              <span className="site-brand__mark" aria-hidden="true">✚</span>
-              <span>MediChannel</span>
-            </Link>
-            <span className="workspace-topbar__hospital">
-              Lanka Care Hospital <span>· Colombo</span>
-            </span>
-          </div>
-          <div className="workspace-topbar__account">
-            <NotificationsBell role={role} />
-            <span className="workspace-topbar__role">{roleLabels[role]}</span>
-            {sessionEmail && (
-              <span className="workspace-topbar__email">{sessionEmail}</span>
-            )}
-            <form onSubmit={logout}>
-              <button type="submit" className="workspace-logout">Log out</button>
-            </form>
-          </div>
-        </div>
-        <nav className="workspace-nav" aria-label={`${roleLabels[role]} pages`}>
-          {navigation[role].map((item) => {
-            const isActive =
-              pathname === item.href ||
-              pathname?.startsWith(`${item.href}/`) ||
-              (role === "doctor" &&
-                item.href === "/doctor/dashboard" &&
-                Boolean(pathname?.startsWith("/doctor/")) &&
-                !pathname?.startsWith("/doctor/consultation"));
-            return (
+          <nav className="flex min-w-0 max-w-full gap-2 overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
+            {items.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={`workspace-nav__link${isActive ? " is-active" : ""}`}
+                className="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700 md:py-3"
               >
                 {item.label}
               </Link>
-            );
-          })}
-        </nav>
-      </header>
-      <main className="workspace-main">
-        {role === "doctor" ? (
-          <div className="workspace-doctor-layout">
-            <aside className="workspace-doctor-sidebar">
-              <p className="workspace-doctor-sidebar__heading">Today’s sessions</p>
-              <nav aria-label="Doctor workspace">
-                {doctorSidebar.map((item) => {
-                  const active = item.activePaths.includes(pathname ?? "");
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
-                      className={`workspace-doctor-sidebar__link${active ? " is-active" : ""}`}
-                    >
-                      <span>{item.label}</span>
-                      {item.badge && (
-                        <span className="workspace-doctor-sidebar__badge">
-                          {item.badge}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </nav>
-            </aside>
-            <div className="workspace-doctor-content">{pageContent}</div>
+            ))}
+          </nav>
+        </aside>
+
+        <main className="min-w-0">
+          <div className="mb-7">
+            <h1 className="page-title">{title}</h1>
+            <p className="mt-2 text-sm text-slate-500">{description}</p>
           </div>
           {children}
         </main>

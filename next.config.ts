@@ -55,12 +55,16 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   async redirects() {
     return [
-      { source: "/mediclinic-system.html", destination: "/", permanent: true },
-      { source: "/mediclinic-app.js", destination: "/", permanent: true },
-      { source: "/mediclinic-manager.js", destination: "/", permanent: true },
-      { source: "/mediclinic-api.js", destination: "/", permanent: true },
-      { source: "/vendor/stomp.umd.min.js", destination: "/", permanent: true },
-      { source: "/vendor/mediclinic-tailwind.css", destination: "/", permanent: true },
+      { source: "/", destination: "/mediclinic-system.html", permanent: false },
+      { source: "/login", destination: "/mediclinic-system.html#login", permanent: false },
+      { source: "/register", destination: "/mediclinic-system.html#register", permanent: false },
+      { source: "/appointments", destination: "/mediclinic-system.html#appointments", permanent: false },
+      { source: "/consultation", destination: "/mediclinic-system.html#consult", permanent: false },
+      { source: "/doctors", destination: "/mediclinic-system.html#index", permanent: false },
+      { source: "/profile", destination: "/mediclinic-system.html#appointments", permanent: false },
+      { source: "/doctor/:path*", destination: "/mediclinic-system.html#doctor", permanent: false },
+      { source: "/manager/:path*", destination: "/mediclinic-system.html#manager", permanent: false },
+      { source: "/admin/:path*", destination: "/mediclinic-system.html#admin", permanent: false },
     ];
   },
   async headers() {

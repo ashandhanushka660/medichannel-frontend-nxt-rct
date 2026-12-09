@@ -39,42 +39,20 @@ async function main() {
 
   console.log("Routing");
   {
-    const { response, text } = await request("/");
+    const { response } = await request("/");
     assert(
-      response.status === 200,
-      "React welcome page is served directly at the root URL"
+      [301, 302, 303, 307, 308].includes(response.status),
+      "root redirects to the static application"
     );
     assert(
-      text.includes("Your doctor,") &&
-        text.includes("Hospital doctors") &&
-        text.includes("Notices &amp; announcements"),
-      "welcome page includes the reference content"
-    );
-    assert(
-      !text.includes("mediclinic-system.html"),
-      "welcome page does not expose a legacy HTML URL"
-    );
-    const legacy = await request("/mediclinic-system.html");
-    assert(
-      [301, 302, 303, 307, 308].includes(legacy.response.status) &&
-        legacy.response.headers.get("location") === "/",
-      "legacy HTML URL redirects to the React root"
-    );
-    const doctors = await request("/doctors");
-    assert(doctors.response.status === 200, "doctor directory has a direct React route");
-    const notices = await request("/notices");
-    assert(notices.response.status === 200, "hospital notices have a direct React route");
-    const login = await request("/login");
-    assert(login.response.status === 200, "login has a direct React route");
-    const legacyScript = await request("/mediclinic-app.js");
-    assert(
-      [301, 302, 303, 307, 308].includes(legacyScript.response.status) &&
-        legacyScript.response.headers.get("location") === "/",
-      "legacy app script URL redirects instead of serving vanilla JavaScript"
+      (response.headers.get("location") || "").includes(
+        "/mediclinic-system.html"
+      ),
+      "redirect target is /mediclinic-system.html"
     );
   }
 
-  console.log("\nReact application");
+  console.log("\nStatic application");
   {
     const { response, text } = await request("/mediclinic-system.html");
     assert(response.status === 200, "app HTML returns 200");
@@ -152,7 +130,7 @@ async function main() {
 
   console.log("\nSecurity headers");
   {
-    const { response } = await request("/");
+    const { response } = await request("/mediclinic-system.html");
     const csp = response.headers.get("content-security-policy") || "";
     assert(csp.includes("default-src 'self'"), "CSP defaults to same origin");
     assert(csp.includes("script-src 'self'"), "CSP allows only same-origin scripts");
@@ -188,17 +166,23 @@ async function main() {
       response.headers.get("cross-origin-resource-policy") === "same-origin",
       "CORP is same-origin"
     );
+    assert(
+      (response.headers.get("cache-control") || "").includes("must-revalidate"),
+      "HTML is revalidated before reuse"
+    );
   }
 
-  console.log("\nLegacy route deprecation");
+  console.log("\nAsset caching");
   {
-    const apiScript = await request("/mediclinic-api.js");
+    const vendor = await request("/vendor/mediclinic-tailwind.css?v=20261119a");
+    assert(vendor.response.status === 200, "self-hosted Tailwind CSS returns 200");
     assert(
-      [301, 302, 303, 307, 308].includes(apiScript.response.status) &&
-        apiScript.response.headers.get("location") === "/",
-      "legacy API script is not served"
+      (vendor.response.headers.get("cache-control") || "").includes("immutable"),
+      "versioned vendor asset is immutable"
     );
-    const managerScript = await request("/mediclinic-manager.js");
+
+    const app = await request("/mediclinic-app.js?v=20261112");
+    assert(app.response.status === 200, "versioned app script returns 200");
     assert(
       (app.response.headers.get("cache-control") || "").includes(
         "immutable"
@@ -366,7 +350,7 @@ async function main() {
       "realtime config is never cached"
     );
 
-    const { response } = await request("/");
+    const { response } = await request("/mediclinic-system.html");
     const csp = response.headers.get("content-security-policy") || "";
     const websocketOrigin = new URL(body.websocketUrl).origin;
     const connectSrc = csp

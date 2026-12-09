@@ -56,7 +56,7 @@ export default function LoginPage() {
         } catch {}
       }
       const destinations = {
-        CUSTOMER: "/appointments",
+        CUSTOMER: "/",
         DOCTOR: "/doctor/dashboard",
         MANAGER: "/manager/dashboard",
         ADMIN: "/admin/dashboard",
@@ -84,11 +84,6 @@ export default function LoginPage() {
         <h1 className="page-title">Welcome Back</h1>
         <p className="mb-6 mt-2 text-sm text-slate-500">
           Log in to your MediChannel account.
-        </p>
-        <p className="login-session-note" role="note">
-          Access tokens currently expire 15 minutes after sign-in and this
-          frontend cannot renew them automatically yet. If the API expires your
-          token, sign in again to resume your page.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">

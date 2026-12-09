@@ -1,5 +1,3 @@
-import { sessionExpiredLoginUrl } from "@/lib/session-expiry";
-
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -62,14 +60,6 @@ export async function apiRequest<T>(
   );
 
   if (!response.ok) {
-    if (
-      response.status === 401 &&
-      typeof window !== "undefined" &&
-      window.location.pathname !== "/login"
-    ) {
-      window.location.assign(sessionExpiredLoginUrl());
-    }
-
     const text = await response.text();
 
     if (!text) {
