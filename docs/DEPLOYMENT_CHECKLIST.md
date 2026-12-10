@@ -30,7 +30,7 @@ Both repositories deploy from their `main` branch. Legacy Render/Neon notes belo
 ## Vercel (frontend, primary)
 
 - Create a Next.js project for `ashandhanushka660/medichannel-frontend-nxt-rct` at [vercel.com/new](https://vercel.com/new).
-- Set the Vercel Node.js version to 24. GitHub Actions builds with Node 24.22.1 and npm 10.8.2, pinned by `.nvmrc` and `package.json`.
+- Set the Vercel Node.js version to 24. GitHub Actions pins Node 24.22.1 and npm 10.8.2; Vercel may bundle another npm 11 release, which is allowed while the lockfile pins dependencies.
 - GitHub Actions is the only deployment owner. Disable Vercel's automatic Git deployments to avoid duplicate builds.
 - Add GitHub Actions environment secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`. Set repository variable `VERCEL_DEPLOY_ENABLED=true` only after the Vercel project and its environment variables are ready.
 - Production deploys from `main` only after the `CI / validate` job passes. Protect `main` and require that check before merging.

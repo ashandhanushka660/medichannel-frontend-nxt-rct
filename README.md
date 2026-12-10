@@ -78,8 +78,9 @@ Deploy in this order: Supabase database, Heroku backend, then the Vercel fronten
 
 #### Version and deployment notes
 
-- `.nvmrc` pins CI and local development to Node 24.22.1; `package.json` restricts supported runtimes to Node 24 and npm 10.
-- `packageManager` pins npm 10.8.2. Commit `package-lock.json` and use `npm ci`; do not update dependencies during CI.
+- `.nvmrc` pins CI and local development to Node 24.22.1; `package.json` allows Node 24 so Vercel's patch release remains compatible.
+- `packageManager` records npm 10.8.2, which GitHub Actions installs and verifies. Vercel may bundle a different npm version; the lockfile remains the dependency source of truth.
+- Commit `package-lock.json` and use `npm ci`; do not update dependencies during CI.
 - `.github/workflows/ci.yml` checks the exact Node/npm versions, then runs lint, tests, and a production build on pull requests and pushes to `main`.
 - The production deploy job uses Vercel CLI 68.9.0 and is skipped until `VERCEL_DEPLOY_ENABLED=true` is set in GitHub Actions variables.
 - Protect `main` and require the `CI / validate` check before merging.
