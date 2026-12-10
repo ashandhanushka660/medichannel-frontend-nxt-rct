@@ -236,6 +236,13 @@ function AppointmentsContent() {
   const [appointmentPage, setAppointmentPage] = useState(0);
   const [appointmentSearch, setAppointmentSearch] = useState("");
   const [paymentAppointment, setPaymentAppointment] = useState<Appointment | null>(null);
+  const [cancelingAppointment, setCancelingAppointment] =
+    useState<Appointment | null>(null);
+  const [cancellationReason, setCancellationReason] = useState(
+    "Cancelled by patient"
+  );
+  const [cancellationSubmitting, setCancellationSubmitting] = useState(false);
+  const [cancellationError, setCancellationError] = useState("");
   const [lastBooked, setLastBooked] = useState<Appointment | null>(null);
 
   const fetchAppData = useCallback(
@@ -597,25 +604,46 @@ function AppointmentsContent() {
 
   async function updateAppointment(
     appointmentId: string,
-    action: "cancel" | "check-in"
+    action: "check-in"
   ) {
     setPageError("");
     setMessage("");
     try {
-      const reason =
-        action === "cancel"
-          ? window.prompt("Reason for cancellation", "Cancelled by patient")
-          : null;
-      if (action === "cancel" && reason === null) return;
-
       await apiRequest<Appointment>(`appointments/${appointmentId}/${action}`, {
         method: "PATCH",
-        body: reason === null ? undefined : JSON.stringify({ reason }),
       });
-      setMessage(action === "cancel" ? "Appointment cancelled." : "Check-in completed.");
+      setMessage("Check-in completed.");
       await loadData();
     } catch (cause) {
       setPageError(requestErrorMessage(cause, "Unable to update appointment."));
+    }
+  }
+
+  async function confirmAppointmentCancellation(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+    if (!cancelingAppointment) return;
+
+    setCancellationError("");
+    setCancellationSubmitting(true);
+    try {
+      await apiRequest<Appointment>(
+        `appointments/${cancelingAppointment.appointmentId}/cancel`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ reason: cancellationReason.trim() }),
+        }
+      );
+      setCancelingAppointment(null);
+      setMessage("Appointment cancelled.");
+      await loadData();
+    } catch (cause) {
+      setCancellationError(
+        requestErrorMessage(cause, "Unable to cancel appointment.")
+      );
+    } finally {
+      setCancellationSubmitting(false);
     }
   }
 
@@ -1319,10 +1347,13 @@ function AppointmentsContent() {
                   )}
                 {canCancel(appointment) && (
                     <button
+                      type="button"
                       className={styles.cancelAppointment}
-                      onClick={() =>
-                        void updateAppointment(appointment.appointmentId, "cancel")
-                      }
+                      onClick={() => {
+                        setCancellationReason("Cancelled by patient");
+                        setCancellationError("");
+                        setCancelingAppointment(appointment);
+                      }}
                     >
                       Cancel appointment
                     </button>
@@ -1456,6 +1487,84 @@ function AppointmentsContent() {
             void loadData();
           }}
         />
+      )}
+
+      {cancelingAppointment && (
+        <div
+          className={styles.cancelDialogOverlay}
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !cancellationSubmitting
+            ) {
+              setCancelingAppointment(null);
+            }
+          }}
+        >
+          <section
+            className={styles.cancelDialog}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="cancel-dialog-title"
+            aria-describedby="cancel-dialog-description"
+          >
+            <h2 id="cancel-dialog-title" className={styles.cancelDialogTitle}>
+              Cancel this appointment?
+            </h2>
+            <p
+              id="cancel-dialog-description"
+              className={styles.cancelDialogDescription}
+            >
+              This will cancel your appointment with{" "}
+              <strong>{cancelingAppointment.doctorName}</strong> on{" "}
+              {formatSessionDateTime(cancelingAppointment)}. This action cannot
+              be undone. Paid cancellations require manual refund processing.
+            </p>
+            <form
+              className={styles.cancelDialogForm}
+              onSubmit={(event) => void confirmAppointmentCancellation(event)}
+            >
+              <label htmlFor="cancellation-reason">
+                Reason for cancellation
+              </label>
+              <textarea
+                id="cancellation-reason"
+                value={cancellationReason}
+                onChange={(event) => setCancellationReason(event.target.value)}
+                maxLength={500}
+                required
+                autoFocus
+                disabled={cancellationSubmitting}
+              />
+              {cancellationError && (
+                <p className={styles.cancelDialogError} role="alert">
+                  {cancellationError}
+                </p>
+              )}
+              <div className={styles.cancelDialogActions}>
+                <button
+                  type="button"
+                  className={styles.keepAppointment}
+                  onClick={() => setCancelingAppointment(null)}
+                  disabled={cancellationSubmitting}
+                >
+                  Keep appointment
+                </button>
+                <button
+                  type="submit"
+                  className={styles.confirmCancellation}
+                  disabled={
+                    cancellationSubmitting || !cancellationReason.trim()
+                  }
+                >
+                  {cancellationSubmitting
+                    ? "Cancelling..."
+                    : "Cancel appointment"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
 
       {message && <p role="status" className="mt-4 text-sm text-green-700">{message}</p>}

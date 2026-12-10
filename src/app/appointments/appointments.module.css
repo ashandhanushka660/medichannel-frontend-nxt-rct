@@ -656,17 +656,135 @@
 .cancelAppointment,
 .consultationLink {
   border: 0;
-  background: transparent;
-  padding: 0;
+  border-radius: 7px;
+  background: #fff3f1;
+  padding: 7px 10px;
   color: #b42318;
   cursor: pointer;
   font-size: 10px;
   font-weight: 750;
 }
 
+.cancelAppointment:hover {
+  background: #fee4e2;
+}
+
+.cancelAppointment:focus-visible,
+.keepAppointment:focus-visible,
+.confirmCancellation:focus-visible {
+  outline: 2px solid #2b7a9e;
+  outline-offset: 2px;
+}
+
 .consultationLink {
+  background: transparent;
+  padding: 0;
   color: #226583;
   text-decoration: underline;
+}
+
+.cancelDialogOverlay {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(15 23 42 / 50%);
+  padding: 16px;
+}
+
+.cancelDialog {
+  width: min(100%, 440px);
+  border: 1px solid #dce8ee;
+  border-radius: 16px;
+  background: white;
+  padding: 22px;
+  box-shadow: 0 20px 55px rgb(15 23 42 / 24%);
+}
+
+.cancelDialogTitle {
+  margin: 0;
+  color: #1f2933;
+  font-size: 19px;
+  font-weight: 850;
+}
+
+.cancelDialogDescription {
+  margin: 10px 0 0;
+  color: #64727c;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.cancelDialogDescription strong {
+  color: #34434c;
+}
+
+.cancelDialogForm {
+  display: grid;
+  gap: 8px;
+  margin-top: 17px;
+}
+
+.cancelDialogForm label {
+  color: #34434c;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.cancelDialogForm textarea {
+  min-height: 78px;
+  resize: vertical;
+  border: 1px solid #cbd9df;
+  border-radius: 8px;
+  padding: 9px;
+  color: #34434c;
+  font: inherit;
+  font-size: 12px;
+}
+
+.cancelDialogForm textarea:focus {
+  border-color: #2b7a9e;
+  outline: 2px solid rgb(43 122 158 / 17%);
+}
+
+.cancelDialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 9px;
+}
+
+.keepAppointment,
+.confirmCancellation {
+  min-height: 36px;
+  border: 1px solid #d5e0e5;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 12px;
+  color: #34434c;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.confirmCancellation {
+  border-color: #b42318;
+  background: #b42318;
+  color: white;
+}
+
+.keepAppointment:disabled,
+.confirmCancellation:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.cancelDialogError {
+  margin: 0;
+  color: #b42318;
+  font-size: 11px;
 }
 
 .noSearchResults {
