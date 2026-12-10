@@ -688,7 +688,7 @@ html {
   align-items: center;
   gap: 8px;
   color: #264858;
-  font-size: 60px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: -0.035em;
 }
@@ -701,7 +701,7 @@ html {
   border-radius: 4px;
   background: #2b7a9e;
   color: #fff;
-  font-size: 40px;
+  font-size: 20px;
   line-height: 1;
 }
 
@@ -710,7 +710,7 @@ html {
   background: #2b7a9e;
   padding: 6px 13px;
   color: #fff;
-  font-size: 28px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -720,7 +720,7 @@ html {
   align-items: center;
   gap: 10px;
   margin-left: auto;
-  font-size: 28px;
+  font-size: 14px;
 }
 
 .adminAccountBadge {
@@ -728,7 +728,7 @@ html {
   background: #ffe2e2;
   padding: 4px 8px;
   color: #a33b3b;
-  font-size: 24px;
+  font-size: 12px;
   font-weight: 800;
 }
 
@@ -748,7 +748,7 @@ html {
   padding: 7px 10px;
   color: #34434c;
   cursor: pointer;
-  font-size: 63px;
+  font-size: 14px;
 }
 
 .adminLogout:hover {
