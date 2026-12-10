@@ -6,6 +6,7 @@ import {
   createContext,
   useEffect,
   useState,
+  useSyncExternalStore,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -54,6 +55,23 @@ const navigation: Record<string, Item[]> = {
   ],
 };
 
+function subscribeToHashChanges(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  window.addEventListener("popstate", onChange);
+  return () => {
+    window.removeEventListener("hashchange", onChange);
+    window.removeEventListener("popstate", onChange);
+  };
+}
+
+function getCurrentHash() {
+  return window.location.hash;
+}
+
+function getServerHash() {
+  return "";
+}
+
 export default function Workspace({
   role,
   title,
@@ -74,15 +92,12 @@ export default function Workspace({
   >(null);
   const [sessionEmail, setSessionEmail] = useState("");
   const [sessionError, setSessionError] = useState("");
-  const [currentHash, setCurrentHash] = useState("");
+  const currentHash = useSyncExternalStore(
+    subscribeToHashChanges,
+    getCurrentHash,
+    getServerHash
+  );
   const items = navigation[role];
-
-  useEffect(() => {
-    setCurrentHash(window.location.hash);
-    const updateHash = () => setCurrentHash(window.location.hash);
-    window.addEventListener("hashchange", updateHash);
-    return () => window.removeEventListener("hashchange", updateHash);
-  }, [pathname]);
 
   useEffect(() => {
     let active = true;
