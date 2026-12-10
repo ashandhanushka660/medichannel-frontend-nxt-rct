@@ -10,6 +10,10 @@ const DASHBOARD = readFileSync(
   new URL("../src/components/admin/admin-dashboard.tsx", import.meta.url),
   "utf8"
 );
+const DASHBOARD_PAGE = readFileSync(
+  new URL("../src/app/admin/dashboard/page.tsx", import.meta.url),
+  "utf8"
+);
 const ACCOUNTS = readFileSync(
   new URL("../src/app/admin/users/page.tsx", import.meta.url),
   "utf8"
@@ -44,6 +48,17 @@ test("admin workspace has the legacy shell and all four admin sections", () => {
   assert.match(WORKSPACE_STYLES, /\.adminSidebar/);
   assert.match(WORKSPACE_STYLES, /\.adminNavigationLinkActive/);
   assert.match(ADMIN_STYLES, /background: #e8734a/);
+});
+
+test("admin dashboard renders exactly one admin shell", () => {
+  const pageShells = (DASHBOARD_PAGE.match(/<Workspace\b/g) ?? []).length;
+  const contentShells = (DASHBOARD.match(/<Workspace\b/g) ?? []).length;
+  assert.equal(
+    pageShells + contentShells,
+    1,
+    "the dashboard must not nest a second Workspace shell"
+  );
+  assert.match(DASHBOARD_PAGE, /<AdminDashboardContent \/>/);
 });
 
 test("admin dashboard shows live counts and creates all supported account roles", () => {
