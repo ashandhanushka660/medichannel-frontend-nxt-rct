@@ -72,19 +72,22 @@ Deploy in this order: Supabase database, Heroku backend, then the Vercel fronten
    - Leave `APP_DEMO_SEED` unset or `false` in production
    - `SPRING_PROFILES_ACTIVE=prod`
    Deploy with `git push heroku main`; Heroku reads `system.properties` for Java 21 and the `Procfile` for the web command. Wait for `/actuator/health` to report `UP`, then copy the `https://<app>-<hash>.herokuapp.com` origin.
-3. **Vercel (this repository):** Import this repository at [vercel.com/new](https://vercel.com/new). Vercel detects Next.js, uses the root `vercel.json` (`npm ci` / `npm run build`), and deploys on every push to `main`. In **Project → Settings → Environment Variables**, add `API_URL` (Production and, if you use them, Preview) set to the Heroku app origin only, without a trailing slash, `/api`, or `/api/v1` (for example, `https://evening-plains-20028-0ce7ee55df0f.herokuapp.com`). Do not expose it through a `NEXT_PUBLIC_*` variable. Deploy, then set the Heroku `APP_FRONTEND_ORIGIN` to the exact Vercel production origin (for example `https://medichannel-f-p3z5.vercel.app`) and redeploy the backend.
-4. **Netlify (alternative):** Import this repository. Netlify reads the root `netlify.toml`, runs `npm run lint && npm run build`, publishes `.next`, and applies `@netlify/plugin-nextjs` on Node 22. Set the same server-side `API_URL` variable, then set Render's `APP_FRONTEND_ORIGIN` to the Netlify URL.
+3. **Vercel (frontend):** Create a Next.js project for the `ashandhanushka660/medichannel-frontend-nxt-rct` repository. Set the Vercel Node.js version to 24 and configure `API_URL` (Production and, if needed, Preview) as a server-side environment variable. GitHub Actions owns deployments: disable Vercel's automatic Git deployments to prevent duplicate builds. Add `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` as GitHub Actions secrets, then set the repository variable `VERCEL_DEPLOY_ENABLED=true` to enable the production deployment job. It runs only for `main`, after lint, tests, and build pass. Set the backend's `APP_FRONTEND_ORIGIN` to the exact Vercel production origin after the first deployment.
+4. **Netlify (alternative):** Import this repository. Netlify reads the root `netlify.toml`, runs `npm run lint && npm run build`, publishes `.next`, and applies `@netlify/plugin-nextjs` on Node 24. Set the same server-side `API_URL` variable.
 5. **Verify:** Confirm the Render service reports healthy, open the Vercel (or Netlify) site, and check that login, the doctor catalogue, and the wake endpoint work. The CSP is generated at build time from `API_URL`, so set `API_URL` before the first deploy and rebuild after changing it.
 
-#### Vercel notes
+#### Version and deployment notes
 
-- Node 22 is used automatically on Vercel; `package.json` requires Node `>=20.9.0`.
-- `vercel.json` pins the install (`npm ci`) and build (`npm run build`) commands.
+- `.nvmrc` pins CI and local development to Node 24.22.1; `package.json` restricts supported runtimes to Node 24 and npm 10.
+- `packageManager` pins npm 10.8.2. Commit `package-lock.json` and use `npm ci`; do not update dependencies during CI.
+- `.github/workflows/ci.yml` checks the exact Node/npm versions, then runs lint, tests, and a production build on pull requests and pushes to `main`.
+- The production deploy job uses Vercel CLI 68.9.0 and is skipped until `VERCEL_DEPLOY_ENABLED=true` is set in GitHub Actions variables.
+- Protect `main` and require the `CI / validate` check before merging.
 - The `/api/backend/*` routes are server-side, so `API_URL` never reaches the browser.
 - The WebSocket origin is derived from `API_URL` at build time. If you change the backend URL, redeploy the frontend so the CSP `connect-src` entries are regenerated.
 - Preview deployments share the Production `API_URL` unless you add a Preview-scoped value. Render only accepts one `APP_FRONTEND_ORIGIN`, so use the stable production domain for two-user testing.
 
-Keep all provider credentials in Render/Vercel environment settings; never commit them or place them in `NEXT_PUBLIC_*` variables. For local frontend development, copy `.env.example` to `.env.local` and point `API_URL` at your local or deployed backend. Do not commit local `.env` files.
+Keep backend credentials and `API_URL` in the relevant provider settings; keep the Vercel deployment token in GitHub Actions secrets. Never commit credentials or place them in `NEXT_PUBLIC_*` variables. For local frontend development, copy `.env.example` to `.env.local` and point `API_URL` at your local or deployed backend. Do not commit local `.env` files.
 
 ### Render cold starts and frontend caching
 
@@ -107,6 +110,7 @@ A scheduled GitHub Actions workflow (`.github/workflows/keep-backend-awake.yml`)
 
 ```bash
 npm run lint
+npm test
 npx tsc --noEmit
 npm run build
 
@@ -128,7 +132,7 @@ official IT404050 Assignment 2 brief is in
 
 ## Environment Variables
 
-The frontend server reads `API_URL`, which must be the Render backend origin without `/api` or `/api/v1`. On Vercel this is set in **Project → Settings → Environment Variables**; on Netlify `NODE_VERSION=22` is set in `netlify.toml`. The production backend (in the separate backend repository) reads `PORT`, `SPRING_PROFILES_ACTIVE`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `ENCRYPTION_KEY`, `HMAC_SECRET`, `APP_FRONTEND_ORIGIN`, `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD`, and optionally `APP_DEMO_SEED` / `APP_DEMO_PASSWORD`. `PORT` is supplied by Render. The production profile requires a JDBC-formatted `DB_URL`; Neon connection details should use SSL (`sslmode=require`).
+The frontend server reads `API_URL`, which must be the backend origin without `/api` or `/api/v1`. On Vercel this is set in **Project → Settings → Environment Variables**; on Netlify `NODE_VERSION=24` is set in `netlify.toml`. The production backend (in the separate backend repository) reads `PORT`, `SPRING_PROFILES_ACTIVE`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `ENCRYPTION_KEY`, `HMAC_SECRET`, `APP_FRONTEND_ORIGIN`, `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD`, and optionally `APP_DEMO_SEED` / `APP_DEMO_PASSWORD`. `PORT` is supplied by the backend host. The production profile requires a JDBC-formatted `DB_URL` and SSL.
 
 ## Team Development
 

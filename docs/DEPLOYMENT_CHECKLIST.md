@@ -4,7 +4,7 @@
 
 | Component | Repository | Host |
 | --- | --- | --- |
-| Next.js frontend | `medichannel-frontend` | Vercel (Netlify alternative) |
+| Next.js frontend | `ashandhanushka660/medichannel-frontend-nxt-rct` | Vercel (Netlify alternative) |
 | Spring Boot API | `medichannel-backend` | Heroku app `evening-plains-20028` |
 | PostgreSQL | Supabase project | Supabase |
 
@@ -29,10 +29,13 @@ Both repositories deploy from their `main` branch. Legacy Render/Neon notes belo
 
 ## Vercel (frontend, primary)
 
-- Import the GitHub repository at [vercel.com/new](https://vercel.com/new); framework preset **Next.js**.
-- Branch: `main` (production), all other branches become previews.
-- Build: `npm ci` / `npm run build` (pinned in `vercel.json`).
-- Node: 22 (`engines.node >= 20.9.0` in `package.json`).
+- Create a Next.js project for `ashandhanushka660/medichannel-frontend-nxt-rct` at [vercel.com/new](https://vercel.com/new).
+- Set the Vercel Node.js version to 24. GitHub Actions builds with Node 24.22.1 and npm 10.8.2, pinned by `.nvmrc` and `package.json`.
+- GitHub Actions is the only deployment owner. Disable Vercel's automatic Git deployments to avoid duplicate builds.
+- Add GitHub Actions environment secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`. Set repository variable `VERCEL_DEPLOY_ENABLED=true` only after the Vercel project and its environment variables are ready.
+- Production deploys from `main` only after the `CI / validate` job passes. Protect `main` and require that check before merging.
+- CI uses `npm ci`, `npm run lint`, `npm test`, and `npm run build`; the deploy job uses the pinned Vercel CLI 68.9.0 and deploys its prebuilt artifact.
+- SonarCloud is opt-in: set `SONAR_ENABLED=true`, `SONAR_PROJECT_KEY`, `SONAR_ORGANIZATION`, and the `SONAR_TOKEN` secret only after configuring the project there.
 - Required env vars (Project → Settings → Environment Variables):
   - `API_URL=https://evening-plains-20028-0ce7ee55df0f.herokuapp.com` (server-side only; no `NEXT_PUBLIC_` prefix)
 - Set Heroku's `APP_FRONTEND_ORIGIN` to the exact Vercel production origin.
@@ -45,7 +48,7 @@ Both repositories deploy from their `main` branch. Legacy Render/Neon notes belo
 - Branch: `main`
 - Build: `npm run lint && npm run build`; publish `.next`
 - Plugin: `@netlify/plugin-nextjs`
-- Node: 22 (set in `netlify.toml`)
+- Node: 24 (set in `netlify.toml`)
 - Required env vars:
   - `API_URL=https://evening-plains-20028-0ce7ee55df0f.herokuapp.com` (server-side only; no `NEXT_PUBLIC_` prefix)
 - The CSP `connect-src` is derived from `API_URL` at build time, so set `API_URL` before the first deploy and rebuild after changing it.

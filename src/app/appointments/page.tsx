@@ -120,6 +120,27 @@ function cancellationCutoffMinutes(appointment: Appointment) {
   return appointment.consultationType === "PHYSICAL" ? 60 : 30;
 }
 
+function matchesAppointmentSearch(appointment: Appointment, search: string) {
+  const query = search.trim().toLowerCase();
+  if (!query) return true;
+
+  return [
+    appointment.doctorName,
+    appointment.specialisation,
+    appointment.appointmentId,
+    appointment.bookingReference,
+    appointment.appointmentNumber,
+    appointment.sessionDate,
+    appointment.sessionStartTime,
+    appointment.status,
+    appointment.paymentStatus,
+    appointment.consultationType,
+  ]
+    .join(" ")
+    .toLowerCase()
+    .includes(query);
+}
+
 function currentDateInColombo() {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Colombo",
@@ -213,6 +234,7 @@ function AppointmentsContent() {
   const [bookingError, setBookingError] = useState("");
   const [message, setMessage] = useState("");
   const [appointmentPage, setAppointmentPage] = useState(0);
+  const [appointmentSearch, setAppointmentSearch] = useState("");
   const [paymentAppointment, setPaymentAppointment] = useState<Appointment | null>(null);
   const [lastBooked, setLastBooked] = useState<Appointment | null>(null);
 
@@ -419,14 +441,21 @@ function AppointmentsContent() {
   const completedVisitCount = historyAppointments.filter(
     (appointment) => appointment.status === "COMPLETED"
   ).length;
+  const searchedAppointments = useMemo(
+    () =>
+      activeAppointments.filter((appointment) =>
+        matchesAppointmentSearch(appointment, appointmentSearch)
+      ),
+    [activeAppointments, appointmentSearch]
+  );
   const appointmentTotalPages = Math.ceil(
-    activeAppointments.length / APPOINTMENT_PAGE_SIZE
+    searchedAppointments.length / APPOINTMENT_PAGE_SIZE
   );
   const currentAppointmentPage = Math.min(
     appointmentPage,
     Math.max(appointmentTotalPages - 1, 0)
   );
-  const visibleAppointments = activeAppointments.slice(
+  const visibleAppointments = searchedAppointments.slice(
     currentAppointmentPage * APPOINTMENT_PAGE_SIZE,
     (currentAppointmentPage + 1) * APPOINTMENT_PAGE_SIZE
   );
@@ -856,14 +885,20 @@ function AppointmentsContent() {
 
         <section
           id="booking-form"
-          className={`card space-y-4 ${styles.bookingSection}`}
+          className={styles.bookingSection}
           aria-label="Book an appointment"
         >
         <div>
-          <h2 className="text-lg font-bold">Book an Appointment</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Choose a date and number-issuing period, then select an available
-            doctor. Online bookings are open 24/7 for future dates.
+          <p className={styles.bookingEyebrow}>
+            Lanka Care Hospital · Patient booking
+          </p>
+          <h2 className={styles.bookingTitle}>
+            Find a doctor and choose a time
+          </h2>
+          <p className={styles.bookingDescription}>
+            Choose a date and a morning or afternoon queue. Each queue issues up
+            to 30 numbers; doctors can see up to 60 patients per day. Times are
+            shown in Asia/Colombo. Online bookings are open 24/7 for future dates.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -980,15 +1015,9 @@ function AppointmentsContent() {
             </button>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 text-sm text-slate-600">
-          <span>
-            Doctor duty: {DOCTOR_DUTY.start}–{DOCTOR_DUTY.end}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            Lunch break: {CLINIC_BREAK.start}–{CLINIC_BREAK.end}
-          </span>
-        </div>
+        <p className={styles.bookingHint}>
+          Search to see doctors available at your selected date and time.
+        </p>
 
         {searchError && (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -1127,8 +1156,35 @@ function AppointmentsContent() {
         )}
       </section>
 
-      <section className="mt-6">
-        <h2 className="mb-3 text-lg font-bold">Active &amp; Upcoming Appointments</h2>
+      <section className={styles.visitsSection}>
+        <div className={styles.visitsHeader}>
+          <div>
+            <p className={styles.visitsEyebrow}>Your visits</p>
+            <h2 className={styles.visitsTitle}>My appointments</h2>
+          </div>
+          <div className={styles.visitsControls}>
+            <input
+              className={`field ${styles.appointmentSearch}`}
+              type="search"
+              value={appointmentSearch}
+              onChange={(event) => {
+                setAppointmentSearch(event.target.value);
+                setAppointmentPage(0);
+              }}
+              placeholder="Search your appointments"
+              aria-label="Search your appointments"
+            />
+            <span className={styles.summaryBadge}>
+              {loading ? "—" : totalAppointmentCount} total
+            </span>
+            <span className={styles.summaryBadge}>
+              {loading ? "—" : completedVisitCount} completed
+            </span>
+            <span className={styles.summaryBadge}>
+              {loading ? "—" : activePendingPaymentCount} pending payment
+            </span>
+          </div>
+        </div>
         {loading && (
           <p className="muted">
             <LoadingIndicator label="Loading appointments..." />
@@ -1142,40 +1198,94 @@ function AppointmentsContent() {
             emptyMessage="No active or upcoming appointments were returned for your account."
           />
         )}
-        <div className="grid gap-4">
+        {!loading && activeAppointments.length > 0 && searchedAppointments.length === 0 && (
+          <p className={styles.noSearchResults}>
+            No appointments match “{appointmentSearch.trim()}”.
+          </p>
+        )}
+        <div className={styles.appointmentList}>
           {visibleAppointments.map((appointment) => (
-            <article className="card" key={appointment.appointmentId}>
-              <div className="flex flex-wrap justify-between gap-3">
-                <div>
-                  <h3 className="font-bold">{appointment.doctorName}</h3>
-                  <p className="text-sm text-blue-700">{appointment.specialisation}</p>
-                  <p className="mt-2 text-sm text-slate-600">
-                    {appointment.sessionDate} at {appointment.sessionStartTime}
-                    {appointment.roomNumber ? ` · Room ${appointment.roomNumber}` : " · Online"}
+            <article
+              className={styles.appointmentCard}
+              key={appointment.appointmentId}
+            >
+              <div className={styles.appointmentTop}>
+                <div className={styles.appointmentIdentity}>
+                  <span className={styles.specialisationBadge}>
+                    {appointment.specialisation}
+                  </span>
+                  <h3 className={styles.appointmentDoctor}>
+                    {appointment.doctorName}
+                  </h3>
+                  <p className={styles.appointmentDate}>
+                    {formatSessionDateTime(appointment)} ·{" "}
+                    {appointment.consultationType === "ONLINE"
+                      ? "Online"
+                      : "Physical"}
                   </p>
                 </div>
-                <div className="text-sm">
-                  <p>Ref: {appointment.bookingReference}</p>
-                  <p>Appointment no. {appointment.appointmentNumber}</p>
-                  <p>
-                    Status:{" "}
-                    {appointment.status === "BOOKED" &&
-                    appointment.acceptanceStatus === "PENDING"
-                      ? "Awaiting doctor decision"
-                      : appointment.status === "BOOKED" &&
-                          appointment.acceptanceStatus === "ACCEPTED"
-                        ? "Scheduled"
-                        : appointment.status.replaceAll("_", " ")}
-                  </p>
-                  <p>
-                    Payment:{" "}
-                    {appointment.paymentStatus === "PENDING"
-                      ? "Pending payment"
-                      : appointment.paymentStatus.replaceAll("_", " ")}
-                  </p>
+                <div className={styles.appointmentSummary}>
+                  <span className={styles.appointmentId}>
+                    {appointment.appointmentId}
+                  </span>
+                  <strong>Queue #{appointment.appointmentNumber}</strong>
+                  <span>
+                    LKR{" "}
+                    {appointment.consultationFeeLkr.toLocaleString("en-LK", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
                 </div>
               </div>
-              <div className="mt-4 flex flex-wrap gap-3">
+              <div className={styles.appointmentBadges}>
+                <span className={styles.appointmentStatus}>
+                  {appointment.status.replaceAll("_", " ")}
+                </span>
+                <span className={styles.consultationBadge}>
+                  {appointment.consultationType === "ONLINE"
+                    ? "Online"
+                    : "Physical"}
+                </span>
+                <span
+                  className={`${styles.paymentBadge} ${
+                    appointment.paymentStatus === "PENDING"
+                      ? styles.paymentPending
+                      : styles.paymentSettled
+                  }`}
+                >
+                  Payment: {appointment.paymentStatus.replaceAll("_", " ")}
+                </span>
+                {appointment.acceptanceStatus === "PENDING" && (
+                  <span className={styles.acceptancePending}>
+                    Awaiting doctor acceptance
+                  </span>
+                )}
+              </div>
+              <div className={styles.appointmentDetails}>
+                <div>
+                  <span>Allocated slot</span>
+                  <strong>
+                    {formatSessionDateTime(appointment)}
+                    {appointment.roomNumber
+                      ? ` · Room ${appointment.roomNumber}`
+                      : ""}
+                  </strong>
+                </div>
+                <div>
+                  <span>Consultation type</span>
+                  <strong>
+                    {appointment.consultationType === "ONLINE"
+                      ? "Online consultation"
+                      : "Physical consultation"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Booking reference</span>
+                  <strong>{appointment.bookingReference}</strong>
+                </div>
+              </div>
+              <div className={styles.appointmentActions}>
                 {appointment.paymentStatus === "PENDING" &&
                   appointment.acceptanceStatus === "ACCEPTED" &&
                   ["BOOKED", "ARRIVED"].includes(appointment.status) && (
@@ -1189,14 +1299,14 @@ function AppointmentsContent() {
                 {appointment.paymentStatus === "PENDING" &&
                   appointment.acceptanceStatus === "PENDING" &&
                   appointment.status === "BOOKED" && (
-                    <span className="text-sm text-amber-800">
+                    <span className={styles.awaitingPayment}>
                       Awaiting doctor acceptance before payment.
                     </span>
                   )}
                 {appointment.paymentStatus === "PAID" &&
                   appointment.acceptanceStatus === "ACCEPTED" &&
                   appointment.status === "BOOKED" && (
-                    <span className="text-sm text-emerald-800">
+                    <span className={styles.paymentReceived}>
                       Payment received. Waiting for the doctor to start your consultation.
                     </span>
                   )}
@@ -1209,23 +1319,27 @@ function AppointmentsContent() {
                   )}
                 {canCancel(appointment) && (
                     <button
-                      className="text-sm font-semibold text-red-700"
-                      onClick={() => void updateAppointment(appointment.appointmentId, "cancel")}
+                      className={styles.cancelAppointment}
+                      onClick={() =>
+                        void updateAppointment(appointment.appointmentId, "cancel")
+                      }
                     >
                       Cancel appointment
                     </button>
                   )}
                 {!canCancel(appointment) &&
                   !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status) && (
-                    <span className="text-xs text-slate-500">
-                      Cancellation closes {cancellationCutoffMinutes(appointment)} minutes before the session.
+                      <span className={styles.cancellationHint}>
+                        Cancellation closes{" "}
+                        {cancellationCutoffMinutes(appointment)} minutes before
+                        the session.
                     </span>
                   )}
                 {(appointment.status === "IN_CONSULTATION" ||
                   appointment.status === "COMPLETED") && (
                   <button
                     type="button"
-                    className="text-sm font-semibold text-blue-700 underline disabled:cursor-not-allowed disabled:opacity-60"
+                      className={styles.consultationLink}
                     onClick={() => void openConsultation(appointment)}
                   >
                     {appointment.status === "COMPLETED"
@@ -1242,7 +1356,7 @@ function AppointmentsContent() {
         <Pagination
           page={currentAppointmentPage}
           pageSize={APPOINTMENT_PAGE_SIZE}
-          totalElements={activeAppointments.length}
+          totalElements={searchedAppointments.length}
           totalPages={appointmentTotalPages}
           onPageChange={setAppointmentPage}
           label="appointments"
