@@ -709,10 +709,10 @@ export default function DoctorSearch() {
           </label>
 
           <div className="time-slot-selector">
-            <div className="time-slot-option selected" onClick={() => setSlotFilter('7-12:30')}>7-12:30</div>
-            <div className="time-slot-option" onClick={() => setSlotFilter('12:30-4')}>12:30-4</div>
-            <div className="time-slot-option" onClick={() => setSlotFilter('7-4')}>7-4</div>
-            <div className="time-slot-option unavailable" onClick={() => setSlotFilter('')}>Not available</div>
+            <div className="time-slot-option selected" onClick={() => setTimeSlotFilter('7-12:30')}>7-12:30</div>
+            <div className="time-slot-option" onClick={() => setTimeSlotFilter('12:30-4')}>12:30-4</div>
+            <div className="time-slot-option" onClick={() => setTimeSlotFilter('7-4')}>7-4</div>
+            <div className="time-slot-option unavailable" onClick={() => setTimeSlotFilter('')}>Not available</div>
           </div>
           <label>
             Consultation type

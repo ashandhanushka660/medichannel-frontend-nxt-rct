@@ -28,7 +28,10 @@ export default function PublicLanding() {
                 </Link>
                 <button
                   className="login-button"
-                  onclick="if(!window.location.pathname.includes('/login')) window.location='/login'"
+                  onClick={(e) => {
+  e.preventDefault();
+  if(!window.location.pathname.includes('/login')) window.location.href='/login';
+}}
                 >
                   Log in to book
                 </button>
