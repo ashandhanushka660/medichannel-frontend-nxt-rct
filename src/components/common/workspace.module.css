@@ -150,7 +150,7 @@
   border-radius: 11px;
   padding: 0 14px;
   color: #46535c;
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 650;
   white-space: nowrap;
   transition: background 140ms ease, color 140ms ease;
@@ -186,7 +186,7 @@
 .patientPageHeading h1 {
   margin: 0;
   color: #1f2933;
-  font-size: 28px;
+  font-size: 42px;
   font-weight: 800;
 }
 
@@ -288,7 +288,7 @@
   align-items: center;
   gap: 8px;
   color: #264858;
-  font-size: 18px;
+  font-size: 40px;
   font-weight: 800;
   letter-spacing: -0.035em;
 }
@@ -301,7 +301,7 @@
   border-radius: 4px;
   background: #2b7a9e;
   color: #fff;
-  font-size: 18px;
+  font-size: 27px;
   line-height: 1;
 }
 
@@ -310,7 +310,7 @@
   background: #2b7a9e;
   padding: 6px 13px;
   color: #fff;
-  font-size: 13px;
+  font-size: 19px;
   font-weight: 700;
 }
 
@@ -320,7 +320,7 @@
   align-items: center;
   gap: 10px;
   margin-left: auto;
-  font-size: 13px;
+  font-size: 19px;
 }
 
 .adminAccountBadge {
@@ -328,7 +328,7 @@
   background: #ffe2e2;
   padding: 4px 8px;
   color: #a33b3b;
-  font-size: 11px;
+  font-size: 16px;
   font-weight: 800;
 }
 
@@ -348,7 +348,7 @@
   padding: 7px 10px;
   color: #34434c;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 28px;
 }
 
 .adminLogout:hover {
@@ -384,7 +384,7 @@
   border-radius: 6px;
   padding: 0 11px;
   color: #33434d;
-  font-size: 14px;
+  font-size: 31px;
   font-weight: 650;
   transition: background 140ms ease, color 140ms ease;
 }
@@ -440,7 +440,7 @@
   }
 
   .adminBrand {
-    font-size: 13px;
+    font-size: 42px;
   }
 
   .adminHeaderRole {
@@ -499,7 +499,7 @@
   align-items: center;
   gap: 8px;
   color: #264858;
-  font-size: 19px;
+  font-size: 94px;
   font-weight: 800;
   letter-spacing: -0.04em;
 }
