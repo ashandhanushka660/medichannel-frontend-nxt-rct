@@ -78,8 +78,8 @@ export default function Workspace({
   const items = navigation[role];
 
   useEffect(() => {
+    setCurrentHash(window.location.hash);
     const updateHash = () => setCurrentHash(window.location.hash);
-    updateHash();
     window.addEventListener("hashchange", updateHash);
     return () => window.removeEventListener("hashchange", updateHash);
   }, [pathname]);
