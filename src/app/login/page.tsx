@@ -56,7 +56,7 @@ export default function LoginPage() {
         } catch {}
       }
       const destinations = {
-        CUSTOMER: "/",
+        CUSTOMER: "/appointments",
         DOCTOR: "/doctor/dashboard",
         MANAGER: "/manager/dashboard",
         ADMIN: "/admin/dashboard",

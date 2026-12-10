@@ -93,6 +93,10 @@ test("login preserves only safe internal return destinations", () => {
   assert.match(LOGIN, /result\.user\.role === "CUSTOMER" && safeReturnTo/);
 });
 
+test("customer login opens the appointments workspace by default", () => {
+  assert.match(LOGIN, /CUSTOMER:\s*"\/appointments"/);
+});
+
 test("bookable dates are calculated in Colombo time and respect period closure", () => {
   assert.match(DATES, /timeZone: "Asia\/Colombo"/);
   assert.match(DATES, /periodEndMinutes\(period\)/);

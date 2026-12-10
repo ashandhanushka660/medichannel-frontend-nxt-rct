@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 
+const LANDING = readFileSync(
+  new URL("../src/components/common/public-landing.tsx", import.meta.url),
+  "utf8"
+);
 const HTML = readFileSync(
   new URL("../public/mediclinic-system.html", import.meta.url),
   "utf8"
@@ -62,6 +66,15 @@ test("the LCP hero is a cacheable external image with intrinsic dimensions", () 
     /src="\/images\/hero-doctor-1000\.jpg\?v=[\da-z]+"[^>]*width="1000" height="830" fetchpriority="high"/
   );
   assert.match(HTML, /og:image" content="https:\/\/app\.medichannel\.dpdns\.org\/images\/hero-doctor-1000\.jpg"/);
+});
+
+test("the React landing hero references an image shipped in public", () => {
+  const imagePath = LANDING.match(/\bsrc="(\/images\/[^"]+)"/)?.[1];
+  assert.ok(imagePath, "landing hero image source is missing");
+  assert.ok(
+    existsSync(new URL(`../public${imagePath}`, import.meta.url)),
+    `landing hero image ${imagePath} is missing from public`
+  );
 });
 
 test("repeated view loaders are in-flight guarded", () => {
