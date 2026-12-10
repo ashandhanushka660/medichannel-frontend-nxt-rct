@@ -10,7 +10,6 @@ type LoginResponse = {
   user: {
     role: "CUSTOMER" | "DOCTOR" | "MANAGER" | "ADMIN";
   };
-  token?: string;
 };
 
 function safeInternalReturnTo(value: string | null) {
@@ -49,12 +48,6 @@ export default function LoginPage() {
       }
 
       const result = data as LoginResponse;
-      // The public shell restores a session only from this tab's token.
-      if (result.token) {
-        try {
-          sessionStorage.setItem("mc_tab_token", result.token);
-        } catch {}
-      }
       const destinations = {
         CUSTOMER: "/appointments",
         DOCTOR: "/doctor/dashboard",

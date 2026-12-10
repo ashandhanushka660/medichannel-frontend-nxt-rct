@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rejectCrossOriginMutation } from "@/lib/request-security";
 import { getBackendUrl } from "@/lib/backend-url";
+import { setAuthCookie } from "@/lib/auth-cookie";
 
 export async function POST(request: NextRequest) {
   const rejection = rejectCrossOriginMutation(request);
@@ -49,17 +50,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // The token is returned to the public shell, which keeps it in that tab's
-    // sessionStorage. No cookie is issued, so another tab/window cannot reuse
-    // this session by copying the page URL.
-    return NextResponse.json({
-      user: {
-        id: data.userId,
-        email: data.email,
-        role: data.role,
+    // Brief requirement: the JWT is stored in an HTTP-only, Secure cookie set
+    // by this Next.js route handler. The response body never contains it.
+    const result = NextResponse.json(
+      {
+        user: {
+          id: data.userId,
+          email: data.email,
+          role: data.role,
+        },
       },
-      token: data.accessToken,
-    });
+      { headers: { "Cache-Control": "no-store" } }
+    );
+    setAuthCookie(result, data.accessToken, data.expiresIn);
+    return result;
   } catch {
     return NextResponse.json(
       { message: "Unable to connect to the login service." },

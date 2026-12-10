@@ -22,17 +22,31 @@ const BACKEND_ROUTE = readFileSync(
   new URL("../src/app/api/backend/[...path]/route.ts", import.meta.url),
   "utf8"
 );
+const API = readFileSync(
+  new URL("../src/lib/api.ts", import.meta.url),
+  "utf8"
+);
 
-test("a copied URL cannot restore a session from another browser context", () => {
-  // Sign-in no longer writes a cookie that a different context could reuse.
-  assert.doesNotMatch(LOGIN_ROUTE, /setAuthCookie/);
-  assert.doesNotMatch(REGISTER_ROUTE, /setAuthCookie/);
+test("sign-in stores the JWT in the HttpOnly cookie, not in JavaScript", () => {
+  assert.match(LOGIN_ROUTE, /setAuthCookie\(/);
+  assert.match(REGISTER_ROUTE, /setAuthCookie\(/);
+  assert.doesNotMatch(LOGIN_ROUTE, /token:\s*data\.accessToken/);
+  assert.doesNotMatch(REGISTER_ROUTE, /token:\s*login\.accessToken/);
+  assert.doesNotMatch(API, /sessionStorage/);
+  assert.doesNotMatch(API, /localStorage/);
+});
 
-  // The BFF ignores ambient cookies for tab requests.
-  assert.match(ME_ROUTE, /isTabRequest \? null : readAuthToken\(request\)/);
-  assert.match(BACKEND_ROUTE, /isTabRequest \? null : readAuthToken\(request\)/);
-  assert.match(
-    AUTH_COOKIE,
-    /SESSION_HINT_COOKIE_NAME = "medichannel_session_hint"/
-  );
+test("the BFF reads the cookie and the frontend sends no bearer token", () => {
+  assert.match(ME_ROUTE, /readAuthToken\(request\)/);
+  assert.match(BACKEND_ROUTE, /readAuthToken\(request\)/);
+  assert.doesNotMatch(ME_ROUTE, /incomingAuth/);
+  assert.doesNotMatch(BACKEND_ROUTE, /incomingAuth/);
+});
+
+test("the JWT cookie is HttpOnly, Secure in production, and scoped to the host", () => {
+  assert.match(AUTH_COOKIE, /httpOnly: true/);
+  assert.match(AUTH_COOKIE, /secure: isProduction/);
+  assert.match(AUTH_COOKIE, /sameSite: "lax"/);
+  assert.match(AUTH_COOKIE, /__Host-medichannel_token/);
+  assert.match(AUTH_COOKIE, /SESSION_HINT_COOKIE_NAME, "1"/);
 });

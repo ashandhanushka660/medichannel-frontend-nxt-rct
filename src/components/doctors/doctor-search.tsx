@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import Pagination, { usePagination } from "@/components/common/pagination";
 import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
+import { hasSessionHint } from "@/lib/session-cookie";
 import { connectStompSubscriptions } from "@/lib/stomp-client";
 
 type Doctor = {
@@ -254,7 +255,23 @@ export default function DoctorSearch() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/me", { cache: "no-store" })
+
+    // Guests have no session hint. Treat them as guests without calling the
+    // API, which would otherwise return 401 and log a console error on every
+    // visit.
+    if (!hasSessionHint()) {
+      Promise.resolve().then(() => {
+        if (active) setViewerRole("GUEST");
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    fetch("/api/auth/me", {
+      cache: "no-store",
+      credentials: "same-origin",
+    })
       .then(async (response) => {
         if (response.status === 401) {
           if (active) setViewerRole("GUEST");

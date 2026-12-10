@@ -26,6 +26,14 @@ const DOCTOR_DASHBOARD = readFileSync(
   new URL("../src/app/doctor/dashboard/page.tsx", import.meta.url),
   "utf8"
 );
+const NOTICES = readFileSync(
+  new URL("../src/app/manager/notices/page.tsx", import.meta.url),
+  "utf8"
+);
+const FEEDBACK = readFileSync(
+  new URL("../src/app/manager/feedback/page.tsx", import.meta.url),
+  "utf8"
+);
 const WORKSPACE = readFileSync(
   new URL("../src/components/common/workspace.tsx", import.meta.url),
   "utf8"
@@ -130,6 +138,37 @@ test("manager doctor workspace edits profiles, availability, specialisations, an
   assert.match(DOCTORS, /current list endpoint returns active specialisations only/);
   assert.match(DOCTORS, /rooms\/\$\{room\.id\}\/\$\{room\.active \? "deactivate" : "activate"\}/);
   assert.match(DOCTORS, /consultationFee: Number\(doctorForm\.consultationFee\)/);
+  assert.match(DOCTORS, /biography: doctorForm\.biography\.trim\(\) \|\| null/);
+  assert.match(DOCTORS, /Public biography/);
+});
+
+test("manager notices support authoring, publishing, editing, and deletion", () => {
+  assert.match(NOTICES, /^"use client";/);
+  assert.match(NOTICES, /notices\/manage\?page=\$\{page\}&size=\$\{PAGE_SIZE\}/);
+  assert.match(NOTICES, /editingId \? `notices\/\$\{editingId\}` : "notices"/);
+  assert.match(NOTICES, /method: editingId \? "PUT" : "POST"/);
+  assert.match(NOTICES, /notices\/\$\{notice\.id\}\/\$\{published \? "publish" : "withdraw"\}/);
+  assert.match(NOTICES, /apiRequest\(`notices\/\$\{notice\.id\}`, \{ method: "DELETE" \}\)/);
+  assert.match(NOTICES, /<option value="true">Published<\/option>/);
+  assert.match(NOTICES, /<option value="false">Drafts<\/option>/);
+  assert.match(NOTICES, /role="manager"/);
+});
+
+test("manager feedback supports approval, hiding, and deletion", () => {
+  assert.match(FEEDBACK, /^"use client";/);
+  assert.match(FEEDBACK, /reviews\/manage\?page=\$\{page\}&size=\$\{PAGE_SIZE\}/);
+  assert.match(FEEDBACK, /reviews\/\$\{item\.reviewId\}\/\$\{action\}/);
+  assert.match(FEEDBACK, /method: "PATCH"/);
+  assert.match(FEEDBACK, /apiRequest\(`reviews\/\$\{item\.reviewId\}`, \{ method: "DELETE" \}\)/);
+  assert.match(FEEDBACK, /<option value="APPROVED">Approved<\/option>/);
+  assert.match(FEEDBACK, /<option value="PENDING">Pending<\/option>/);
+  assert.match(FEEDBACK, /<option value="HIDDEN">Hidden<\/option>/);
+  assert.match(FEEDBACK, /role="manager"/);
+});
+
+test("manager navigation exposes notices and feedback moderation", () => {
+  assert.match(WORKSPACE, /label: "Notices", href: "\/manager\/notices"/);
+  assert.match(WORKSPACE, /label: "Feedback", href: "\/manager\/feedback"/);
 });
 
 test("doctor dashboard renders the authenticated doctor's schedule and appointments", () => {

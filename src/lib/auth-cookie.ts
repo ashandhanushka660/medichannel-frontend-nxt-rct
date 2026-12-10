@@ -1,12 +1,12 @@
 import type { NextRequest, NextResponse } from "next/server";
+import { SESSION_HINT_COOKIE_NAME } from "./session-cookie";
 
 const isProduction = process.env.NODE_ENV === "production";
 
 /**
- * Legacy cookie names. Sign-in no longer issues cookies: the public shell
- * keeps its signed token in that tab's sessionStorage so copying a URL cannot
- * carry the session into another browser context. These helpers only clear
- * cookies written by older builds.
+ * Brief requirement: the JWT is stored in an HTTP-only, Secure cookie set by
+ * a Next.js route handler. In production the `__Host-` prefix also requires
+ * Secure, Path=/ and no Domain attribute.
  */
 export const AUTH_COOKIE_NAME = isProduction
   ? "__Host-medichannel_token"
@@ -14,7 +14,7 @@ export const AUTH_COOKIE_NAME = isProduction
 
 const LEGACY_COOKIE_NAME = "medichannel_token";
 
-export const SESSION_HINT_COOKIE_NAME = "medichannel_session_hint";
+export { SESSION_HINT_COOKIE_NAME };
 
 const authCookieOptions = {
   httpOnly: true,
@@ -24,7 +24,27 @@ const authCookieOptions = {
   priority: "high" as const,
 };
 
-/** Only used for non-SPA callers; the SPA always sends its tab token. */
+/** Store a freshly issued backend JWT. The value never reaches JavaScript. */
+export function setAuthCookie(
+  response: NextResponse,
+  token: string,
+  maxAgeSeconds: number
+) {
+  const maxAge = Math.max(1, Math.floor(maxAgeSeconds));
+
+  response.cookies.set(AUTH_COOKIE_NAME, token, {
+    ...authCookieOptions,
+    maxAge,
+  });
+
+  // JavaScript-readable hint only; it contains no part of the token.
+  response.cookies.set(SESSION_HINT_COOKIE_NAME, "1", {
+    ...authCookieOptions,
+    httpOnly: false,
+    maxAge,
+  });
+}
+
 export function readAuthToken(request: NextRequest): string | undefined {
   return request.cookies.get(AUTH_COOKIE_NAME)?.value;
 }

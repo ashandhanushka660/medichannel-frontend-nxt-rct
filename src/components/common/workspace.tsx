@@ -12,6 +12,7 @@ import {
 import Footer from "@/components/common/footer";
 import { LoadingIndicator } from "@/components/common/loading-indicator";
 import NotificationBell from "@/components/common/notification-bell";
+import { hasSessionHint } from "@/lib/session-cookie";
 import { verifyWorkspaceSession } from "@/lib/workspace-session";
 import styles from "./workspace.module.css";
 
@@ -41,6 +42,8 @@ const navigation: Record<string, Item[]> = {
     { label: "Doctors", href: "/manager/doctors" },
     { label: "Session management", href: "/manager/sessions" },
     { label: "Reception", href: "/manager/reception" },
+    { label: "Notices", href: "/manager/notices" },
+    { label: "Feedback", href: "/manager/feedback" },
     { label: "Reports", href: "/manager/reports" },
   ],
   admin: [
@@ -83,10 +86,11 @@ export default function Workspace({
 
   useEffect(() => {
     let active = true;
-    const storage =
-      typeof sessionStorage !== "undefined" ? sessionStorage : null;
 
-    verifyWorkspaceSession({ expectedRole: role, storage }).then((outcome) => {
+    verifyWorkspaceSession({
+      expectedRole: role,
+      sessionHint: hasSessionHint(),
+    }).then((outcome) => {
       if (!active) return;
       if (outcome.status === "redirect") {
         if (outcome.destination === "/login") {
@@ -114,22 +118,16 @@ export default function Workspace({
 
   async function logout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const tabToken = sessionStorage.getItem("mc_tab_token");
-    const headers: Record<string, string> = { "X-Medichannel-Tab": "1" };
-    if (tabToken) headers.Authorization = `Bearer ${tabToken}`;
 
     const response = await fetch("/api/auth/logout", {
       method: "POST",
       credentials: "same-origin",
-      headers,
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
       setSessionError(data.message || "Unable to log out.");
       return;
     }
-    sessionStorage.removeItem("mc_tab_token");
-    sessionStorage.removeItem("mc_tab_user");
     router.replace("/login");
     router.refresh();
   }

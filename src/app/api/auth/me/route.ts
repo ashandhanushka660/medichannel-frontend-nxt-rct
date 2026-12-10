@@ -11,22 +11,13 @@ type CurrentUser = {
 const roles = new Set(["CUSTOMER", "DOCTOR", "MANAGER", "ADMIN"]);
 
 export async function GET(request: NextRequest) {
-  const incomingAuth = request.headers.get("authorization");
-  const bearer = (incomingAuth && incomingAuth.startsWith("Bearer "))
-    ? incomingAuth.substring(7).trim()
-    : null;
-  const isTabRequest = request.headers.get("x-medichannel-tab") === "1";
-
-  // A pasted URL has no tab token. Even if a cookie from another context is
-  // present, the public shell must never restore that session.
-  const token = bearer || (isTabRequest ? null : readAuthToken(request));
+  // The JWT is supplied only by the HttpOnly cookie written at sign-in.
+  const token = readAuthToken(request);
   if (!token) {
-    const result = NextResponse.json(
+    return NextResponse.json(
       { message: "Authentication required." },
-      { status: 401 }
+      { status: 401, headers: { "Cache-Control": "no-store" } }
     );
-    clearAuthCookie(result);
-    return result;
   }
 
   const apiUrl = getBackendUrl();
@@ -46,7 +37,7 @@ export async function GET(request: NextRequest) {
     if (!response.ok) {
       const result = NextResponse.json(
         { message: data.message || "Unable to restore the session." },
-        { status: response.status }
+        { status: response.status, headers: { "Cache-Control": "no-store" } }
       );
       if (response.status === 401) {
         clearAuthCookie(result);
@@ -61,7 +52,7 @@ export async function GET(request: NextRequest) {
     ) {
       return NextResponse.json(
         { message: "The backend returned an unexpected session response." },
-        { status: 502 }
+        { status: 502, headers: { "Cache-Control": "no-store" } }
       );
     }
 
@@ -70,11 +61,14 @@ export async function GET(request: NextRequest) {
       email: data.email,
       role: data.role,
     };
-    return NextResponse.json({ user }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(
+      { user },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch {
     return NextResponse.json(
       { message: "Unable to connect to the session service." },
-      { status: 502 }
+      { status: 502, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

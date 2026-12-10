@@ -19,48 +19,31 @@ export type WorkspaceSessionOutcome =
   | { status: "redirect"; destination: string }
   | { status: "error"; message: string };
 
-type StorageLike = Pick<Storage, "getItem" | "removeItem">;
-
 /**
- * Verifies the active tab's bearer token against `/api/auth/me` before
- * rendering a protected Next.js workspace. Missing or rejected tokens clear
- * stale tab state and redirect to `/login` without touching cookies or
- * `localStorage`.
+ * Verifies the HttpOnly session cookie against `/api/auth/me` before rendering
+ * a protected Next.js workspace. JavaScript never sees the JWT; a missing
+ * session hint or a rejected cookie redirects to `/login`.
  */
 export async function verifyWorkspaceSession(options: {
   expectedRole: WorkspaceRole;
-  storage: StorageLike | null | undefined;
+  sessionHint?: boolean;
   fetchImpl?: typeof fetch;
 }): Promise<WorkspaceSessionOutcome> {
-  const { expectedRole, storage, fetchImpl = fetch } = options;
+  const { expectedRole, sessionHint = true, fetchImpl = fetch } = options;
 
-  let tabToken: string | null = null;
-  try {
-    tabToken = storage?.getItem("mc_tab_token") ?? null;
-  } catch {
-    tabToken = null;
-  }
-
-  if (!tabToken) {
+  if (!sessionHint) {
     return { status: "redirect", destination: "/login" };
   }
 
   try {
     const response = await fetchImpl("/api/auth/me", {
       cache: "no-store",
-      headers: {
-        Authorization: `Bearer ${tabToken}`,
-        "X-Medichannel-Tab": "1",
-      },
+      credentials: "same-origin",
     });
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       if (response.status === 401) {
-        try {
-          storage?.removeItem("mc_tab_token");
-          storage?.removeItem("mc_tab_user");
-        } catch {}
         return { status: "redirect", destination: "/login" };
       }
       return {

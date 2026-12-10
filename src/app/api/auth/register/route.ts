@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { rejectCrossOriginMutation } from "@/lib/request-security";
 import { getBackendUrl } from "@/lib/backend-url";
+import { setAuthCookie } from "@/lib/auth-cookie";
 
 type BackendError = { message?: string };
 
@@ -209,15 +210,17 @@ export async function POST(request: NextRequest) {
     const result = NextResponse.json(
       {
         user: { id: login.userId, email: login.email, role: login.role },
-        token: login.accessToken,
         profileCreated: true,
         addressSaved: true,
         message: "Account and patient profile created successfully.",
       },
-      { status: 201 }
+      { status: 201, headers: { "Cache-Control": "no-store" } }
     );
-    // Registration returns the token for the calling tab's sessionStorage;
-    // issuing a cookie would let another context reuse the same session.
+    setAuthCookie(
+      result,
+      login.accessToken as string,
+      login.expiresIn as number
+    );
     return result;
   } catch {
     return NextResponse.json(

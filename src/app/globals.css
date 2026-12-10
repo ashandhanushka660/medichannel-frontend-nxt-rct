@@ -1,13 +1,5 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: "Plus Jakarta Sans";
-  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
-
 :root {
   --brand: #2b7a9e;
   --brand-dark: #226583;
@@ -17,6 +9,7 @@
   --surface: #ffffff;
   --peach: #e8734a;
   --peach-dark: #b3431b;
+  --peach-darker: #8f3515;
   --peach-bg: #fce9e0;
   --success: #38a169;
   --success-ink: #10281b;
@@ -46,7 +39,7 @@ body {
     radial-gradient(700px 360px at 92% 0%, rgba(252, 233, 224, 0.9), transparent 60%),
     linear-gradient(180deg, #f8fcff 0%, #f7f9fa 45%, #f6fbf8 100%);
   color: var(--ink);
-  font-family: "Plus Jakarta Sans", Arial, Helvetica, sans-serif;
+  font-family: var(--font-plus-jakarta), Arial, Helvetica, sans-serif;
 }
 
 button, input, select, textarea {
@@ -225,12 +218,12 @@ a {
 }
 
 .site-header__register {
-  background: var(--peach);
+  background: var(--peach-dark);
   color: #fff;
 }
 
 .site-header__register:hover {
-  background: var(--peach-dark);
+  background: var(--peach-darker);
 }
 
 .site-nav {
@@ -364,13 +357,13 @@ a {
 }
 
 .landing-primary-action {
-  background: var(--peach);
-  box-shadow: 0 10px 26px rgb(232 115 74 / 28%);
+  background: var(--peach-dark);
+  box-shadow: 0 10px 26px rgb(179 67 27 / 28%);
   color: white;
 }
 
 .landing-primary-action:hover {
-  background: var(--peach-dark);
+  background: var(--peach-darker);
 }
 
 .landing-secondary-action {
@@ -4176,7 +4169,7 @@ a {
   height: 1.35rem;
   padding: 0 0.35rem;
   border-radius: 999px;
-  background: var(--peach);
+  background: var(--peach-dark);
   color: #fff;
   font-size: 0.72rem;
   font-weight: 800;

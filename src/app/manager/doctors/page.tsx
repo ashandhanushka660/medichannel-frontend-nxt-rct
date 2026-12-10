@@ -53,6 +53,7 @@ const emptyDoctorForm = {
   lastName: "",
   registrationNumber: "",
   qualification: "",
+  biography: "",
   specialisationId: "",
   consultationFee: "0",
 };
@@ -152,6 +153,7 @@ export default function ManagerDoctors() {
       lastName: doctor.lastName,
       registrationNumber: doctor.registrationNumber,
       qualification: doctor.qualification ?? "",
+      biography: doctor.biography ?? "",
       specialisationId: doctor.specialisationId,
       consultationFee: String(doctor.consultationFee),
     });
@@ -171,6 +173,7 @@ export default function ManagerDoctors() {
           lastName: doctorForm.lastName.trim(),
           registrationNumber: doctorForm.registrationNumber.trim(),
           qualification: doctorForm.qualification.trim() || null,
+          biography: doctorForm.biography.trim() || null,
           specialisationId: doctorForm.specialisationId,
           consultationFee: Number(doctorForm.consultationFee),
         }),
@@ -296,7 +299,7 @@ export default function ManagerDoctors() {
     <Workspace
       role="manager"
       title="Manage Doctors"
-      description="Maintain doctor profiles, specialisations, and physical consultation rooms. Biography is displayed from the directory and is read-only in the current doctor-update API."
+      description="Maintain doctor profiles, specialisations, and physical consultation rooms, including each doctor's public biography."
     >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -409,6 +412,15 @@ export default function ManagerDoctors() {
                     <select required value={doctorForm.specialisationId} onChange={(event) => setDoctorForm({ ...doctorForm, specialisationId: event.target.value })} className="field mt-1">
                       {specialisations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
+                  </label>
+                  <label className="text-sm font-medium md:col-span-2">
+                    Public biography
+                    <textarea
+                      className="field mt-1 min-h-24"
+                      maxLength={4000}
+                      value={doctorForm.biography}
+                      onChange={(event) => setDoctorForm({ ...doctorForm, biography: event.target.value })}
+                    />
                   </label>
                   <label className="text-sm font-medium">
                     Consultation fee (LKR)
