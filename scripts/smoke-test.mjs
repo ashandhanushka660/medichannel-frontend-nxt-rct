@@ -81,11 +81,20 @@ async function main() {
 
   console.log("\nAsset caching");
   {
-    const font = await request("/fonts/plus-jakarta-sans-latin.woff2");
-    assert(
-      (font.response.headers.get("cache-control") || "").includes("immutable"),
-      "local font is immutable"
-    );
+    const root = await request("/");
+    const fontPath = root.text.match(
+      /\/_next\/static\/media\/[^"']+\.woff2/
+    )?.[0];
+    assert(Boolean(fontPath), "the page preloads a self-hosted font");
+    if (fontPath) {
+      const font = await request(fontPath);
+      assert(
+        (font.response.headers.get("cache-control") || "").includes(
+          "immutable"
+        ),
+        "local font is immutable"
+      );
+    }
 
     const image = await request("/images/hero-doctor-1000.jpg");
     assert(

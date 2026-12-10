@@ -22,13 +22,14 @@ test("the proxy forwards DELETE requests to the backend", () => {
   assert.match(ROUTE, /export const DELETE = forwardRequest;/);
 });
 
-test("the proxy prefers the tab bearer token and ignores cookies for SPA traffic", () => {
-  assert.match(ROUTE, /x-medichannel-tab/);
-  assert.match(ROUTE, /bearer \|\| \(isTabRequest \? null : readAuthToken\(request\)\)/);
-  assert.doesNotMatch(ROUTE, /const token = readAuthToken\(request\);\s*\n\s*\n\s*\/\/ The public shell/);
+test("the proxy authenticates from the HttpOnly cookie, not a tab token", () => {
+  assert.match(ROUTE, /const token = readAuthToken\(request\)/);
+  assert.doesNotMatch(ROUTE, /x-medichannel-tab/i);
+  assert.doesNotMatch(ROUTE, /isTabRequest/);
+  assert.doesNotMatch(ROUTE, /incomingAuth/);
 });
 
-test("the proxy clears legacy auth cookies when the backend responds with 401", () => {
+test("the proxy clears the auth cookie when the backend responds with 401", () => {
   assert.match(ROUTE, /status === 401/);
   assert.match(ROUTE, /clearAuthCookie\(response\)/);
 });

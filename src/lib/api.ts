@@ -36,19 +36,8 @@ export async function apiRequest<T>(
       ? AbortSignal.timeout(25_000)
       : undefined);
 
-  // The static shell keeps its signed token in the tab's sessionStorage.
-  // Mirror that contract here so protected Next.js pages authenticate through
-  // the BFF instead of relying on an ambient cookie.
-  if (typeof window !== "undefined") {
-    requestHeaders.set("X-Medichannel-Tab", "1");
-    if (!requestHeaders.has("Authorization")) {
-      const tabToken = window.sessionStorage.getItem("mc_tab_token");
-      if (tabToken) {
-        requestHeaders.set("Authorization", `Bearer ${tabToken}`);
-      }
-    }
-  }
-
+  // The HttpOnly session cookie is sent automatically by the browser and
+  // attached to the backend request by the BFF route handler.
   const response = await trackRequest(() =>
     fetch(`/api/backend/${endpoint.replace(/^\/+/, "")}`, {
       ...options,

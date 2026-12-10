@@ -67,11 +67,6 @@ export default function RegisterPage() {
       if (data.profileCreated !== true) {
         throw new Error("Registration completed without a confirmed patient profile.");
       }
-      if (typeof data.token === "string" && data.token) {
-        try {
-          sessionStorage.setItem("mc_tab_token", data.token);
-        } catch {}
-      }
       setStatusMessage(data.message || "Account created.");
       router.push("/appointments");
       router.refresh();

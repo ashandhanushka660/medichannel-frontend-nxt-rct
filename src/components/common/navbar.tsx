@@ -3,25 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { hasSessionHint } from "@/lib/session-cookie";
 
 type SessionUser = {
   role: "CUSTOMER" | "DOCTOR" | "MANAGER" | "ADMIN";
 };
-
-function tabSessionHeaders() {
-  const headers: Record<string, string> = {};
-  const token = sessionStorage.getItem("mc_tab_token");
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-    headers["X-Medichannel-Tab"] = "1";
-  }
-  return headers;
-}
-
-function clearTabSession() {
-  sessionStorage.removeItem("mc_tab_token");
-  sessionStorage.removeItem("mc_tab_user");
-}
 
 const dashboardByRole: Record<SessionUser["role"], string> = {
   CUSTOMER: "/appointments",
@@ -37,15 +23,22 @@ export default function Navbar() {
 
   useEffect(() => {
     let active = true;
-    const headers = tabSessionHeaders();
+
+    // The companion hint cookie is set only after sign-in. Without it there is
+    // nothing to restore, so skip the probe instead of provoking a guaranteed
+    // 401 (and a console error) on every public page.
+    if (!hasSessionHint()) {
+      return () => {
+        active = false;
+      };
+    }
+
     fetch("/api/auth/me", {
       cache: "no-store",
       credentials: "same-origin",
-      headers,
     })
       .then(async (response) => {
         if (response.status === 401) {
-          if (headers.Authorization) clearTabSession();
           return;
         }
         const data = await response.json();
@@ -75,17 +68,14 @@ export default function Navbar() {
     event.preventDefault();
     setSessionError("");
     try {
-      const headers = tabSessionHeaders();
       const response = await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "same-origin",
-        headers,
       });
       if (!response.ok) {
         const data = await response.json();
         throw new Error(data.message || "Unable to log out.");
       }
-      clearTabSession();
       setUser(null);
       router.refresh();
     } catch (cause) {

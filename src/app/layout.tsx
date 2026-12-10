@@ -1,6 +1,17 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
+import localFont from "next/font/local";
 import "./globals.css";
+
+const plusJakarta = localFont({
+  src: "./fonts/plus-jakarta-sans-latin.woff2",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  variable: "--font-plus-jakarta",
+  fallback: ["Arial", "Helvetica", "sans-serif"],
+  adjustFontFallback: "Arial",
+  preload: true,
+});
 
 export const metadata: Metadata = {
   title: "MediChannel · Lanka Care Hospital",
@@ -8,17 +19,13 @@ export const metadata: Metadata = {
     "Book hospital appointments, follow your queue and consult with Lanka Care Hospital.",
 };
 
-export const instant = false;
-
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  await connection();
-
   return (
-    <html lang="en">
+    <html lang="en" className={plusJakarta.variable}>
       <body>{children}</body>
     </html>
   );

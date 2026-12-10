@@ -7,13 +7,7 @@ export async function POST(request: NextRequest) {
   const rejection = rejectCrossOriginMutation(request);
   if (rejection) return rejection;
 
-  // The public shell sends the tab's bearer token. Legacy non-SPA callers may
-  // still present the old cookie, which is cleaned up below.
-  const incomingAuth = request.headers.get("authorization");
-  const bearer = incomingAuth && incomingAuth.startsWith("Bearer ")
-    ? incomingAuth.substring(7).trim()
-    : null;
-  const token = bearer || readAuthToken(request);
+  const token = readAuthToken(request);
 
   if (token) {
     const apiUrl = getBackendUrl();
@@ -29,7 +23,10 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const response = NextResponse.json({ message: "Logged out." });
+  const response = NextResponse.json(
+    { message: "Logged out." },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 
   clearAuthCookie(response);
 
