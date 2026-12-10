@@ -1,3 +1,7 @@
+html {
+  font-size: 12px;
+}
+
 .patientShell {
   display: flex;
   min-height: 100vh;
