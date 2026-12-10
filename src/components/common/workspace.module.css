@@ -1164,3 +1164,47 @@ html {
     transition: none;
   }
 }
+
+/* Text Containment & Enhancements */
+html {
+  font-size: 12px;
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+::selection {
+  background: #bf773a;
+  color: white;
+}
+::-moz-selection {
+  background: #bf773a;
+  color: white;
+}
+
+/* Enhanced text containment */
+.public-section-subtitle {
+  line-height: 1.6;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.public-notice-card__body {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.landing-notice-card__body {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.patientNavLink {
+  line-height: 1.4;
+  overflow: hidden;
+}
+
+.login-button {
+  line-height: 1.5;
+}
