@@ -31,10 +31,26 @@ test("booking confirmation summarizes the selected visit and submits its reason"
   assert.match(APPOINTMENTS, /<BookingConfirmation/);
   assert.match(BOOKING_CONFIRMATION, /aria-label="Booking confirmation"/);
   assert.match(BOOKING_CONFIRMATION, /Appointment date/);
-  assert.match(BOOKING_CONFIRMATION, /Number-issuing period/);
+  assert.match(BOOKING_CONFIRMATION, /Time slot/);
+  assert.match(BOOKING_CONFIRMATION, /onAppointmentDateChange/);
+  assert.match(BOOKING_CONFIRMATION, /onPeriodChange/);
+  assert.match(BOOKING_CONFIRMATION, /Check updated availability/);
   assert.match(BOOKING_CONFIRMATION, /What would you like to see the doctor about\?/);
-  assert.match(BOOKING_CONFIRMATION, /Confirm my booking/);
-  assert.match(BOOKING_CONFIRMATION, /Payment becomes available after the doctor accepts/);
+  assert.match(BOOKING_CONFIRMATION, /Confirm booking/);
+  assert.match(
+    BOOKING_CONFIRMATION,
+    /Payment becomes\s+available after the doctor accepts/
+  );
+});
+
+test("editing confirmation criteria invalidates stale doctor availability results", () => {
+  assert.match(APPOINTMENTS, /availabilityResultsKey ===\s*availabilityQuery\(/);
+  assert.match(APPOINTMENTS, /These results are for a different date or slot/);
+  assert.match(APPOINTMENTS, /disabled={!resultsMatchCriteria}/);
+  assert.match(
+    BOOKING_CONFIRMATION,
+    /disabled={!appointmentDate \|\| checkingAvailability \|\| saving}/
+  );
 });
 
 test("booking errors retain backend reference IDs and display in their own panels", () => {
