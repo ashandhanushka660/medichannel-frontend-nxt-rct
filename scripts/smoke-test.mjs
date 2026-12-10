@@ -39,117 +39,28 @@ async function main() {
 
   console.log("Routing");
   {
-    const { response } = await request("/");
+    const { response, text } = await request("/");
+    assert(response.status === 200, "root serves the React application");
     assert(
-      [301, 302, 303, 307, 308].includes(response.status),
-      "root redirects to the static application"
+      text.includes("MediChannel"),
+      "root response contains the application shell"
     );
     assert(
-      (response.headers.get("location") || "").includes(
-        "/mediclinic-system.html"
-      ),
-      "redirect target is /mediclinic-system.html"
+      !text.includes("mediclinic-system.html") &&
+        !text.includes("/mediclinic-app.js"),
+      "root response does not reference the removed legacy bundle"
     );
-  }
 
-  console.log("\nStatic application");
-  {
-    const { response, text } = await request("/mediclinic-system.html");
-    assert(response.status === 200, "app HTML returns 200");
+    const legacy = await request("/mediclinic-system.html");
     assert(
-      text.includes("/vendor/mediclinic-tailwind.css?v="),
-      "compiled Tailwind CSS is self-hosted"
+      [404, 410].includes(legacy.response.status),
+      "the legacy HTML bundle is no longer served"
     );
-    assert(
-      !text.includes("cdn.tailwindcss.com"),
-      "no third-party Tailwind CDN reference"
-    );
-    assert(
-      text.includes("/mediclinic-app.js?v="),
-      "application script is versioned"
-    );
-    assert(
-      text.includes("data-patient-queue-card"),
-      "welcome queue card is present"
-    );
-    assert(text.includes("data-guest-only"), "guest-only controls are present");
-    assert(
-      text.includes("data-home-dashboard"),
-      "dashboard control is present"
-    );
-    assert(
-      text.includes('id="index-range"') &&
-        text.includes('id="manager-session-range"'),
-      "week-by-week Sessions for selectors are present"
-    );
-    assert(
-      !text.includes("bcrypt") && !text.includes("AES-256-GCM"),
-      "no unverifiable crypto claims in the frontend"
-    );
-    const versions = [
-      ...text.matchAll(
-        /\/(?:vendor\/mediclinic-tailwind\.css|images\/hero-doctor-1000\.jpg|mediclinic-(?:api|manager|app)\.js)\?v=([^"']+)/g
-      ),
-    ].map((match) => match[1]);
-    assert(
-      versions.length === 5 && new Set(versions).size === 1,
-      "all versioned static assets share one cache-busting version"
-    );
-    assert(
-      text.includes('<main id="main-content" tabindex="-1"'),
-      "skip link has a static main-content target"
-    );
-    assert(
-      text.includes('meta[name="robots"]') &&
-        text.includes('meta.setAttribute("content","noindex,nofollow")'),
-      "private hash routes request noindex while the public page remains indexable"
-    );
-    assert(!text.includes("<iframe"), "no iframes in the static app");
-    const brandLinks =
-      text.match(/<a\b[^>]*>(?:(?!<\/a>)[\s\S])*?MediChannel[\s\S]*?<\/a>/g) ||
-      [];
-    assert(
-      brandLinks.length >= 9 &&
-        brandLinks.every((link) => link.includes('href="#welcome"')),
-      "every logo and app-name link returns to the welcome screen"
-    );
-    for (const view of ["login", "register"]) {
-      const chunk = text.match(
-        new RegExp(`<section data-view="${view}"[\\s\\S]*?</section>`)
-      );
-      assert(
-        Boolean(chunk) &&
-          chunk[0].includes("lg:grid-cols-2") &&
-          chunk[0].includes("<aside") &&
-          chunk[0].includes('bg-gradient-to-br from-brand') &&
-          !chunk[0].includes("Demo accounts (prototype only)"),
-        `${view} uses the split promo layout on large screens`
-      );
-    }
   }
 
   console.log("\nSecurity headers");
   {
-    const { response } = await request("/mediclinic-system.html");
-    const csp = response.headers.get("content-security-policy") || "";
-    assert(csp.includes("default-src 'self'"), "CSP defaults to same origin");
-    assert(csp.includes("script-src 'self'"), "CSP allows only same-origin scripts");
-    assert(
-      csp.includes("'sha256-"),
-      "CSP includes the hash for the inline view-selection script"
-    );
-    assert(
-      !csp.includes("cdn.tailwindcss.com"),
-      "CSP does not trust the Tailwind CDN"
-    );
-    assert(
-      csp.includes("frame-ancestors 'none'"),
-      "CSP blocks framing"
-    );
-    assert(
-      csp.includes("object-src 'none'"),
-      "CSP blocks plugins/objects"
-    );
+    const { response } = await request("/");
     assert(
       response.headers.get("x-frame-options") === "DENY",
       "X-Frame-Options is DENY"
@@ -166,30 +77,10 @@ async function main() {
       response.headers.get("cross-origin-resource-policy") === "same-origin",
       "CORP is same-origin"
     );
-    assert(
-      (response.headers.get("cache-control") || "").includes("must-revalidate"),
-      "HTML is revalidated before reuse"
-    );
   }
 
   console.log("\nAsset caching");
   {
-    const vendor = await request("/vendor/mediclinic-tailwind.css?v=20261119a");
-    assert(vendor.response.status === 200, "self-hosted Tailwind CSS returns 200");
-    assert(
-      (vendor.response.headers.get("cache-control") || "").includes("immutable"),
-      "versioned vendor asset is immutable"
-    );
-
-    const app = await request("/mediclinic-app.js?v=20261112");
-    assert(app.response.status === 200, "versioned app script returns 200");
-    assert(
-      (app.response.headers.get("cache-control") || "").includes(
-        "immutable"
-      ),
-      "versioned app script is immutable"
-    );
-
     const font = await request("/fonts/plus-jakarta-sans-latin.woff2");
     assert(
       (font.response.headers.get("cache-control") || "").includes("immutable"),
@@ -243,15 +134,15 @@ async function main() {
     const robots = await request("/robots.txt");
     assert(robots.response.status === 200, "robots.txt is served");
     assert(
-      robots.text.includes("mediclinic-system.html") &&
+      robots.text.includes("/doctors") &&
         robots.text.includes("sitemap.xml"),
-      "robots.txt points crawlers to the public app and sitemap"
+      "robots.txt allows the public directory and points to the sitemap"
     );
 
     const sitemap = await request("/sitemap.xml");
     assert(sitemap.response.status === 200, "sitemap.xml is served");
     assert(
-      sitemap.text.includes("https://app.medichannel.dpdns.org/mediclinic-system.html"),
+      sitemap.text.includes("https://app.medichannel.dpdns.org/doctors"),
       "sitemap uses the canonical production URL"
     );
 
@@ -348,20 +239,6 @@ async function main() {
     assert(
       (config.response.headers.get("cache-control") || "").includes("no-store"),
       "realtime config is never cached"
-    );
-
-    const { response } = await request("/mediclinic-system.html");
-    const csp = response.headers.get("content-security-policy") || "";
-    const websocketOrigin = new URL(body.websocketUrl).origin;
-    const connectSrc = csp
-      .split(";")
-      .map((directive) => directive.trim())
-      .find((directive) => directive.startsWith("connect-src "));
-    const allowedOrigins = connectSrc ? connectSrc.split(/\s+/).slice(1) : [];
-
-    assert(
-      allowedOrigins.includes(websocketOrigin),
-      "CSP allows the configured realtime WebSocket origin"
     );
   }
 

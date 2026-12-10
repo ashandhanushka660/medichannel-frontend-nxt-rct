@@ -9,7 +9,6 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:static-css": "tailwindcss -c tailwind.static.config.js -i styles/mediclinic-tailwind.css -o public/vendor/mediclinic-tailwind.css --minify",
     "start": "next start",
     "start:edge": "node scripts/edge-proxy.mjs",
     "lint": "eslint",
@@ -38,7 +37,6 @@
     "eslint-config-next": "16.4.5",
     "postcss": "^8.5.32",
     "tailwindcss": "^4",
-    "tailwindcss3": "npm:tailwindcss@3.4.17",
     "typescript": "^5"
   }
 }
