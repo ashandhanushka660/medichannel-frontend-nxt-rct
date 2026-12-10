@@ -1,7 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { ApiError, apiRequest } from "@/lib/api";
+import {
+  connectStompSubscriptions,
+  type StompPublisher,
+} from "@/lib/stomp-client";
+import type { IMessage } from "@stomp/stompjs";
 
 type ChatMessage = {
   messageId: string;
@@ -12,26 +24,76 @@ type ChatMessage = {
   sentAt: string;
 };
 
+type ViewerRole = "CUSTOMER" | "DOCTOR";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseMessage(message: IMessage): unknown {
+  try {
+    return JSON.parse(message.body);
+  } catch {
+    return null;
+  }
+}
+
+function isChatMessage(value: unknown): value is ChatMessage {
+  return (
+    isRecord(value) &&
+    typeof value.messageId === "string" &&
+    typeof value.appointmentId === "string" &&
+    typeof value.senderRole === "string" &&
+    typeof value.senderName === "string" &&
+    typeof value.content === "string" &&
+    typeof value.sentAt === "string"
+  );
+}
+
+function mergeMessages(
+  current: ChatMessage[],
+  incoming: ChatMessage[]
+): ChatMessage[] {
+  const messages = new Map(current.map((message) => [message.messageId, message]));
+  for (const message of incoming) messages.set(message.messageId, message);
+  return Array.from(messages.values()).sort(
+    (left, right) => Date.parse(left.sentAt) - Date.parse(right.sentAt)
+  );
+}
+
 function requestErrorMessage(cause: unknown) {
   if (cause instanceof ApiError) {
     return `${cause.message} (HTTP ${cause.status})`;
   }
-  return cause instanceof Error ? cause.message : "Unable to load consultation messages.";
+  return cause instanceof Error
+    ? cause.message
+    : "Unable to load consultation messages.";
 }
 
 export default function ConsultationChat({
   appointmentId,
   status,
+  viewerRole,
 }: {
   appointmentId: string;
   status: string;
+  viewerRole: ViewerRole;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [connectionState, setConnectionState] = useState<
+    "connected" | "offline" | null
+  >(null);
+  const [remoteTyping, setRemoteTyping] = useState("");
   const active = status === "IN_CONSULTATION";
+  const publisherRef = useRef<StompPublisher | null>(null);
+  const connectedRef = useRef(false);
+  const typingSentRef = useRef(false);
+  const typingTimerRef = useRef<number | undefined>(undefined);
+  const remoteTypingTimerRef = useRef<number | undefined>(undefined);
 
   const fetchMessages = useCallback(
     () =>
@@ -43,22 +105,26 @@ export default function ConsultationChat({
 
   useEffect(() => {
     let mounted = true;
-    let timer: number | undefined;
-    const refresh = () => {
-      fetchMessages()
-        .then((rows) => {
-          if (mounted) {
-            setMessages(Array.isArray(rows) ? rows : []);
-            setError("");
-          }
-        })
-        .catch((cause: unknown) => {
-          if (mounted) setError(requestErrorMessage(cause));
-        })
-        .finally(() => {
-          if (mounted) setLoading(false);
-        });
-    };
+    let pollTimer: number | undefined;
+    let disconnect: (() => void) | undefined;
+    connectedRef.current = false;
+    publisherRef.current = null;
+
+    async function refresh() {
+      try {
+        const rows = await fetchMessages();
+        if (mounted) {
+          setMessages((current) =>
+            mergeMessages(current, Array.isArray(rows) ? rows : [])
+          );
+          setError("");
+        }
+      } catch (cause: unknown) {
+        if (mounted) setError(requestErrorMessage(cause));
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
 
     async function openConversation() {
       if (active) {
@@ -67,22 +133,129 @@ export default function ConsultationChat({
           { method: "POST" }
         );
       }
-      refresh();
-      if (active) timer = window.setInterval(refresh, 4000);
+      if (!mounted) return;
+      await refresh();
+      if (!active || !mounted) return;
+
+      disconnect = connectStompSubscriptions(
+        [
+          {
+            destination: `/topic/appointments/${appointmentId}/chat`,
+            onMessage: (message) => {
+              const payload = parseMessage(message);
+              if (mounted && isChatMessage(payload)) {
+                setMessages((current) => mergeMessages(current, [payload]));
+              }
+            },
+          },
+          {
+            destination: `/topic/appointments/${appointmentId}/typing`,
+            onMessage: (message) => {
+              const payload = parseMessage(message);
+              if (
+                !mounted ||
+                !isRecord(payload) ||
+                typeof payload.senderRole !== "string" ||
+                typeof payload.senderName !== "string" ||
+                typeof payload.typing !== "boolean" ||
+                payload.senderRole === viewerRole
+              ) {
+                return;
+              }
+              setRemoteTyping(
+                payload.typing ? `${payload.senderName} is typing…` : ""
+              );
+              if (remoteTypingTimerRef.current !== undefined) {
+                window.clearTimeout(remoteTypingTimerRef.current);
+              }
+              if (payload.typing) {
+                remoteTypingTimerRef.current = window.setTimeout(
+                  () => setRemoteTyping(""),
+                  4000
+                );
+              }
+            },
+          },
+          {
+            destination: "/user/queue/errors",
+            onMessage: (message) => {
+              const payload = parseMessage(message);
+              if (
+                mounted &&
+                isRecord(payload) &&
+                typeof payload.message === "string"
+              ) {
+                setError(payload.message);
+              }
+            },
+          },
+        ],
+        (live) => {
+          if (!mounted) return;
+          connectedRef.current = live;
+          setConnectionState(live ? "connected" : "offline");
+          if (!live) publisherRef.current = null;
+        },
+        (publisher) => {
+          if (mounted) publisherRef.current = publisher;
+        }
+      );
+      pollTimer = window.setInterval(() => {
+        if (!connectedRef.current) void refresh();
+      }, 4000);
     }
 
     openConversation().catch((cause: unknown) => {
       if (mounted) {
         setError(requestErrorMessage(cause));
         setLoading(false);
+        setConnectionState("offline");
       }
     });
 
     return () => {
       mounted = false;
-      if (timer !== undefined) window.clearInterval(timer);
+      connectedRef.current = false;
+      publisherRef.current = null;
+      if (pollTimer !== undefined) window.clearInterval(pollTimer);
+      if (typingTimerRef.current !== undefined) {
+        window.clearTimeout(typingTimerRef.current);
+      }
+      if (remoteTypingTimerRef.current !== undefined) {
+        window.clearTimeout(remoteTypingTimerRef.current);
+      }
+      disconnect?.();
     };
-  }, [active, appointmentId, fetchMessages]);
+  }, [active, appointmentId, fetchMessages, viewerRole]);
+
+  function publishTyping(typing: boolean) {
+    const publisher = publisherRef.current;
+    const sent =
+      publisher?.(`/app/appointments/${appointmentId}/typing`, { typing }) ??
+      false;
+    typingSentRef.current = typing && sent;
+  }
+
+  function handleContentChange(event: ChangeEvent<HTMLTextAreaElement>) {
+    const nextContent = event.target.value;
+    setContent(nextContent);
+
+    if (nextContent.trim() && publisherRef.current && !typingSentRef.current) {
+      publishTyping(true);
+    } else if (!nextContent.trim() && typingSentRef.current) {
+      publishTyping(false);
+    }
+
+    if (typingTimerRef.current !== undefined) {
+      window.clearTimeout(typingTimerRef.current);
+    }
+    if (nextContent.trim() && typingSentRef.current) {
+      typingTimerRef.current = window.setTimeout(
+        () => publishTyping(false),
+        4000
+      );
+    }
+  }
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -92,16 +265,24 @@ export default function ConsultationChat({
     setSending(true);
     setError("");
     try {
-      await apiRequest<ChatMessage>(
-        `appointments/${appointmentId}/chat/messages`,
-        {
-          method: "POST",
-          body: JSON.stringify({ content: message }),
-        }
-      );
+      const publisher = publisherRef.current;
+      const sentLive =
+        publisher?.(`/app/appointments/${appointmentId}/chat`, {
+          content: message,
+        }) ?? false;
+      if (!sentLive) {
+        const saved = await apiRequest<ChatMessage>(
+          `appointments/${appointmentId}/chat/messages`,
+          {
+            method: "POST",
+            body: JSON.stringify({ content: message }),
+          }
+        );
+        setMessages((current) => mergeMessages(current, [saved]));
+      }
+      publishTyping(false);
       setContent("");
-      setMessages(await fetchMessages());
-    } catch (cause) {
+    } catch (cause: unknown) {
       setError(requestErrorMessage(cause));
     } finally {
       setSending(false);
@@ -117,6 +298,15 @@ export default function ConsultationChat({
             ? "Only the patient and assigned doctor can access these messages."
             : "This completed consultation transcript is read-only."}
         </p>
+        {active && (
+          <p className="mt-1 text-xs text-slate-500" role="status">
+            {connectionState === "connected"
+              ? "Live updates connected"
+              : connectionState === "offline"
+                ? "Live updates unavailable; messages refresh automatically."
+                : "Connecting to live updates…"}
+          </p>
+        )}
       </div>
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
@@ -150,6 +340,11 @@ export default function ConsultationChat({
           ))
         )}
       </div>
+      {remoteTyping && (
+        <p className="text-xs text-slate-500" role="status">
+          {remoteTyping}
+        </p>
+      )}
       {active ? (
         <form onSubmit={sendMessage} className="grid gap-3">
           <label className="text-sm font-medium">
@@ -158,7 +353,7 @@ export default function ConsultationChat({
               className="field mt-1 min-h-20"
               maxLength={1000}
               value={content}
-              onChange={(event) => setContent(event.target.value)}
+              onChange={handleContentChange}
               required
             />
           </label>

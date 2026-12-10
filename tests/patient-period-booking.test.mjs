@@ -77,12 +77,13 @@ test("doctor cards carry their selection into the appointment search", () => {
   assert.match(APPOINTMENTS, /setSelectedDoctorId\(requestedDoctorId\)/);
 });
 
-test("payment waits for doctor acceptance and cancellations use the visit cutoff", () => {
+test("payment waits for doctor acceptance and cancellation follows BR-07", () => {
   assert.match(
     APPOINTMENTS,
     /paymentStatus === "PENDING" &&\s+appointment\.acceptanceStatus === "ACCEPTED"/
   );
-  assert.match(APPOINTMENTS, /appointment\.consultationType === "PHYSICAL" \? 60 : 30/);
+  assert.match(APPOINTMENTS, /CANCELLATION_CUTOFF_HOURS = 3/);
+  assert.match(APPOINTMENTS, /appointment\.paymentStatus !== "PENDING"/);
   assert.match(APPOINTMENTS, /canCancel\(appointment\)/);
 });
 

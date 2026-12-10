@@ -10,6 +10,22 @@ const SESSIONS = readFileSync(
   new URL("../src/app/manager/sessions/page.tsx", import.meta.url),
   "utf8"
 );
+const REPORTS = readFileSync(
+  new URL("../src/app/manager/reports/page.tsx", import.meta.url),
+  "utf8"
+);
+const RECEPTION = readFileSync(
+  new URL("../src/app/manager/reception/page.tsx", import.meta.url),
+  "utf8"
+);
+const DOCTORS = readFileSync(
+  new URL("../src/app/manager/doctors/page.tsx", import.meta.url),
+  "utf8"
+);
+const DOCTOR_DASHBOARD = readFileSync(
+  new URL("../src/app/doctor/dashboard/page.tsx", import.meta.url),
+  "utf8"
+);
 const WORKSPACE = readFileSync(
   new URL("../src/components/common/workspace.tsx", import.meta.url),
   "utf8"
@@ -33,9 +49,15 @@ test("Next.js manager sessions renders scheduled and active sessions with paging
   assert.match(SESSIONS, /apiRequest<PagedResponse<ManagerSession>>\(\s*`sessions\/manage\?from=\$\{from\}&to=\$\{to\}&page=\$\{page\}&size=\$\{PAGE_SIZE\}`/);
   assert.match(SESSIONS, /type="date"/);
   assert.match(SESSIONS, /<option key=\{weeks\} value=\{weeks\}>/);
+  assert.match(SESSIONS, /26: "6 months"/);
   assert.match(SESSIONS, /<DataStatus[\s\S]*count=\{sessions\.length\}/);
   assert.match(SESSIONS, /<Pagination[\s\S]*label="sessions"/);
-  assert.doesNotMatch(SESSIONS, /Create, edit, delay and cancel physical or online sessions\./);
+  assert.match(SESSIONS, /method: editingSessionId \? "PUT" : "POST"/);
+  assert.match(SESSIONS, /sessions\/\$\{cancellingSession\}\/cancel/);
+  assert.match(SESSIONS, /sessions\/\$\{sessionId\}\/delay/);
+  assert.match(SESSIONS, /Schedule a new session/);
+  assert.match(SESSIONS, /Select an active consultation room for a physical session/);
+  assert.match(SESSIONS, /Confirm session cancellation/);
 });
 
 test("Next.js manager sessions renders an emphasized queue badge and numbered strip", () => {
@@ -61,4 +83,40 @@ test("authenticated workspace keeps its footer at the bottom", () => {
   assert.match(WORKSPACE, /<div className="flex min-h-screen flex-col bg-slate-50">/);
   assert.match(WORKSPACE, /className="mx-auto grid min-w-0 max-w-7xl flex-1 /);
   assert.match(WORKSPACE, /<\/main>\s*<\/div>\s*<Footer \/>/);
+});
+
+test("manager reports use the date-range report API and render database results", () => {
+  assert.match(REPORTS, /reports\/overview\?from=\$\{appliedRange\.from\}&to=\$\{appliedRange\.to\}/);
+  assert.match(REPORTS, /Appointments per day/);
+  assert.match(REPORTS, /Top doctors by appointments/);
+  assert.match(REPORTS, /Doctor ratings/);
+  assert.match(REPORTS, /No-show rate/);
+  assert.match(REPORTS, /The start date must be on or before the end date/);
+});
+
+test("manager reception supports live appointments, payments, arrival, and walk-ins", () => {
+  assert.match(RECEPTION, /admin\/appointments\?date=\$\{date\}/);
+  assert.match(RECEPTION, /admin\/appointments\/\$\{appointment\.appointmentId\}\/arrive/);
+  assert.match(RECEPTION, /appointments\/\$\{appointment\.appointmentId\}\/payments/);
+  assert.match(RECEPTION, /admin\/appointments\/walk-in/);
+  assert.match(RECEPTION, /sessions\/manage\?from=\$\{date\}&to=\$\{date\}/);
+});
+
+test("manager doctor workspace edits profiles, availability, specialisations, and rooms", () => {
+  assert.match(DOCTORS, /method: "PUT"/);
+  assert.match(DOCTORS, /public\/doctors/);
+  assert.match(DOCTORS, /fullProfile: false/);
+  assert.match(DOCTORS, /doctors\/\$\{doctor\.doctorId\}\/availability/);
+  assert.match(DOCTORS, /specialisations\/\$\{editingSpecialisationId\}/);
+  assert.match(DOCTORS, /current list endpoint returns active specialisations only/);
+  assert.match(DOCTORS, /rooms\/\$\{room\.id\}\/\$\{room\.active \? "deactivate" : "activate"\}/);
+  assert.match(DOCTORS, /consultationFee: Number\(doctorForm\.consultationFee\)/);
+});
+
+test("doctor dashboard renders the authenticated doctor's schedule and appointments", () => {
+  assert.match(DOCTOR_DASHBOARD, /doctor\/profile/);
+  assert.match(DOCTOR_DASHBOARD, /doctor\/appointments\?date=\$\{date\}/);
+  assert.match(DOCTOR_DASHBOARD, /doctor\/sessions\?date=\$\{date\}/);
+  assert.match(DOCTOR_DASHBOARD, /Today&apos;s schedule/);
+  assert.match(DOCTOR_DASHBOARD, /Today&apos;s appointments/);
 });

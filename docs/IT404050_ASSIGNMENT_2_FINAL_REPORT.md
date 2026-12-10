@@ -15,6 +15,11 @@
 **Backend repository:** `https://github.com/wcm24b126-hue/medichannel-backend`  
 **Backup demo recording:** `https://drive.google.com/drive/u/1/folders/1D7_RV90haVzTvYngc10b0ECImY1iPta7?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto`
 
+> **Current review note:** This report contains historical deployment and test
+> evidence from 26 November 2026. The current source review and provisional
+> scoring are in Section 18.1. Historical live checks do not confirm that the
+> named Vercel production project or backend currently serves the latest code.
+
 <div style="page-break-after: always;"></div>
 
 ## 1. Introduction and client problem
@@ -382,8 +387,57 @@ External sources were limited to official documentation and libraries used by th
 
 This report is designed to provide complete, traceable evidence for every criterion. The final mark remains the lecturer’s decision.
 
+### 18.1 Current source review and provisional mark
+
+This is a source-based estimate, not an official grade or a guarantee. The
+latest frontend source has API-backed manager reports, reception, doctor and
+room management, session scheduling/editing/delay/cancellation, plus STOMP
+chat, typing indicators and REST fallback. In this frontend checkout, the full
+frontend suite, lint and production build pass locally. The current Vercel
+production project, backend tests and live end-to-end flows have not been
+re-verified, so the earlier live evidence in this report is historical. A
+local production build served the home page with HTTP 200, but the browser
+smoke check received HTTP 502 responses from public-data API requests; the
+unauthenticated session check also returned 401. This prevents a claim that
+the current live API integration is verified.
+
+| Criterion | Max | Provisional points | Evidence and remaining limitation |
+|---|---:|---:|---|
+| A. Database design | 10 | 9 | Documented PostgreSQL schema, migrations, constraints and booking concurrency controls; current production schema was not rechecked. |
+| B. Spring Boot API | 12 | 11 | Layered APIs, validation, error handling and role-protected routes are documented; backend tests were not run from this frontend checkout. |
+| C. Authentication, roles and permissions | 10 | 9 | Four roles, ownership checks, JWT/BFF session handling and prior `403` evidence; current deployment was not re-probed. |
+| D. Encryption and security | 12 | 11 | AES-GCM, HMAC, bcrypt and audit evidence are documented; production configuration and ciphertext were not revalidated in this review. |
+| E. Booking rules | 10 | 8 | Booking and BR-07 cancellation UI contracts are present; backend service and live database enforcement need a fresh end-to-end check. |
+| F. Real-time WebSockets | 12 | 9 | Chat now publishes/subscribes over STOMP with typing and fallback polling; multi-user live delivery and reconnect behavior were not exercised here. |
+| G. Next.js frontend | 10 | 9 | Patient, doctor and manager workflows are API-backed in source; some backend profile-management fields remain unavailable. |
+| H. Feedback, notices and reports | 5 | 4 | Reports are API-backed; notice and feedback moderation need a current live workflow check. |
+| I. Caching and deployment | 6 | 4 | Backend caching and the Vercel/Heroku/Supabase setup are documented; the requested Vercel production project is not confirmed. |
+| J. Testing and documentation | 8 | 7 | Frontend tests, lint and build pass; backend/live tests and some report claims remain historical. |
+| K. Presentation and demo | 5 | 2 | Slides and a demo recording are listed; delivery, Q&A and individual contribution are assessed externally. |
+| **Total** | **100** | **83** | **Provisional source-based estimate; the lecturer determines the final mark.** |
+
+Current code-evidence gaps that prevent a defensible 100/100 claim:
+
+- The backend update DTO does not accept a doctor biography, so it remains
+  read-only in manager profile editing.
+- The specialisation list endpoint returns active entries only. Deactivation
+  is not exposed in the frontend until inactive entries can be listed and
+  reactivated.
+- The backend repository is not checked out with this frontend workspace, so
+  backend tests and backend deployment changes cannot be verified in this
+  review.
+- The latest frontend changes have not been confirmed on the named Vercel
+  production project; local build success is not deployment evidence.
+- Live booking, reception, payment, queue, and two-party WebSocket scenarios
+  need a fresh production verification pass.
+
 ## 19. Conclusion
 
-MediChannel now covers the required full-stack system: a responsive Next.js frontend, a layered Spring Boot REST and WebSocket backend, a constrained PostgreSQL schema, four secure roles, encrypted personal and medical data, complete booking rules, real-time queue and consultation features, feedback, notices, dashboards, caching and free hosting deployment. The live system was verified end to end with 40 passing E2E checks and 12 passing post-checks, using fictional data only and without exposing secrets.
-
-The group's work demonstrates that a hospital channelling system can be both fast and secure: patients receive queue numbers and live updates, doctors run consultations privately, managers operate reception and sessions, and administrators retain auditable control. The main remaining limitation is that final presentation performance and Q&A can only be assessed live. On documentation evidence, the submission is complete and ready for review.
+The source covers most required full-stack workflows, with a responsive Next.js
+frontend, a Spring Boot API and WebSocket backend, PostgreSQL persistence,
+role-based access, encryption, booking rules, operational reports and staff
+workspaces. The current source review estimates 83/100, subject to the
+limitations in Section 18.1. Re-run the listed live checks after deployment,
+confirm the named Vercel project, and close the API gaps before presenting the
+system as fully congruent with the brief. The final presentation and individual
+contribution marks remain outside this source review.

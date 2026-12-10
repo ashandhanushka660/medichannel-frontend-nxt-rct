@@ -287,6 +287,7 @@ function PatientConsultationRecordContent({
               <ConsultationChat
                 appointmentId={appointment.appointmentId}
                 status={appointment.status}
+                viewerRole="CUSTOMER"
               />
             )}
           {appointment.consultationType === "ONLINE" &&
@@ -295,6 +296,7 @@ function PatientConsultationRecordContent({
               <ConsultationChat
                 appointmentId={appointment.appointmentId}
                 status={appointment.status}
+                viewerRole="CUSTOMER"
               />
             )}
 

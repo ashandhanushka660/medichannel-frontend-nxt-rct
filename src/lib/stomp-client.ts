@@ -10,17 +10,30 @@ export type StompSubscriptionSpec = {
   onMessage: (message: IMessage) => void;
 };
 
+export type StompPublisher = (
+  destination: string,
+  payload: unknown
+) => boolean;
+
 /**
  * Connects to the backend STOMP broker using a short-lived ws-ticket and
  * registers the requested subscriptions. Calls `onConnectionChange` when live
- * state changes, and returns a cleanup function.
+ * state changes, exposes a publisher when connected, and returns a cleanup
+ * function.
  */
 export function connectStompSubscriptions(
   subscriptions: StompSubscriptionSpec[],
-  onConnectionChange?: (live: boolean) => void
+  onConnectionChange?: (live: boolean) => void,
+  onPublisherChange?: (publish: StompPublisher | null) => void
 ): () => void {
   let active = true;
   let client: Client | null = null;
+
+  function setOffline() {
+    if (!active) return;
+    onConnectionChange?.(false);
+    onPublisherChange?.(null);
+  }
 
   async function start() {
     try {
@@ -34,13 +47,13 @@ export function connectStompSubscriptions(
         !isRecord(config) ||
         typeof config.websocketUrl !== "string"
       ) {
-        onConnectionChange?.(false);
+        setOffline();
         return;
       }
 
       const socketUrl = new URL(config.websocketUrl);
       if (!["ws:", "wss:"].includes(socketUrl.protocol) || !active) {
-        onConnectionChange?.(false);
+        setOffline();
         return;
       }
 
@@ -64,24 +77,26 @@ export function connectStompSubscriptions(
         onConnect: () => {
           if (!active) return;
           onConnectionChange?.(true);
+          onPublisherChange?.((destination, payload) => {
+            if (!stomp.connected) return false;
+            stomp.publish({
+              destination,
+              body: JSON.stringify(payload),
+            });
+            return true;
+          });
           for (const sub of subscriptions) {
             stomp.subscribe(sub.destination, sub.onMessage);
           }
         },
-        onWebSocketClose: () => {
-          if (active) onConnectionChange?.(false);
-        },
-        onWebSocketError: () => {
-          if (active) onConnectionChange?.(false);
-        },
-        onStompError: () => {
-          if (active) onConnectionChange?.(false);
-        },
+        onWebSocketClose: setOffline,
+        onWebSocketError: setOffline,
+        onStompError: setOffline,
       });
       client = stomp;
       void stomp.activate();
     } catch {
-      if (active) onConnectionChange?.(false);
+      setOffline();
     }
   }
 
@@ -89,6 +104,7 @@ export function connectStompSubscriptions(
 
   return () => {
     active = false;
+    onPublisherChange?.(null);
     if (client) void client.deactivate();
   };
 }

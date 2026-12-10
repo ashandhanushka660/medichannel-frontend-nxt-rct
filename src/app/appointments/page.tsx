@@ -79,6 +79,7 @@ type QueueRequestState = {
 };
 
 const APPOINTMENT_PAGE_SIZE = 25;
+const CANCELLATION_CUTOFF_HOURS = 3;
 
 function requestErrorMessage(cause: unknown, fallback: string) {
   if (cause instanceof ApiError) {
@@ -105,19 +106,18 @@ type PagedResponse<T> = {
 function canCancel(appointment: Appointment) {
   if (
     !appointment.sessionDate ||
-    ["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status)
+    appointment.status !== "BOOKED" ||
+    appointment.paymentStatus !== "PENDING"
   ) return false;
   const start = colomboDateTime(
     appointment.sessionDate,
     appointment.sessionStartTime || "00:00"
   );
-  const cutoffMinutes =
-    appointment.consultationType === "PHYSICAL" ? 60 : 30;
-  return start !== null && Date.now() <= start.getTime() - cutoffMinutes * 60_000;
-}
-
-function cancellationCutoffMinutes(appointment: Appointment) {
-  return appointment.consultationType === "PHYSICAL" ? 60 : 30;
+  return (
+    start !== null &&
+    Date.now() <=
+      start.getTime() - CANCELLATION_CUTOFF_HOURS * 60 * 60_000
+  );
 }
 
 function matchesAppointmentSearch(appointment: Appointment, search: string) {
@@ -905,9 +905,8 @@ function AppointmentsContent() {
           </div>
           <p className={styles.clinicNote}>
             Same-day number issuing closes at 15:00. After that, choose tomorrow
-            or a later date. You may cancel before the appointment cutoff: 60
-            minutes before a physical session or 30 minutes before an online
-            session. Paid cancellations require manual refund processing.
+            or a later date. Patients may cancel booked, unpaid appointments
+            until 3 hours before the session.
           </p>
         </section>
 
@@ -1360,10 +1359,12 @@ function AppointmentsContent() {
                   )}
                 {!canCancel(appointment) &&
                   !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status) && (
-                      <span className={styles.cancellationHint}>
-                        Cancellation closes{" "}
-                        {cancellationCutoffMinutes(appointment)} minutes before
-                        the session.
+                    <span className={styles.cancellationHint}>
+                      {appointment.paymentStatus !== "PENDING"
+                        ? "Only unpaid appointments can be cancelled by patients."
+                        : appointment.status !== "BOOKED"
+                          ? "Only booked appointments can be cancelled by patients."
+                          : "Cancellation closes 3 hours before the session."}
                     </span>
                   )}
                 {(appointment.status === "IN_CONSULTATION" ||
@@ -1518,7 +1519,8 @@ function AppointmentsContent() {
               This will cancel your appointment with{" "}
               <strong>{cancelingAppointment.doctorName}</strong> on{" "}
               {formatSessionDateTime(cancelingAppointment)}. This action cannot
-              be undone. Paid cancellations require manual refund processing.
+              be undone. Only unpaid, booked appointments can be cancelled at
+              least 3 hours before the session.
             </p>
             <form
               className={styles.cancelDialogForm}

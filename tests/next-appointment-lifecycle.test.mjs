@@ -83,6 +83,7 @@ test("doctor publishes clinical notes and follow-up date before patients review"
   assert.match(PATIENT_RECORD, /Book a follow-up appointment/);
   assert.match(PATIENT_RECORD, /appointment\.status !== "COMPLETED"/);
   assert.match(CHAT, /appointments\/\$\{appointmentId\}\/chat\/messages/);
-  assert.match(CHAT, /setInterval\(refresh, 4000\)/);
+  assert.match(CHAT, /connectStompSubscriptions/);
+  assert.match(CHAT, /if \(!connectedRef\.current\) void refresh\(\)/);
   assert.match(CHAT, /This completed consultation transcript is read-only/);
 });

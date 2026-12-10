@@ -813,6 +813,7 @@ export default function DoctorConsultationWorkspace() {
               <ConsultationChat
                 appointmentId={selectedAppointment.appointmentId}
                 status={selectedAppointment.status}
+                viewerRole="DOCTOR"
               />
             )}
 
