@@ -203,7 +203,7 @@
   border: 2px solid #fff;
   border-radius: 20px;
   background: transparent;
-  color: #fff;
+  color: #264858;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -213,7 +213,7 @@
 .login-button:hover {
   border-color: #ff6b6b;
   background: #fff;
-  color: #264858;
+  color: #fff;
 }
 
 /* How it works cards */
