@@ -140,6 +140,8 @@ export default function DoctorConsultationWorkspace() {
   >([]);
   const [selectedAppointment, setSelectedAppointment] =
     useState<DoctorAppointment | null>(null);
+  const [notesDate, setNotesDate] = useState("");
+  const [notesSessionId, setNotesSessionId] = useState("");
   const [summary, setSummary] = useState<ConsultationSummary | null>(null);
   const [summaryForm, setSummaryForm] = useState<SummaryForm>(EMPTY_SUMMARY);
   const [decliningId, setDecliningId] = useState<string | null>(null);
@@ -217,6 +219,8 @@ export default function DoctorConsultationWorkspace() {
 
   async function selectAppointment(appointment: DoctorAppointment) {
     setSelectedAppointment(appointment);
+    setNotesDate(appointment.sessionDate);
+    setNotesSessionId(appointment.sessionId);
     setSummary(null);
     setSummaryForm(EMPTY_SUMMARY);
     setSummaryError("");
@@ -400,7 +404,8 @@ export default function DoctorConsultationWorkspace() {
         { method: "PATCH", body: JSON.stringify({}) }
       );
       const started = { ...appointment, ...updated };
-      setSelectedAppointment(started);
+      void selectAppointment(started);
+      document.getElementById("notes")?.scrollIntoView({ behavior: "smooth" });
       setMessage("Consultation started. Complete the clinical summary before publishing it.");
       await reloadAppointments();
     } catch (cause) {
@@ -471,6 +476,11 @@ export default function DoctorConsultationWorkspace() {
     value: SummaryForm[K]
   ) {
     setSummaryForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function openAppointmentNotes(appointment: DoctorAppointment) {
+    void selectAppointment(appointment);
+    document.getElementById("notes")?.scrollIntoView({ behavior: "smooth" });
   }
 
   function renderAppointment(appointment: DoctorAppointment, history = false) {
@@ -715,7 +725,7 @@ export default function DoctorConsultationWorkspace() {
             <button
               className="secondary-button"
               type="button"
-              onClick={() => setSelectedAppointment(appointment)}
+              onClick={() => openAppointmentNotes(appointment)}
             >
               Open consultation workspace
             </button>
@@ -734,206 +744,464 @@ export default function DoctorConsultationWorkspace() {
     );
   }
 
+  const allAppointments = [...activeAppointments, ...historyAppointments];
+  const noteDates = Array.from(
+    new Set(allAppointments.map((appointment) => appointment.sessionDate))
+  ).sort((left, right) => right.localeCompare(left));
+  const effectiveNotesDate =
+    notesDate && noteDates.includes(notesDate) ? notesDate : noteDates[0] ?? "";
+  const noteSessionOptions = Array.from(
+    new Map(
+      allAppointments
+        .filter((appointment) => appointment.sessionDate === effectiveNotesDate)
+        .map((appointment) => [appointment.sessionId, appointment] as const)
+    ).values()
+  ).sort((left, right) => left.startTime.localeCompare(right.startTime));
+  const effectiveNotesSessionId = noteSessionOptions.some(
+    (appointment) => appointment.sessionId === notesSessionId
+  )
+    ? notesSessionId
+    : noteSessionOptions[0]?.sessionId ?? "";
+  const notePatients = allAppointments.filter(
+    (appointment) =>
+      appointment.sessionDate === effectiveNotesDate &&
+      appointment.sessionId === effectiveNotesSessionId
+  );
+  const canWriteSummary =
+    selectedAppointment !== null &&
+    ["IN_CONSULTATION", "COMPLETED"].includes(selectedAppointment.status);
+
   return (
     <Workspace
       role="doctor"
-      title="Consultations"
+      title="Consultation window"
       description="Review appointment requests, conduct consultations, and publish clinical records."
+      showPageHeading={false}
     >
-      {message && (
-        <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-          {message}
-        </p>
-      )}
-      {pageError && (
-        <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {pageError}
-        </p>
-      )}
+      <div className="space-y-5">
+        <div className="workspace-page-head">
+          <div>
+            <p className="workspace-page-head__eyebrow">
+              DOCTOR CONSOLE <span>·</span> PRIVATE ONLINE CARE
+            </p>
+            <h1>Consultation window</h1>
+            <p>
+              Review appointment requests, consult with patients, and publish
+              clinical records.
+            </p>
+          </div>
+          <span className="workspace-page-head__mark" aria-hidden="true">
+            +
+          </span>
+        </div>
 
-      <section className="space-y-4" aria-label="Active appointments">
-        <h2 className="text-lg font-bold">Active appointments</h2>
-        {loading ? (
-          <p className="text-sm text-slate-500">Loading appointments…</p>
-        ) : activeAppointments.length === 0 ? (
-          <p className="card text-sm text-slate-600">
-            There are no active appointment requests.
+        {message && (
+          <p role="status" className="workspace-inline-success">
+            {message}
           </p>
-        ) : (
-          <div className="grid gap-3">
-            {activeAppointments.map((appointment) =>
-              renderAppointment(appointment)
-            )}
-          </div>
         )}
-      </section>
-
-      <section className="mt-8 space-y-4" aria-label="Appointment history">
-        <h2 className="text-lg font-bold">Completed and closed history</h2>
-        {historyAppointments.length === 0 ? (
-          <p className="text-sm text-slate-500">No completed or closed appointments yet.</p>
-        ) : (
-          <div className="grid gap-3">
-            {historyAppointments.map((appointment) =>
-              renderAppointment(appointment, true)
-            )}
-          </div>
+        {pageError && (
+          <p role="alert" className="workspace-inline-error">
+            {pageError}
+          </p>
         )}
-      </section>
 
-      {selectedAppointment && (
         <section
-          className="card mt-8 space-y-4"
-          aria-label="Consultation summary and prescription"
+          id="consultation-window"
+          className="doctor-records"
+          aria-label="Active appointments"
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <header className="doctor-records__header">
             <div>
-              <h2 className="text-lg font-bold">
-                Clinical record for {selectedAppointment.patientName}
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                {selectedAppointment.sessionDate} · Appointment #
-                {selectedAppointment.appointmentNumber} ·{" "}
-                {selectedAppointment.status.replaceAll("_", " ")}
-              </p>
+              <h2>Active appointments</h2>
+              <p>Open a patient to continue their consultation or review booking requests.</p>
             </div>
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setSelectedAppointment(null)}
-            >
-              Close
-            </button>
-          </div>
-
-          {selectedAppointment.consultationType === "ONLINE" &&
-            ["IN_CONSULTATION", "COMPLETED"].includes(
-              selectedAppointment.status
-            ) && (
-              <ConsultationChat
-                appointmentId={selectedAppointment.appointmentId}
-                status={selectedAppointment.status}
-                viewerRole="DOCTOR"
-              />
-            )}
-
-          {loadingSummary ? (
-            <p className="text-sm text-slate-500">Loading the saved clinical record…</p>
+            <span>{activeAppointments.length} active</span>
+          </header>
+          {loading ? (
+            <p className="workspace-empty">Loading appointments…</p>
+          ) : activeAppointments.length === 0 ? (
+            <p className="workspace-empty">There are no active appointment requests.</p>
           ) : (
-            <form onSubmit={publishSummary} className="grid gap-4">
-              <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
-                This record is visible only to you and the patient after the
-                consultation is completed. The backend enforces that access.
-              </p>
-              <label className="text-sm font-medium">
-                Symptoms
-                <textarea
-                  className="field mt-1 min-h-20"
-                  maxLength={2000}
-                  value={summaryForm.symptoms}
-                  onChange={(event) =>
-                    updateSummaryField("symptoms", event.target.value)
-                  }
-                />
-              </label>
-              <label className="text-sm font-medium">
-                Diagnosis
-                <textarea
-                  className="field mt-1 min-h-24"
-                  maxLength={2000}
-                  value={summaryForm.diagnosis}
-                  onChange={(event) =>
-                    updateSummaryField("diagnosis", event.target.value)
-                  }
-                  required
-                />
-              </label>
-              <label className="text-sm font-medium">
-                Clinical notes and treatment
-                <textarea
-                  className="field mt-1 min-h-24"
-                  maxLength={4000}
-                  value={summaryForm.treatmentNotes}
-                  onChange={(event) =>
-                    updateSummaryField("treatmentNotes", event.target.value)
-                  }
-                />
-              </label>
-              <label className="text-sm font-medium">
-                Prescription
-                <textarea
-                  className="field mt-1 min-h-24"
-                  maxLength={4000}
-                  value={summaryForm.prescription}
-                  onChange={(event) =>
-                    updateSummaryField("prescription", event.target.value)
-                  }
-                />
-              </label>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="text-sm font-medium">
-                  Recommended follow-up date
-                  <input
-                    className="field mt-1"
-                    type="date"
-                    value={summaryForm.followUpDate}
-                    onChange={(event) =>
-                      updateSummaryField("followUpDate", event.target.value)
-                    }
-                  />
-                </label>
-                <label className="text-sm font-medium">
-                  Follow-up instructions
-                  <textarea
-                    className="field mt-1 min-h-20"
-                    maxLength={2000}
-                    value={summaryForm.followUpInstructions}
-                    onChange={(event) =>
-                      updateSummaryField(
-                        "followUpInstructions",
-                        event.target.value
-                      )
-                    }
-                  />
-                </label>
-              </div>
-              {summary && (
-                <p className="text-xs text-slate-500">
-                  Published {new Date(summary.updatedAt).toLocaleString()}
-                </p>
+            <div className="grid gap-3 p-3">
+              {activeAppointments.map((appointment) =>
+                renderAppointment(appointment)
               )}
-              {summaryError && (
-                <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-                  {summaryError}
-                </p>
-              )}
-              {summaryMessage && (
-                <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-                  {summaryMessage}
-                </p>
-              )}
-              <button
-                className="primary-button w-fit"
-                type="submit"
-                disabled={
-                  savingSummary ||
-                  !["IN_CONSULTATION", "COMPLETED"].includes(
-                    selectedAppointment.status
-                  )
-                }
-              >
-                {savingSummary
-                  ? "Publishing…"
-                  : summary
-                    ? "Update and publish summary"
-                    : selectedAppointment.status === "IN_CONSULTATION"
-                      ? "Complete consultation and publish summary"
-                      : "Publish summary"}
-              </button>
-            </form>
+            </div>
           )}
         </section>
-      )}
+
+        <section
+          id="history"
+          className="doctor-records"
+          aria-label="Appointment history"
+        >
+          <header className="doctor-records__header">
+            <div>
+              <h2>Past consultations &amp; appointment history</h2>
+              <p>Review completed consultations and closed appointments.</p>
+            </div>
+            <span>{historyAppointments.length} records</span>
+          </header>
+          {historyAppointments.length === 0 ? (
+            <p className="workspace-empty">
+              No completed or closed appointments yet.
+            </p>
+          ) : (
+            <div className="workspace-table-wrap">
+              <table className="workspace-table doctor-records__table">
+                <thead>
+                  <tr>
+                    <th>Session date</th>
+                    <th>No.</th>
+                    <th>Patient</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Payment</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {historyAppointments.map((appointment) => (
+                    <tr key={appointment.appointmentId}>
+                      <td>{appointment.sessionDate}</td>
+                      <td>#{appointment.appointmentNumber}</td>
+                      <td className="workspace-table__primary">
+                        {appointment.patientName}
+                      </td>
+                      <td>{appointment.consultationType}</td>
+                      <td>{formatStatus(appointment)}</td>
+                      <td>{appointment.paymentStatus.replaceAll("_", " ")}</td>
+                      <td>
+                        {appointment.status === "COMPLETED" ? (
+                          <button
+                            className="secondary-button doctor-records__action"
+                            type="button"
+                            onClick={() => openAppointmentNotes(appointment)}
+                          >
+                            View summary
+                          </button>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section id="notes" className="doctor-notes-layout">
+          <div className="doctor-notes">
+            <header className="doctor-records__header doctor-notes__header">
+              <div>
+                <h2>
+                  {selectedAppointment
+                    ? `Consultation notes · ${selectedAppointment.patientName}`
+                    : "Consultation notes"}
+                </h2>
+                <p>
+                  {selectedAppointment
+                    ? `${selectedAppointment.sessionDate} · Appointment #${selectedAppointment.appointmentNumber} · ${selectedAppointment.status.replaceAll("_", " ")}`
+                    : "Select a date, session, and patient to write or review notes."}
+                </p>
+              </div>
+              {selectedAppointment &&
+                selectedAppointment.consultationType === "ONLINE" &&
+                canWriteSummary && (
+                  <a
+                    className="secondary-button doctor-records__action"
+                    href="#consultation-chat"
+                  >
+                    Open Live Chat
+                  </a>
+                )}
+            </header>
+
+            <div className="doctor-notes__selectors">
+              <label>
+                <span>1. Select date</span>
+                <select
+                  className="field"
+                  value={effectiveNotesDate}
+                  onChange={(event) => {
+                    setNotesDate(event.target.value);
+                    setNotesSessionId("");
+                    setSelectedAppointment(null);
+                    setSummary(null);
+                    setSummaryForm(EMPTY_SUMMARY);
+                  }}
+                >
+                  {noteDates.length === 0 && (
+                    <option value="">No dates available</option>
+                  )}
+                  {noteDates.map((date) => (
+                    <option key={date} value={date}>
+                      {date}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>2. Session number</span>
+                <select
+                  className="field"
+                  value={effectiveNotesSessionId}
+                  onChange={(event) => {
+                    setNotesSessionId(event.target.value);
+                    setSelectedAppointment(null);
+                    setSummary(null);
+                    setSummaryForm(EMPTY_SUMMARY);
+                  }}
+                  disabled={noteSessionOptions.length === 0}
+                >
+                  {noteSessionOptions.map((appointment, index) => (
+                    <option
+                      key={appointment.sessionId}
+                      value={appointment.sessionId}
+                    >
+                      Session {index + 1} · {appointment.startTime} ·{" "}
+                      {appointment.consultationType}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>3. Patient name</span>
+                <select
+                  className="field"
+                  value={
+                    notePatients.some(
+                      (appointment) =>
+                        appointment.appointmentId ===
+                        selectedAppointment?.appointmentId
+                    )
+                      ? selectedAppointment?.appointmentId ?? ""
+                      : ""
+                  }
+                  onChange={(event) => {
+                    const appointment = notePatients.find(
+                      (item) => item.appointmentId === event.target.value
+                    );
+                    if (appointment) {
+                      openAppointmentNotes(appointment);
+                    } else {
+                      setSelectedAppointment(null);
+                      setSummary(null);
+                      setSummaryForm(EMPTY_SUMMARY);
+                    }
+                  }}
+                  disabled={notePatients.length === 0}
+                >
+                  <option value="">
+                    {notePatients.length === 0
+                      ? "No patients in this session"
+                      : "Choose a patient"}
+                  </option>
+                  {notePatients.map((appointment) => (
+                    <option
+                      key={appointment.appointmentId}
+                      value={appointment.appointmentId}
+                    >
+                      #{appointment.appointmentNumber} · {appointment.patientName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {loadingSummary ? (
+              <p className="workspace-empty">
+                Loading the saved clinical record…
+              </p>
+            ) : !selectedAppointment ? (
+              <p className="doctor-notes__notice">
+                Select a patient to write notes after the consultation or view
+                an existing clinical record.
+              </p>
+            ) : (
+              <form onSubmit={publishSummary} className="doctor-notes__form">
+                {selectedAppointment.consultationType === "ONLINE" &&
+                  canWriteSummary && (
+                    <div id="consultation-chat">
+                      <ConsultationChat
+                        appointmentId={selectedAppointment.appointmentId}
+                        status={selectedAppointment.status}
+                        viewerRole="DOCTOR"
+                      />
+                    </div>
+                  )}
+                {!canWriteSummary && (
+                  <p className="doctor-notes__notice">
+                    Clinical notes can be saved after this consultation has
+                    started.
+                  </p>
+                )}
+                <p className="doctor-notes__notice">
+                  This record is visible only to you and the patient after the
+                  consultation is completed. The backend enforces that access.
+                </p>
+                <label>
+                  Symptoms
+                  <textarea
+                    className="field min-h-20"
+                    maxLength={2000}
+                    value={summaryForm.symptoms}
+                    onChange={(event) =>
+                      updateSummaryField("symptoms", event.target.value)
+                    }
+                    disabled={!canWriteSummary}
+                  />
+                </label>
+                <label>
+                  Diagnosis summary <span>*</span>
+                  <textarea
+                    className="field min-h-24"
+                    maxLength={2000}
+                    value={summaryForm.diagnosis}
+                    onChange={(event) =>
+                      updateSummaryField("diagnosis", event.target.value)
+                    }
+                    required
+                    disabled={!canWriteSummary}
+                  />
+                </label>
+                <label>
+                  Clinical notes and treatment
+                  <textarea
+                    className="field min-h-24"
+                    maxLength={4000}
+                    value={summaryForm.treatmentNotes}
+                    onChange={(event) =>
+                      updateSummaryField("treatmentNotes", event.target.value)
+                    }
+                    disabled={!canWriteSummary}
+                  />
+                </label>
+                <label>
+                  Advice and prescription
+                  <textarea
+                    className="field min-h-24"
+                    maxLength={4000}
+                    value={summaryForm.prescription}
+                    onChange={(event) =>
+                      updateSummaryField("prescription", event.target.value)
+                    }
+                    disabled={!canWriteSummary}
+                  />
+                </label>
+                <div className="doctor-notes__follow-up">
+                  <label>
+                    Follow-up instructions
+                    <textarea
+                      className="field min-h-20"
+                      maxLength={2000}
+                      value={summaryForm.followUpInstructions}
+                      onChange={(event) =>
+                        updateSummaryField(
+                          "followUpInstructions",
+                          event.target.value
+                        )
+                      }
+                      disabled={!canWriteSummary}
+                    />
+                  </label>
+                  <label>
+                    Recommended follow-up date
+                    <input
+                      className="field"
+                      type="date"
+                      value={summaryForm.followUpDate}
+                      onChange={(event) =>
+                        updateSummaryField("followUpDate", event.target.value)
+                      }
+                      disabled={!canWriteSummary}
+                    />
+                  </label>
+                </div>
+                {summary && (
+                  <p className="text-xs text-slate-500">
+                    Published {new Date(summary.updatedAt).toLocaleString()}
+                  </p>
+                )}
+                {summaryError && (
+                  <p role="alert" className="workspace-inline-error">
+                    {summaryError}
+                  </p>
+                )}
+                {summaryMessage && (
+                  <p role="status" className="workspace-inline-success">
+                    {summaryMessage}
+                  </p>
+                )}
+                <div className="doctor-notes__actions">
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={savingSummary || !canWriteSummary}
+                  >
+                    {savingSummary
+                      ? "Saving notes…"
+                      : summary
+                        ? "Update and save notes"
+                        : canWriteSummary
+                          ? "Complete consultation and save notes"
+                          : "Save notes"}
+                  </button>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => {
+                      setSelectedAppointment(null);
+                      setSummary(null);
+                      setSummaryForm(EMPTY_SUMMARY);
+                    }}
+                  >
+                    Clear selection
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          <aside className="doctor-notes__patient-panel">
+            <h2>Session patients</h2>
+            <p>Select the patient whose consultation record you want to open.</p>
+            <div className="doctor-notes__patient-list">
+              {notePatients.map((appointment) => (
+                <label
+                  className={`doctor-notes__patient-option${selectedAppointment?.appointmentId === appointment.appointmentId ? " is-selected" : ""}`}
+                  key={appointment.appointmentId}
+                >
+                  <input
+                    type="radio"
+                    name="doctor-notes-patient"
+                    checked={
+                      selectedAppointment?.appointmentId ===
+                      appointment.appointmentId
+                    }
+                    onChange={() => openAppointmentNotes(appointment)}
+                  />
+                  <span>
+                    <strong>
+                      #{appointment.appointmentNumber} · {appointment.patientName}
+                    </strong>
+                    <small>
+                      {appointment.status.replaceAll("_", " ")} ·{" "}
+                      {appointment.consultationType}
+                    </small>
+                  </span>
+                </label>
+              ))}
+              {notePatients.length === 0 && (
+                <p className="workspace-empty">No patients in this session.</p>
+              )}
+            </div>
+          </aside>
+        </section>
+      </div>
     </Workspace>
   );
 }

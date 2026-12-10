@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import Workspace from "@/components/common/workspace";
 import { ApiError, apiRequest } from "@/lib/api";
@@ -97,9 +103,14 @@ function canStartConsultation(appointment: DoctorAppointment) {
   return ["BOOKED", "CHECKED_IN", "ARRIVED"].includes(appointment.status);
 }
 
+function formatTime(value: string) {
+  return (value.includes("T") ? value.split("T")[1] : value).slice(0, 5);
+}
+
 export default function DoctorSessionWorkspace() {
   const [sessionDate, setSessionDate] = useState(dateKeyInColombo);
   const [sessions, setSessions] = useState<SessionWithQueue[]>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pageError, setPageError] = useState("");
@@ -127,23 +138,32 @@ export default function DoctorSessionWorkspace() {
       return rows;
   }, [sessionDate]);
 
+  const applySessionRows = useCallback((rows: SessionWithQueue[]) => {
+    setSessions(rows);
+    setSelectedSessionId((current) =>
+      rows.some(({ session }) => session.sessionId === current)
+        ? current
+        : rows[0]?.session.sessionId ?? ""
+    );
+  }, []);
+
   const loadSessions = useCallback(async () => {
     setPageError("");
     setLoading(true);
     try {
-      setSessions(await fetchSessions());
+      applySessionRows(await fetchSessions());
     } catch (cause) {
       setPageError(requestErrorMessage(cause, "Unable to load your sessions."));
     } finally {
       setLoading(false);
     }
-  }, [fetchSessions]);
+  }, [applySessionRows, fetchSessions]);
 
   useEffect(() => {
     let active = true;
     fetchSessions()
       .then((rows) => {
-        if (active) setSessions(rows);
+        if (active) applySessionRows(rows);
       })
       .catch((cause: unknown) => {
         if (active) {
@@ -159,7 +179,24 @@ export default function DoctorSessionWorkspace() {
     return () => {
       active = false;
     };
-  }, [fetchSessions]);
+  }, [applySessionRows, fetchSessions]);
+
+  const selectedSession = sessions.find(
+    ({ session }) => session.sessionId === selectedSessionId
+  );
+  const session = selectedSession?.session;
+  const queue = selectedSession?.queue;
+  const beforeCutoff = session ? beforeDoctorActionCutoff(session) : false;
+  const canCancelOrDelay =
+    Boolean(session) &&
+    beforeCutoff &&
+    ["SCHEDULED", "OPEN"].includes(session?.status ?? "");
+  const activeCount =
+    queue?.appointments.filter((appointment) =>
+      ["BOOKED", "CHECKED_IN", "ARRIVED", "IN_CONSULTATION"].includes(
+        appointment.status
+      )
+    ).length ?? 0;
 
   async function runSessionAction(
     sessionId: string,
@@ -263,238 +300,274 @@ export default function DoctorSessionWorkspace() {
       role="doctor"
       title="My Sessions"
       description="Manage scheduled sessions and work through each patient in queue-number order."
+      showPageHeading={false}
     >
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <label className="text-sm font-semibold">
-          Session date
-          <input
-            className="field mt-1"
-            type="date"
-            value={sessionDate}
-            onChange={(event) => {
-              setLoading(true);
-              setSessionDate(event.target.value);
-            }}
-          />
-        </label>
-        <button
-          className="secondary-button"
-          type="button"
-          onClick={() => void loadSessions()}
-          disabled={loading}
-        >
-          Refresh sessions
-        </button>
-      </div>
+      <div className="space-y-5">
+        <section className="doctor-console__hero workspace-section">
+          <div>
+            <p className="doctor-console__welcome">DOCTOR CONSOLE</p>
+            <h2>Patient list</h2>
+            <p>Review the selected session and work through the patient queue.</p>
+          </div>
+          <div className="doctor-console__selector">
+            <label htmlFor="doctor-session-date">Session date</label>
+            <input
+              id="doctor-session-date"
+              className="field"
+              type="date"
+              value={sessionDate}
+              onChange={(event) => {
+                if (!event.target.value) return;
+                setLoading(true);
+                setSelectedSessionId("");
+                setSessionDate(event.target.value);
+              }}
+            />
+            <label htmlFor="doctor-session-select">Session</label>
+            <select
+              id="doctor-session-select"
+              className="field"
+              value={selectedSessionId}
+              onChange={(event) => setSelectedSessionId(event.target.value)}
+              disabled={sessions.length === 0}
+            >
+              {sessions.map(({ session: sessionRow }, index) => (
+                <option key={sessionRow.sessionId} value={sessionRow.sessionId}>
+                  Session {index + 1} · {formatTime(sessionRow.startTime)}–
+                  {formatTime(sessionRow.endTime)} · {sessionRow.consultationType}
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
 
-      {message && (
-        <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-          {message}
-        </p>
-      )}
-      {pageError && (
-        <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {pageError}
-        </p>
-      )}
+        {message && (
+          <p role="status" className="workspace-inline-success">
+            {message}
+          </p>
+        )}
+        {pageError && (
+          <p role="alert" className="workspace-inline-error">
+            {pageError}
+          </p>
+        )}
 
-      {loading ? (
-        <p className="card text-sm text-slate-600">Loading sessions and queues…</p>
-      ) : sessions.length === 0 ? (
-        <p className="card text-sm text-slate-600">
-          No sessions are scheduled for this date.
-        </p>
-      ) : (
-        <div className="grid gap-5">
-          {sessions.map(({ session, queue }) => {
-            const beforeCutoff = beforeDoctorActionCutoff(session);
-            const canCancelOrDelay =
-              beforeCutoff && ["SCHEDULED", "OPEN"].includes(session.status);
-            const activeCount = queue.appointments.filter((appointment) =>
-              ["BOOKED", "CHECKED_IN", "ARRIVED", "IN_CONSULTATION"].includes(
-                appointment.status
-              )
-            ).length;
+        {loading ? (
+          <p className="workspace-section workspace-empty">
+            Loading sessions and queues…
+          </p>
+        ) : !session || !queue ? (
+          <section className="doctor-records">
+            <header className="doctor-records__header">
+              <div>
+                <h2>Patients in this session</h2>
+                <p>No sessions are scheduled for {sessionDate}.</p>
+              </div>
+            </header>
+            <p className="workspace-empty">Choose another date to continue.</p>
+          </section>
+        ) : (
+          <section className="doctor-records" id="patient-list">
+            <header className="doctor-records__header">
+              <div>
+                <h2>
+                  {session.consultationType === "ONLINE"
+                    ? "Online session"
+                    : `Physical session${session.roomNumber ? ` · Room ${session.roomNumber}` : ""}`}
+                </h2>
+                <p>
+                  {session.sessionDate} · {formatTime(session.startTime)}–
+                  {formatTime(session.endTime)} ·{" "}
+                  {session.status.replaceAll("_", " ")}
+                  {session.delayMinutes > 0
+                    ? ` · delayed ${session.delayMinutes} min`
+                    : ""}
+                  {" · "}
+                  Queue {queue.nowServing ?? "—"} in consultation
+                </p>
+              </div>
+              <span>
+                {activeCount} active · {queue.availableSlots} slots available
+              </span>
+            </header>
 
-            return (
-              <section className="card space-y-4" key={session.sessionId}>
-                <header className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold">
-                      {session.consultationType === "ONLINE"
-                        ? "Online session"
-                        : `Physical session${session.roomNumber ? ` · Room ${session.roomNumber}` : ""}`}
-                    </h2>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {session.sessionDate} · {session.startTime}–{session.endTime}
-                      {" · "}
-                      {session.status.replaceAll("_", " ")}
-                      {session.delayMinutes > 0
-                        ? ` · delayed ${session.delayMinutes} min`
-                        : ""}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      Queue {queue.nowServing ?? "—"} in consultation ·{" "}
-                      {activeCount} active appointments · {queue.availableSlots} slots
-                      available
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {session.status === "SCHEDULED" && (
-                      <button
-                        className="primary-button"
-                        type="button"
-                        disabled={busyId === session.sessionId}
-                        onClick={() =>
-                          void runSessionAction(
-                            session.sessionId,
-                            "open",
-                            {},
-                            "Session opened for consultation bookings."
-                          )
-                        }
-                      >
-                        Open session
-                      </button>
-                    )}
-                    {session.status === "OPEN" && (
-                      <button
-                        className="primary-button"
-                        type="button"
-                        disabled={busyId === session.sessionId}
-                        onClick={() =>
-                          void runSessionAction(
-                            session.sessionId,
-                            "start",
-                            {},
-                            "Session started. Follow the appointment queue."
-                          )
-                        }
-                      >
-                        Start session
-                      </button>
-                    )}
-                    {session.status === "IN_PROGRESS" && activeCount === 0 && (
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        disabled={busyId === session.sessionId}
-                        onClick={() =>
-                          void runSessionAction(
-                            session.sessionId,
-                            "complete",
-                            {},
-                            "Session completed."
-                          )
-                        }
-                      >
-                        Complete session
-                      </button>
-                    )}
-                    <Link className="secondary-button" href="/doctor/consultation">
-                      Consultations
-                    </Link>
-                  </div>
-                </header>
-
-                {canCancelOrDelay ? (
-                  <div className="grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-[1fr_auto_auto] sm:items-end">
-                    <label className="text-sm font-medium">
-                      Delay session by (minutes)
-                      <input
-                        className="field mt-1"
-                        type="number"
-                        min="0"
-                        max="480"
-                        value={delayMinutes[session.sessionId] ?? "15"}
-                        onChange={(event) =>
-                          setDelayMinutes((current) => ({
-                            ...current,
-                            [session.sessionId]: event.target.value,
-                          }))
-                        }
-                      />
-                    </label>
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      disabled={busyId === session.sessionId}
-                      onClick={() => {
-                        const value = Number(delayMinutes[session.sessionId] ?? "15");
-                        if (!Number.isInteger(value) || value < 0) {
-                          setPageError("Enter a valid non-negative delay in minutes.");
-                          return;
-                        }
-                        void runSessionAction(
-                          session.sessionId,
-                          "delay",
-                          { delayMinutes: value },
-                          `Session delayed by ${value} minutes.`
-                        );
-                      }}
-                    >
-                      Apply delay
-                    </button>
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      disabled={busyId === session.sessionId}
-                      onClick={() => {
-                        setCancelingSessionId(session.sessionId);
-                        setCancelReason("");
-                      }}
-                    >
-                      Cancel session
-                    </button>
-                  </div>
-                ) : (
-                  ["SCHEDULED", "OPEN"].includes(session.status) && (
-                    <p className="border-t border-slate-200 pt-3 text-sm text-slate-600">
-                      Session cancellation and delay close{" "}
-                      {session.consultationType === "PHYSICAL" ? "60" : "30"} minutes
-                      before the start time.
-                    </p>
-                  )
+            <div className="doctor-console__toolbar">
+              {session.status === "SCHEDULED" && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  disabled={busyId === session.sessionId}
+                  onClick={() =>
+                    void runSessionAction(
+                      session.sessionId,
+                      "open",
+                      {},
+                      "Session opened for consultation bookings."
+                    )
+                  }
+                >
+                  Open session
+                </button>
+              )}
+              {session.status === "OPEN" && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  disabled={busyId === session.sessionId}
+                  onClick={() =>
+                    void runSessionAction(
+                      session.sessionId,
+                      "start",
+                      {},
+                      "Session started. Follow the appointment queue."
+                    )
+                  }
+                >
+                  Start session
+                </button>
+              )}
+              {session.status === "IN_PROGRESS" && activeCount === 0 && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={busyId === session.sessionId}
+                  onClick={() =>
+                    void runSessionAction(
+                      session.sessionId,
+                      "complete",
+                      {},
+                      "Session completed."
+                    )
+                  }
+                >
+                  Complete session
+                </button>
+              )}
+              {canCancelOrDelay && (
+                <>
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    Delay by
+                    <input
+                      className="field w-24"
+                      type="number"
+                      min="0"
+                      max="480"
+                      value={delayMinutes[session.sessionId] ?? "15"}
+                      onChange={(event) =>
+                        setDelayMinutes((current) => ({
+                          ...current,
+                          [session.sessionId]: event.target.value,
+                        }))
+                      }
+                    />
+                    minutes
+                  </label>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={busyId === session.sessionId}
+                    onClick={() => {
+                      const value = Number(delayMinutes[session.sessionId] ?? "15");
+                      if (!Number.isInteger(value) || value < 0) {
+                        setPageError("Enter a valid non-negative delay in minutes.");
+                        return;
+                      }
+                      void runSessionAction(
+                        session.sessionId,
+                        "delay",
+                        { delayMinutes: value },
+                        `Session delayed by ${value} minutes.`
+                      );
+                    }}
+                  >
+                    Apply delay
+                  </button>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={busyId === session.sessionId}
+                    onClick={() => {
+                      setCancelingSessionId(session.sessionId);
+                      setCancelReason("");
+                    }}
+                  >
+                    Cancel session
+                  </button>
+                </>
+              )}
+              {["SCHEDULED", "OPEN"].includes(session.status) &&
+                !canCancelOrDelay && (
+                  <p className="text-sm text-slate-600">
+                    Session cancellation and delay close{" "}
+                    {session.consultationType === "PHYSICAL" ? "60" : "30"}{" "}
+                    minutes before the start time.
+                  </p>
                 )}
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => void loadSessions()}
+                disabled={loading}
+              >
+                Refresh queue
+              </button>
+            </div>
 
-                {cancelingSessionId === session.sessionId && (
-                  <form onSubmit={cancelSession} className="grid gap-3">
-                    <label className="text-sm font-medium">
-                      Reason for cancelling the session
-                      <textarea
-                        className="field mt-1 min-h-20"
-                        maxLength={500}
-                        value={cancelReason}
-                        onChange={(event) => setCancelReason(event.target.value)}
-                        required
-                      />
-                    </label>
-                    <div className="flex gap-2">
-                      <button
-                        className="primary-button"
-                        type="submit"
-                        disabled={busyId === session.sessionId}
-                      >
-                        Confirm cancellation
-                      </button>
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        onClick={() => setCancelingSessionId(null)}
-                        disabled={busyId === session.sessionId}
-                      >
-                        Keep session
-                      </button>
-                    </div>
-                  </form>
-                )}
+            {cancelingSessionId === session.sessionId && (
+              <form
+                onSubmit={cancelSession}
+                className="grid gap-3 border-t border-slate-200 p-4"
+              >
+                <label className="text-sm font-medium">
+                  Reason for cancelling the session
+                  <textarea
+                    className="field mt-1 min-h-20"
+                    maxLength={500}
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                    required
+                  />
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={busyId === session.sessionId}
+                  >
+                    Confirm cancellation
+                  </button>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => setCancelingSessionId(null)}
+                    disabled={busyId === session.sessionId}
+                  >
+                    Keep session
+                  </button>
+                </div>
+              </form>
+            )}
 
-                <div className="grid gap-3 border-t border-slate-200 pt-4">
-                  <h3 className="font-semibold">Patient queue</h3>
+            <div className="workspace-table-wrap">
+              <table className="workspace-table doctor-records__table">
+                <thead>
+                  <tr>
+                    <th>No.</th>
+                    <th>Patient</th>
+                    <th>Type</th>
+                    <th>Check-in</th>
+                    <th>Status</th>
+                    <th>Payment</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
                   {queue.appointments.length === 0 ? (
-                    <p className="text-sm text-slate-600">
-                      No appointments are booked in this session.
-                    </p>
+                    <tr>
+                      <td colSpan={7} className="workspace-empty">
+                        No appointments are booked in this session.
+                      </td>
+                    </tr>
                   ) : (
                     queue.appointments.map((appointment) => {
                       const pendingDecision =
@@ -522,157 +595,165 @@ export default function DoctorSessionWorkspace() {
                         canStartConsultation(appointment);
 
                       return (
-                        <article
-                          className="rounded-lg border border-slate-200 p-3"
-                          key={appointment.appointmentId}
-                        >
-                          <div className="flex flex-wrap justify-between gap-2">
-                            <div>
-                              <p className="font-semibold">
-                                #{appointment.appointmentNumber ?? "—"} · {appointment.patientName}
-                              </p>
-                              <p className="text-sm text-slate-600">
-                                {appointment.estimatedConsultationTime
-                                  ? `Estimated ${appointment.estimatedConsultationTime.replace("T", " ")} · `
-                                  : ""}
-                                {appointment.status.replaceAll("_", " ")}
-                              </p>
-                            </div>
-                            <p className="text-sm">
-                              {appointment.acceptanceStatus.replaceAll("_", " ")} ·{" "}
+                        <Fragment key={appointment.appointmentId}>
+                          <tr>
+                            <td>#{appointment.appointmentNumber ?? "—"}</td>
+                            <td className="workspace-table__primary">
+                              {appointment.patientName}
+                            </td>
+                            <td>{appointment.consultationType}</td>
+                            <td>
+                              {appointment.estimatedConsultationTime
+                                ? formatTime(appointment.estimatedConsultationTime)
+                                : appointment.status === "ARRIVED"
+                                  ? "Arrived"
+                                  : appointment.status === "CHECKED_IN"
+                                    ? "Checked in"
+                                    : "—"}
+                            </td>
+                            <td>
+                              {pendingDecision
+                                ? "Awaiting decision"
+                                : appointment.status.replaceAll("_", " ")}
+                            </td>
+                            <td>
                               {appointment.paymentStatus.replaceAll("_", " ")}
-                            </p>
-                          </div>
-
-                          {pendingDecision && (
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              <button
-                                className="primary-button"
-                                type="button"
-                                disabled={busyId === appointment.appointmentId}
-                                onClick={() =>
-                                  void runAppointmentAction(
-                                    appointment,
-                                    "accept",
-                                    {},
-                                    `Appointment #${appointment.appointmentNumber} accepted. Payment is now available.`
-                                  )
-                                }
-                              >
-                                Accept appointment
-                              </button>
-                              <button
-                                className="secondary-button"
-                                type="button"
-                                disabled={busyId === appointment.appointmentId}
-                                onClick={() => {
-                                  setDecliningId(appointment.appointmentId);
-                                  setDeclineReason("");
-                                }}
-                              >
-                                Decline
-                              </button>
-                            </div>
-                          )}
-
-                          {decliningId === appointment.appointmentId && (
-                            <form
-                              onSubmit={declineAppointment}
-                              className="mt-3 grid gap-2"
-                            >
-                              <label className="text-sm font-medium">
-                                Reason for declining
-                                <textarea
-                                  className="field mt-1 min-h-16"
-                                  maxLength={500}
-                                  value={declineReason}
-                                  onChange={(event) =>
-                                    setDeclineReason(event.target.value)
-                                  }
-                                  required
-                                />
-                              </label>
-                              <div className="flex gap-2">
-                                <button
-                                  className="primary-button"
-                                  type="submit"
-                                  disabled={busyId === appointment.appointmentId}
-                                >
-                                  Confirm decline
-                                </button>
-                                <button
-                                  className="secondary-button"
-                                  type="button"
-                                  onClick={() => setDecliningId(null)}
-                                  disabled={busyId === appointment.appointmentId}
-                                >
-                                  Keep appointment
-                                </button>
+                            </td>
+                            <td>
+                              <div className="flex flex-wrap gap-1">
+                                {pendingDecision && (
+                                  <>
+                                    <button
+                                      className="primary-button doctor-records__action"
+                                      type="button"
+                                      disabled={busyId === appointment.appointmentId}
+                                      onClick={() =>
+                                        void runAppointmentAction(
+                                          appointment,
+                                          "accept",
+                                          {},
+                                          `Appointment #${appointment.appointmentNumber} accepted. Payment is now available.`
+                                        )
+                                      }
+                                    >
+                                      Accept
+                                    </button>
+                                    <button
+                                      className="secondary-button doctor-records__action"
+                                      type="button"
+                                      disabled={busyId === appointment.appointmentId}
+                                      onClick={() => {
+                                        setDecliningId(appointment.appointmentId);
+                                        setDeclineReason("");
+                                      }}
+                                    >
+                                      Decline
+                                    </button>
+                                  </>
+                                )}
+                                {canMarkArrived && (
+                                  <button
+                                    className="secondary-button doctor-records__action"
+                                    type="button"
+                                    disabled={busyId === appointment.appointmentId}
+                                    onClick={() =>
+                                      void runAppointmentAction(
+                                        appointment,
+                                        "arrive",
+                                        {},
+                                        `Arrival recorded for appointment #${appointment.appointmentNumber}.`
+                                      )
+                                    }
+                                  >
+                                    Mark arrived
+                                  </button>
+                                )}
+                                {canMarkNoShow && (
+                                  <button
+                                    className="secondary-button doctor-records__action"
+                                    type="button"
+                                    disabled={busyId === appointment.appointmentId}
+                                    onClick={() =>
+                                      void runAppointmentAction(
+                                        appointment,
+                                        "no-show",
+                                        {},
+                                        `Appointment #${appointment.appointmentNumber} marked as no-show.`
+                                      )
+                                    }
+                                  >
+                                    No-show
+                                  </button>
+                                )}
+                                {canStart && (
+                                  <Link
+                                    className="primary-button doctor-records__action"
+                                    href="/doctor/consultation#consultation-window"
+                                  >
+                                    Open consultation
+                                  </Link>
+                                )}
+                                {["BOOKED", "CHECKED_IN", "ARRIVED"].includes(
+                                  appointment.status
+                                ) &&
+                                  earlierNumber !== null && (
+                                    <span className="text-xs text-slate-600">
+                                      Resolve #{earlierNumber} first.
+                                    </span>
+                                  )}
                               </div>
-                            </form>
+                            </td>
+                          </tr>
+                          {decliningId === appointment.appointmentId && (
+                            <tr>
+                              <td colSpan={7}>
+                                <form
+                                  onSubmit={declineAppointment}
+                                  className="grid gap-2 p-2"
+                                >
+                                  <label className="text-sm font-medium">
+                                    Reason for declining
+                                    <textarea
+                                      className="field mt-1 min-h-16"
+                                      maxLength={500}
+                                      value={declineReason}
+                                      onChange={(event) =>
+                                        setDeclineReason(event.target.value)
+                                      }
+                                      required
+                                    />
+                                  </label>
+                                  <div className="flex gap-2">
+                                    <button
+                                      className="primary-button"
+                                      type="submit"
+                                      disabled={busyId === appointment.appointmentId}
+                                    >
+                                      Confirm decline
+                                    </button>
+                                    <button
+                                      className="secondary-button"
+                                      type="button"
+                                      onClick={() => setDecliningId(null)}
+                                      disabled={busyId === appointment.appointmentId}
+                                    >
+                                      Keep appointment
+                                    </button>
+                                  </div>
+                                </form>
+                              </td>
+                            </tr>
                           )}
-
-                          {canMarkArrived && (
-                            <button
-                              className="secondary-button mt-3"
-                              type="button"
-                              disabled={busyId === appointment.appointmentId}
-                              onClick={() =>
-                                void runAppointmentAction(
-                                  appointment,
-                                  "arrive",
-                                  {},
-                                  `Arrival recorded for appointment #${appointment.appointmentNumber}.`
-                                )
-                              }
-                            >
-                              Mark arrived
-                            </button>
-                          )}
-                          {canMarkNoShow && (
-                            <button
-                              className="secondary-button mt-3"
-                              type="button"
-                              disabled={busyId === appointment.appointmentId}
-                              onClick={() =>
-                                void runAppointmentAction(
-                                  appointment,
-                                  "no-show",
-                                  {},
-                                  `Appointment #${appointment.appointmentNumber} marked as no-show.`
-                                )
-                              }
-                            >
-                              Mark no-show
-                            </button>
-                          )}
-                          {canStart ? (
-                            <Link
-                              className="primary-button ml-2 mt-3"
-                              href="/doctor/consultation"
-                            >
-                              Open consultation
-                            </Link>
-                          ) : (
-                            ["BOOKED", "CHECKED_IN", "ARRIVED"].includes(
-                              appointment.status
-                            ) &&
-                            earlierNumber !== null && (
-                              <p className="mt-2 text-sm text-slate-600">
-                                Resolve appointment #{earlierNumber} first.
-                              </p>
-                            )
-                          )}
-                        </article>
+                        </Fragment>
                       );
                     })
                   )}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+      </div>
     </Workspace>
   );
 }

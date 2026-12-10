@@ -10,6 +10,7 @@ import {
 } from "react";
 import Footer from "@/components/common/footer";
 import { LoadingIndicator } from "@/components/common/loading-indicator";
+import NotificationBell from "@/components/common/notification-bell";
 import { verifyWorkspaceSession } from "@/lib/workspace-session";
 import styles from "./workspace.module.css";
 
@@ -26,9 +27,11 @@ const navigation: Record<string, Item[]> = {
     { label: "Consultation", href: "/consultation" },
   ],
   doctor: [
-    { label: "Dashboard", href: "/doctor/dashboard" },
-    { label: "My Sessions", href: "/doctor/sessions" },
-    { label: "Consultations", href: "/doctor/consultation" },
+    { label: "Sessions and appointments", href: "/doctor/sessions" },
+    {
+      label: "Consultation window",
+      href: "/doctor/consultation#consultation-window",
+    },
   ],
   manager: [
     { label: "Dashboard", href: "/manager/dashboard" },
@@ -64,7 +67,15 @@ export default function Workspace({
   >(null);
   const [sessionEmail, setSessionEmail] = useState("");
   const [sessionError, setSessionError] = useState("");
+  const [currentHash, setCurrentHash] = useState("");
   const items = navigation[role];
+
+  useEffect(() => {
+    const updateHash = () => setCurrentHash(window.location.hash);
+    updateHash();
+    window.addEventListener("hashchange", updateHash);
+    return () => window.removeEventListener("hashchange", updateHash);
+  }, [pathname]);
 
   useEffect(() => {
     let active = true;
@@ -147,19 +158,7 @@ export default function Workspace({
               </span>
             </div>
             <div className={styles.patientHeaderActions}>
-              <Link href="/notifications" className={styles.patientAlerts}>
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                >
-                  <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-                  <path d="M10 21h4" />
-                </svg>
-                Alerts
-              </Link>
+              <NotificationBell />
               <span className={styles.patientPortal}>Patient portal</span>
               <span className={styles.patientEmail}>
                 {sessionEmail || "Signed in"}
@@ -198,6 +197,127 @@ export default function Workspace({
             </div>
           )}
           {children}
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (role === "doctor") {
+    const sidebarItems: Item[] = [
+      { label: "Today's sessions", href: "/doctor/dashboard" },
+      { label: "Patient list", href: "/doctor/sessions#patient-list" },
+      {
+        label: "Past consultations",
+        href: "/doctor/consultation#history",
+      },
+      { label: "Notes", href: "/doctor/consultation#notes" },
+      {
+        label: "Consultation window",
+        href: "/doctor/consultation#consultation-window",
+      },
+    ];
+
+    return (
+      <div className="workspace-page">
+        <header className="workspace-topbar">
+          <div className="workspace-topbar__main">
+            <div className="workspace-topbar__brand">
+              <Link
+                href="/"
+                className="text-lg font-extrabold tracking-tight text-[#264858] sm:text-xl"
+              >
+                MediChannel
+              </Link>
+              <span className="workspace-topbar__hospital">
+                Lanka Care Hospital <span>· Colombo</span>
+              </span>
+            </div>
+            <div className="workspace-topbar__account">
+              <span className="workspace-topbar__role">Doctor portal</span>
+              <span className="workspace-topbar__email">
+                {sessionEmail || "Signed in"}
+              </span>
+              <form onSubmit={logout}>
+                <button className="workspace-logout" type="submit">
+                  Log out
+                </button>
+              </form>
+            </div>
+          </div>
+          <nav className="workspace-nav" aria-label="Doctor primary navigation">
+            {items.map((item) => {
+              const isActive =
+                item.href === "/doctor/sessions"
+                  ? pathname === "/doctor/dashboard" ||
+                    pathname === "/doctor/sessions"
+                  : pathname === "/doctor/consultation";
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`workspace-nav__link${isActive ? " is-active" : ""}`}
+                  aria-current={isActive ? "page" : undefined}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </header>
+
+        <main className="workspace-main">
+          <div className="workspace-doctor-layout">
+            <aside className="workspace-doctor-sidebar">
+              <p className="workspace-doctor-sidebar__heading">
+                Doctor workspace
+              </p>
+              <nav aria-label="Doctor workspace pages">
+                {sidebarItems.map((item) => {
+                  const [itemPath, itemAnchor] = item.href.split("#");
+                  const itemHash = itemAnchor ? `#${itemAnchor}` : "";
+                  const isDefaultRoute =
+                    !currentHash &&
+                    ((pathname === "/doctor/sessions" &&
+                      item.label === "Patient list") ||
+                      (pathname === "/doctor/consultation" &&
+                        item.label === "Consultation window"));
+                  const isActive =
+                    pathname === itemPath &&
+                    (itemHash
+                      ? currentHash === itemHash || isDefaultRoute
+                      : true);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`workspace-doctor-sidebar__link${isActive ? " is-active" : ""}`}
+                      aria-current={isActive ? "page" : undefined}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </aside>
+            <div className="workspace-doctor-content">
+              {showPageHeading && (
+                <div className="workspace-page-head">
+                  <div>
+                    <p className="workspace-page-head__eyebrow">
+                      DOCTOR WORKSPACE <span>·</span> {title}
+                    </p>
+                    <h1>{title}</h1>
+                    <p>{description}</p>
+                  </div>
+                  <span className="workspace-page-head__mark" aria-hidden="true">
+                    +
+                  </span>
+                </div>
+              )}
+              {children}
+            </div>
+          </div>
         </main>
         <Footer />
       </div>

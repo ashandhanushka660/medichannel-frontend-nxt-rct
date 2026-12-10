@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import StatCard from "@/components/common/stat-card";
-import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
+import { LoadingIndicator } from "@/components/common/loading-indicator";
 import Workspace from "@/components/common/workspace";
 import { apiRequest } from "@/lib/api";
 
@@ -22,6 +21,9 @@ type DoctorAppointment = {
   consultationType: string;
   status: string;
   acceptanceStatus?: string | null;
+  paymentStatus?: string | null;
+  sessionId?: string;
+  estimatedConsultationTime?: string | null;
 };
 
 type DoctorSession = {
@@ -45,7 +47,7 @@ function clinicTodayISO() {
 }
 
 function formatTime(value: string) {
-  return value.slice(0, 5);
+  return (value.includes("T") ? value.split("T")[1] : value).slice(0, 5);
 }
 
 function formatCount(value: number) {
@@ -56,28 +58,37 @@ export default function DoctorDashboard() {
   const [profile, setProfile] = useState<DoctorProfile | null>(null);
   const [appointments, setAppointments] = useState<DoctorAppointment[]>([]);
   const [sessions, setSessions] = useState<DoctorSession[]>([]);
+  const [selectedDate, setSelectedDate] = useState(clinicTodayISO);
+  const [selectedSessionId, setSelectedSessionId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    const date = clinicTodayISO();
 
     Promise.all([
       apiRequest<DoctorProfile>("doctor/profile", { signal: controller.signal }),
-      apiRequest<DoctorAppointment[]>(`doctor/appointments?date=${date}`, {
-        signal: controller.signal,
-      }),
-      apiRequest<DoctorSession[]>(`doctor/sessions?date=${date}`, {
-        signal: controller.signal,
-      }),
+      apiRequest<DoctorAppointment[]>(
+        `doctor/appointments?date=${encodeURIComponent(selectedDate)}`,
+        { signal: controller.signal }
+      ),
+      apiRequest<DoctorSession[]>(
+        `doctor/sessions?date=${encodeURIComponent(selectedDate)}`,
+        { signal: controller.signal }
+      ),
     ])
       .then(([doctor, appointmentRows, sessionRows]) => {
         if (controller.signal.aborted) return;
         setProfile(doctor);
         setAppointments(Array.isArray(appointmentRows) ? appointmentRows : []);
-        setSessions(Array.isArray(sessionRows) ? sessionRows : []);
+        const nextSessions = Array.isArray(sessionRows) ? sessionRows : [];
+        setSessions(nextSessions);
+        setSelectedSessionId((current) =>
+          nextSessions.some((session) => session.sessionId === current)
+            ? current
+            : nextSessions[0]?.sessionId ?? ""
+        );
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
@@ -95,16 +106,31 @@ export default function DoctorDashboard() {
       });
 
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [reloadKey, selectedDate]);
 
-  const waiting = appointments.filter((appointment) =>
-    ["BOOKED", "CHECKED_IN", "ARRIVED"].includes(appointment.status)
+  const selectedSession = sessions.find(
+    (session) => session.sessionId === selectedSessionId
+  );
+  const hasSessionReferences = appointments.every(
+    (appointment) => Boolean(appointment.sessionId)
+  );
+  const visibleAppointments =
+    selectedSessionId && hasSessionReferences
+      ? appointments.filter(
+          (appointment) => appointment.sessionId === selectedSessionId
+        )
+      : appointments;
+  const booked = visibleAppointments.filter(
+    (appointment) => appointment.status === "BOOKED"
   ).length;
-  const completed = appointments.filter(
+  const waiting = visibleAppointments.filter((appointment) =>
+    ["CHECKED_IN", "ARRIVED"].includes(appointment.status)
+  ).length;
+  const inConsultation = visibleAppointments.filter(
+    (appointment) => appointment.status === "IN_CONSULTATION"
+  ).length;
+  const completed = visibleAppointments.filter(
     (appointment) => appointment.status === "COMPLETED"
-  ).length;
-  const activeSessions = sessions.filter((session) =>
-    ["OPEN", "IN_PROGRESS"].includes(session.status)
   ).length;
 
   function retry() {
@@ -118,8 +144,9 @@ export default function DoctorDashboard() {
       role="doctor"
       title="Doctor Dashboard"
       description="Your schedule, queue, and appointments for today."
+      showPageHeading={false}
     >
-      <div className="space-y-6">
+      <div className="space-y-5">
         {loading && (
           <p className="card text-slate-500">
             <LoadingIndicator label="Loading your schedule..." />
@@ -140,118 +167,133 @@ export default function DoctorDashboard() {
 
         {!loading && !error && (
           <>
-            <section className="card flex flex-wrap items-center justify-between gap-3">
+            <section className="doctor-console__hero workspace-section">
               <div>
-                <h2 className="text-xl font-bold">
-                  Dr. {profile?.firstName} {profile?.lastName}
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {profile?.specialisation || "Doctor"} · {clinicTodayISO()}
+                <p className="doctor-console__welcome">DOCTOR CONSOLE</p>
+                <h2>Today&apos;s sessions</h2>
+                <p>
+                  Welcome, Dr. {profile?.firstName} {profile?.lastName}
+                  {profile?.specialisation ? ` · ${profile.specialisation}` : ""}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Link href="/doctor/sessions" className="primary-button">
-                  Manage sessions
-                </Link>
-                <Link href="/doctor/consultation" className="secondary-button">
-                  Open consultations
-                </Link>
+              <div className="doctor-console__selector">
+                <label htmlFor="doctor-session-date">Session date</label>
+                <input
+                  id="doctor-session-date"
+                  className="field"
+                  type="date"
+                  value={selectedDate}
+                  onChange={(event) => {
+                    setLoading(true);
+                    setSelectedSessionId("");
+                    setSelectedDate(event.target.value);
+                  }}
+                />
+                <label htmlFor="doctor-session-select">Session</label>
+                <select
+                  id="doctor-session-select"
+                  className="field"
+                  value={selectedSessionId}
+                  onChange={(event) => setSelectedSessionId(event.target.value)}
+                >
+                  {sessions.length === 0 && (
+                    <option value="">No sessions available</option>
+                  )}
+                  {sessions.map((session, index) => (
+                    <option key={session.sessionId} value={session.sessionId}>
+                      Session {index + 1} · {formatTime(session.startTime)}–
+                      {formatTime(session.endTime)} · {session.consultationType}
+                    </option>
+                  ))}
+                </select>
               </div>
             </section>
 
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatCard title="Today's sessions" value={formatCount(sessions.length)} />
-              <StatCard title="Active sessions" value={formatCount(activeSessions)} />
-              <StatCard title="Patients waiting" value={formatCount(waiting)} />
-              <StatCard title="Completed today" value={formatCount(completed)} />
+            <section className="workspace-section doctor-console__metrics grid grid-cols-2 xl:grid-cols-4">
+              {[
+                { label: "Booked", value: booked },
+                { label: "Completed", value: completed },
+                { label: "In consultation", value: inConsultation },
+                { label: "Waiting", value: waiting },
+              ].map((metric) => (
+                <div className="workspace-metric" key={metric.label}>
+                  <p>{metric.label}</p>
+                  <strong>{formatCount(metric.value)}</strong>
+                </div>
+              ))}
             </section>
 
-            <section className="card">
-              <h2 className="text-lg font-bold">Today&apos;s schedule</h2>
-              <DataStatus
-                count={sessions.length}
-                noun="sessions"
-                className="mt-3 text-sm text-slate-500"
-                emptyMessage="You have no sessions scheduled for today."
-              />
-              {sessions.length > 0 && (
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b text-xs uppercase text-slate-500">
-                        <th className="py-2 pr-3">Time</th>
-                        <th className="py-2 pr-3">Type / room</th>
-                        <th className="py-2 pr-3">Status</th>
-                        <th className="py-2 pr-3">Delay</th>
-                        <th className="py-2">Queue</th>
+            <section className="doctor-records" id="patient-list">
+              <header className="doctor-records__header">
+                <div>
+                  <h2>Patients in this session</h2>
+                  <p>
+                    {selectedSession
+                      ? `${selectedSession.sessionDate} · ${formatTime(selectedSession.startTime)}–${formatTime(selectedSession.endTime)} · ${selectedSession.consultationType === "ONLINE" ? "Online" : selectedSession.roomNumber ? `Room ${selectedSession.roomNumber}` : "Physical"}`
+                      : `No sessions are scheduled for ${selectedDate}.`}
+                  </p>
+                </div>
+                <span>{formatCount(visibleAppointments.length)} patients</span>
+              </header>
+              <div className="doctor-console__toolbar">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={retry}
+                >
+                  Refresh schedule
+                </button>
+                <Link className="primary-button" href="/doctor/sessions#patient-list">
+                  Manage patient list
+                </Link>
+              </div>
+              <div className="workspace-table-wrap">
+                <table className="workspace-table doctor-records__table">
+                  <thead>
+                    <tr>
+                      <th>No.</th>
+                      <th>Patient</th>
+                      <th>Time</th>
+                      <th>Type</th>
+                      <th>Status</th>
+                      <th>Payment</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleAppointments.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="workspace-empty">
+                          No appointments are scheduled for this session.
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {sessions.map((session) => (
-                        <tr className="border-b last:border-0" key={session.sessionId}>
-                          <td className="py-3 pr-3">
-                            {formatTime(session.startTime)}–{formatTime(session.endTime)}
+                    ) : (
+                      visibleAppointments.map((appointment) => (
+                        <tr key={appointment.appointmentId}>
+                          <td>#{appointment.appointmentNumber ?? "—"}</td>
+                          <td className="workspace-table__primary">
+                            {appointment.patientName}
                           </td>
-                          <td className="py-3 pr-3">
-                            {session.consultationType}
-                            <span className="block text-xs text-slate-500">
-                              {session.roomNumber || (session.consultationType === "ONLINE" ? "Online" : "Room not assigned")}
-                            </span>
+                          <td>
+                            {appointment.estimatedConsultationTime
+                              ? formatTime(appointment.estimatedConsultationTime)
+                              : formatTime(appointment.startTime)}
                           </td>
-                          <td className="py-3 pr-3">{session.status.replaceAll("_", " ")}</td>
-                          <td className="py-3 pr-3">
-                            {session.delayMinutes > 0 ? `${session.delayMinutes} min` : "—"}
+                          <td>{appointment.consultationType}</td>
+                          <td>
+                            {appointment.acceptanceStatus === "PENDING" &&
+                            appointment.status === "BOOKED"
+                              ? "Awaiting decision"
+                              : appointment.status.replaceAll("_", " ")}
                           </td>
-                          <td className="py-3">
-                            <Link
-                              className="font-semibold text-blue-700 hover:underline"
-                              href="/doctor/sessions"
-                            >
-                              View session queues →
-                            </Link>
+                          <td>
+                            {appointment.paymentStatus?.replaceAll("_", " ") ?? "—"}
                           </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-
-            <section className="card">
-              <h2 className="text-lg font-bold">Today&apos;s appointments</h2>
-              <DataStatus
-                count={appointments.length}
-                noun="appointments"
-                className="mt-3 text-sm text-slate-500"
-                emptyMessage="No appointments are scheduled for today."
-              />
-              {appointments.length > 0 && (
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b text-xs uppercase text-slate-500">
-                        <th className="py-2 pr-3">Appointment</th>
-                        <th className="py-2 pr-3">Patient</th>
-                        <th className="py-2 pr-3">Type</th>
-                        <th className="py-2">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {appointments.map((appointment) => (
-                        <tr className="border-b last:border-0" key={appointment.appointmentId}>
-                          <td className="py-3 pr-3">
-                            #{appointment.appointmentNumber ?? "—"} · {formatTime(appointment.startTime)}
-                          </td>
-                          <td className="py-3 pr-3">{appointment.patientName}</td>
-                          <td className="py-3 pr-3">{appointment.consultationType}</td>
-                          <td className="py-3">{appointment.status.replaceAll("_", " ")}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </section>
           </>
         )}

@@ -93,6 +93,7 @@ const nextConfig: NextConfig = {
       "/login",
       "/register",
       "/appointments",
+      "/notifications",
       "/profile",
       "/consultation",
       "/doctor/:path*",

@@ -64,11 +64,13 @@ test("doctor sessions expose scheduled actions and queue-number ordering", () =>
   assert.match(DOCTOR_SESSIONS, /"SCHEDULED", "OPEN"/);
   assert.match(DOCTOR_SESSIONS, /"delay"/);
   assert.match(DOCTOR_SESSIONS, /"cancel"/);
-  assert.match(DOCTOR_SESSIONS, /Accept appointment/);
+  assert.match(DOCTOR_SESSIONS, />\s*Accept\s*</);
   assert.match(DOCTOR_SESSIONS, /Decline/);
-  assert.match(DOCTOR_SESSIONS, /Resolve appointment #\{earlierNumber\} first/);
+  assert.match(DOCTOR_SESSIONS, /Resolve #\{earlierNumber\} first\./);
   assert.match(DOCTOR_SESSIONS, /"arrive"/);
   assert.match(DOCTOR_SESSIONS, /"no-show"/);
+  assert.match(DOCTOR_SESSIONS, /id="patient-list"/);
+  assert.match(DOCTOR_SESSIONS, /Check-in/);
 });
 
 test("doctor publishes clinical notes and follow-up date before patients review", () => {

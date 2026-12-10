@@ -115,8 +115,31 @@ test("manager doctor workspace edits profiles, availability, specialisations, an
 
 test("doctor dashboard renders the authenticated doctor's schedule and appointments", () => {
   assert.match(DOCTOR_DASHBOARD, /doctor\/profile/);
-  assert.match(DOCTOR_DASHBOARD, /doctor\/appointments\?date=\$\{date\}/);
-  assert.match(DOCTOR_DASHBOARD, /doctor\/sessions\?date=\$\{date\}/);
-  assert.match(DOCTOR_DASHBOARD, /Today&apos;s schedule/);
-  assert.match(DOCTOR_DASHBOARD, /Today&apos;s appointments/);
+  assert.match(
+    DOCTOR_DASHBOARD,
+    /doctor\/appointments\?date=\$\{encodeURIComponent\(selectedDate\)\}/
+  );
+  assert.match(
+    DOCTOR_DASHBOARD,
+    /doctor\/sessions\?date=\$\{encodeURIComponent\(selectedDate\)\}/
+  );
+  assert.match(DOCTOR_DASHBOARD, /Today&apos;s sessions/);
+  assert.match(DOCTOR_DASHBOARD, /Patients in this session/);
+  assert.match(DOCTOR_DASHBOARD, /In consultation/);
+  assert.match(DOCTOR_DASHBOARD, /Manage patient list/);
+});
+
+test("doctor workspace exposes the reference portal navigation", () => {
+  for (const label of [
+    "Sessions and appointments",
+    "Today's sessions",
+    "Patient list",
+    "Past consultations",
+    "Notes",
+    "Consultation window",
+  ]) {
+    assert.ok(WORKSPACE.includes(label), `missing doctor navigation item: ${label}`);
+  }
+  assert.match(WORKSPACE, /workspace-doctor-sidebar/);
+  assert.match(WORKSPACE, /Doctor primary navigation/);
 });

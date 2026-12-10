@@ -3,52 +3,31 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Workspace from "@/components/common/workspace";
+import Pagination, { usePagination } from "@/components/common/pagination";
 import { ApiError, apiRequest } from "@/lib/api";
+import {
+  formatCreatedAt,
+  isWorkflowNotification,
+  notificationDestination,
+  sortNotificationsByNewest,
+  type WorkflowNotification,
+} from "@/lib/notifications";
 import { connectStompSubscriptions } from "@/lib/stomp-client";
 import type { IMessage } from "@stomp/stompjs";
 
-type WorkflowNotification = {
-  notificationId: string;
-  type: string;
-  title: string;
-  message: string;
-  appointmentId: string | null;
-  read: boolean;
-  readAt: string | null;
-  createdAt: string | null;
-};
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isWorkflowNotification(value: unknown): value is WorkflowNotification {
-  return (
-    isRecord(value) &&
-    typeof value.notificationId === "string" &&
-    typeof value.type === "string" &&
-    typeof value.title === "string" &&
-    typeof value.message === "string" &&
-    (typeof value.appointmentId === "string" || value.appointmentId === null) &&
-    typeof value.read === "boolean" &&
-    (typeof value.readAt === "string" || value.readAt === null) &&
-    (typeof value.createdAt === "string" || value.createdAt === null)
-  );
-}
+const PAGE_SIZE = 10;
 
 function mergeNotification(
   current: WorkflowNotification[],
   incoming: WorkflowNotification
 ) {
-  return [
+  return sortNotificationsByNewest([
     incoming,
     ...current.filter(
       (notification) =>
         notification.notificationId !== incoming.notificationId
     ),
-  ].sort((left, right) =>
-    (right.createdAt ?? "").localeCompare(left.createdAt ?? "")
-  );
+  ]);
 }
 
 function requestErrorMessage(cause: unknown, fallback: string) {
@@ -56,33 +35,6 @@ function requestErrorMessage(cause: unknown, fallback: string) {
     return `${cause.message} (HTTP ${cause.status})`;
   }
   return cause instanceof Error ? cause.message : fallback;
-}
-
-function notificationDestination(notification: WorkflowNotification) {
-  const consultationTypes = new Set([
-    "CALLED",
-    "CONSULTATION_STARTED",
-    "CONSULTATION_COMPLETED",
-    "NEW_CHAT_MESSAGE",
-    "SUMMARY_AVAILABLE",
-  ]);
-  if (notification.appointmentId && consultationTypes.has(notification.type)) {
-    return `/consultation?appointmentId=${encodeURIComponent(
-      notification.appointmentId
-    )}`;
-  }
-  return "/appointments";
-}
-
-function formatCreatedAt(value: string | null) {
-  if (!value) return "Time not available";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      });
 }
 
 export default function NotificationsPage() {
@@ -104,6 +56,13 @@ export default function NotificationsPage() {
   const unreadCount = notifications.filter(
     (notification) => !notification.read
   ).length;
+  const {
+    page,
+    pageItems,
+    setPage,
+    total,
+    totalPages,
+  } = usePagination(notifications, PAGE_SIZE);
 
   const loadNotifications = useCallback(async () => {
     if (requestPendingRef.current) return;
@@ -115,7 +74,7 @@ export default function NotificationsPage() {
         throw new Error("The notification service returned an invalid response.");
       }
       if (mountedRef.current) {
-        setNotifications(response);
+        setNotifications(sortNotificationsByNewest(response));
         setError("");
       }
     } catch (cause: unknown) {
@@ -313,7 +272,7 @@ export default function NotificationsPage() {
           </p>
         ) : (
           <div className="grid gap-3">
-            {notifications.map((notification) => (
+            {pageItems.map((notification) => (
               <article
                 key={notification.notificationId}
                 className={`card ${
@@ -372,6 +331,16 @@ export default function NotificationsPage() {
               </article>
             ))}
           </div>
+        )}
+        {!error && notifications.length > 0 && (
+          <Pagination
+            page={page - 1}
+            pageSize={PAGE_SIZE}
+            totalElements={total}
+            totalPages={totalPages}
+            onPageChange={(nextPage) => setPage(nextPage + 1)}
+            label="notifications"
+          />
         )}
       </div>
     </Workspace>

@@ -1262,7 +1262,10 @@ a {
   font-weight: 800;
 }
 
-#patient-list {
+#patient-list,
+#history,
+#notes,
+#consultation-window {
   scroll-margin-top: 8.5rem;
 }
 
@@ -4153,6 +4156,12 @@ a {
   width: 1.05rem;
   height: 1.05rem;
   flex: 0 0 auto;
+}
+
+.workspace-notifications__emoji {
+  flex: 0 0 auto;
+  font-size: 1.1rem;
+  line-height: 1;
 }
 
 .workspace-notifications__button:hover {
