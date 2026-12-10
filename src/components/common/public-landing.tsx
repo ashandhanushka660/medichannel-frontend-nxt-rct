@@ -148,7 +148,7 @@ export default function PublicLanding() {
             <figure className="landing-hero__image-frame">
               <div className="landing-hero__image">
                 <Image
-                  src="/images/hero-mediclinic.jpg"
+                  src="/images/hero-doctor-1000.jpg"
                   alt="A smiling doctor talking with a patient, with MediChannel connecting hospitals, clinics, laboratories and patients"
                   fill
                   sizes="(max-width: 900px) 94vw, 52vw"
