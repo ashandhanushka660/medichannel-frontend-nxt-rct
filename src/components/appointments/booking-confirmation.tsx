@@ -156,8 +156,7 @@ export default function BookingConfirmation({
 
               <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
                 Your queue number is assigned when the request is created.
-                The appointment appears as pending payment. Payment becomes
-                available after the doctor accepts your booking.
+                Payment is available now, while the doctor reviews your booking.
               </p>
 
               {error && (
@@ -177,7 +176,8 @@ export default function BookingConfirmation({
                 {saving ? "Confirming booking…" : "Confirm booking"}
               </button>
               <p className="text-xs text-slate-500">
-                The doctor must accept your request before you can pay.
+                If the doctor declines a paid booking, the clinic will process
+                a manual refund.
               </p>
             </form>
           </>

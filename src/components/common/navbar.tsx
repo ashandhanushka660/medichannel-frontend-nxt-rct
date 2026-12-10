@@ -8,6 +8,21 @@ type SessionUser = {
   role: "CUSTOMER" | "DOCTOR" | "MANAGER" | "ADMIN";
 };
 
+function tabSessionHeaders() {
+  const headers: Record<string, string> = {};
+  const token = sessionStorage.getItem("mc_tab_token");
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+    headers["X-Medichannel-Tab"] = "1";
+  }
+  return headers;
+}
+
+function clearTabSession() {
+  sessionStorage.removeItem("mc_tab_token");
+  sessionStorage.removeItem("mc_tab_user");
+}
+
 const dashboardByRole: Record<SessionUser["role"], string> = {
   CUSTOMER: "/appointments",
   DOCTOR: "/doctor/dashboard",
@@ -22,9 +37,17 @@ export default function Navbar() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/me", { cache: "no-store" })
+    const headers = tabSessionHeaders();
+    fetch("/api/auth/me", {
+      cache: "no-store",
+      credentials: "same-origin",
+      headers,
+    })
       .then(async (response) => {
-        if (response.status === 401) return;
+        if (response.status === 401) {
+          if (headers.Authorization) clearTabSession();
+          return;
+        }
         const data = await response.json();
         if (!response.ok) {
           throw new Error(data.message || "Unable to restore your session.");
@@ -52,14 +75,17 @@ export default function Navbar() {
     event.preventDefault();
     setSessionError("");
     try {
+      const headers = tabSessionHeaders();
       const response = await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "same-origin",
+        headers,
       });
       if (!response.ok) {
         const data = await response.json();
         throw new Error(data.message || "Unable to log out.");
       }
+      clearTabSession();
       setUser(null);
       router.refresh();
     } catch (cause) {

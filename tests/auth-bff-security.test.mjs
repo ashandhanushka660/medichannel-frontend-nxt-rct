@@ -155,6 +155,7 @@ test("setSession really writes the tab token and clears it when signed out", () 
 
 const WORKSPACE = read("../src/components/common/workspace.tsx");
 const WORKSPACE_SESSION = read("../src/lib/workspace-session.ts");
+const NAVBAR = read("../src/components/common/navbar.tsx");
 
 test("Workspace missing mc_tab_token redirects to /login without calling /api/auth/me", async () => {
   const fetchCalls = [];
@@ -289,4 +290,15 @@ test("Workspace logout still forwards Bearer token to /api/auth/logout", () => {
   assert.match(WORKSPACE, /sessionStorage\.getItem\("mc_tab_token"\)/);
   assert.match(WORKSPACE, /fetch\("\/api\/auth\/logout"/);
   assert.match(WORKSPACE, /sessionStorage\.removeItem\("mc_tab_token"\)/);
+  assert.match(WORKSPACE, /sessionStorage\.removeItem\("mc_tab_user"\)/);
+});
+
+test("public navigation restores and logs out the active tab session", () => {
+  assert.match(NAVBAR, /sessionStorage\.getItem\("mc_tab_token"\)/);
+  assert.match(NAVBAR, /headers\.Authorization = `Bearer \$\{token\}`/);
+  assert.match(NAVBAR, /headers\["X-Medichannel-Tab"\] = "1"/);
+  assert.match(NAVBAR, /fetch\("\/api\/auth\/me", \{[\s\S]*?headers,[\s\S]*?\}\)/);
+  assert.match(NAVBAR, /fetch\("\/api\/auth\/logout", \{[\s\S]*?headers,[\s\S]*?\}\)/);
+  assert.match(NAVBAR, /sessionStorage\.removeItem\("mc_tab_token"\)/);
+  assert.match(NAVBAR, /sessionStorage\.removeItem\("mc_tab_user"\)/);
 });

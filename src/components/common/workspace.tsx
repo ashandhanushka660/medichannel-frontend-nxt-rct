@@ -114,6 +114,7 @@ export default function Workspace({
       return;
     }
     sessionStorage.removeItem("mc_tab_token");
+    sessionStorage.removeItem("mc_tab_user");
     router.replace("/login");
     router.refresh();
   }
@@ -146,7 +147,7 @@ export default function Workspace({
               </span>
             </div>
             <div className={styles.patientHeaderActions}>
-              <Link href="/notices" className={styles.patientAlerts}>
+              <Link href="/notifications" className={styles.patientAlerts}>
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 24 24"

@@ -30,12 +30,13 @@ test("booking confirmation lets patients revise and recheck the selected slot", 
   assert.match(APPOINTMENTS, /appointments\/preferred-slot/);
 });
 
-test("patient appointment status gates payment until the doctor accepts", () => {
+test("patient can pay before doctor acceptance and see the correct pending state", () => {
   assert.match(
     APPOINTMENTS,
-    /appointment\.paymentStatus === "PENDING" &&\s+appointment\.acceptanceStatus === "ACCEPTED"/
+    /appointment\.paymentStatus === "PENDING" &&\s+appointment\.status === "BOOKED"/
   );
-  assert.match(APPOINTMENTS, /Awaiting doctor acceptance before payment/);
+  assert.match(APPOINTMENTS, /Doctor review is pending\. You can pay now\./);
+  assert.match(APPOINTMENTS, /Waiting for the doctor to review your booking/);
   assert.match(APPOINTMENTS, /Payment received\. Waiting for the doctor to start your consultation/);
 });
 

@@ -106,8 +106,7 @@ type PagedResponse<T> = {
 function canCancel(appointment: Appointment) {
   if (
     !appointment.sessionDate ||
-    appointment.status !== "BOOKED" ||
-    appointment.paymentStatus !== "PENDING"
+    appointment.status !== "BOOKED"
   ) return false;
   const start = colomboDateTime(
     appointment.sessionDate,
@@ -1058,7 +1057,7 @@ function AppointmentsContent() {
             </p>
             <p className="mt-1 text-sm text-emerald-900">
               Queue number <strong>#{lastBooked.appointmentNumber}</strong>.
-              Payment is available after doctor acceptance.
+              You can pay now without waiting for doctor acceptance.
             </p>
           </div>
         )}
@@ -1314,8 +1313,7 @@ function AppointmentsContent() {
               </div>
               <div className={styles.appointmentActions}>
                 {appointment.paymentStatus === "PENDING" &&
-                  appointment.acceptanceStatus === "ACCEPTED" &&
-                  ["BOOKED", "ARRIVED"].includes(appointment.status) && (
+                  appointment.status === "BOOKED" && (
                     <button
                       className="secondary-button"
                       onClick={() => setPaymentAppointment(appointment)}
@@ -1327,7 +1325,7 @@ function AppointmentsContent() {
                   appointment.acceptanceStatus === "PENDING" &&
                   appointment.status === "BOOKED" && (
                     <span className={styles.awaitingPayment}>
-                      Awaiting doctor acceptance before payment.
+                      Doctor review is pending. You can pay now.
                     </span>
                   )}
                 {appointment.paymentStatus === "PAID" &&
@@ -1337,8 +1335,16 @@ function AppointmentsContent() {
                       Payment received. Waiting for the doctor to start your consultation.
                     </span>
                   )}
+                {appointment.paymentStatus === "PAID" &&
+                  appointment.acceptanceStatus === "PENDING" &&
+                  appointment.status === "BOOKED" && (
+                    <span className={styles.paymentReceived}>
+                      Payment received. Waiting for the doctor to review your booking.
+                    </span>
+                  )}
                 {appointment.consultationType === "PHYSICAL" &&
                   appointment.status === "BOOKED" &&
+                  appointment.acceptanceStatus === "ACCEPTED" &&
                   appointment.paymentStatus === "PAID" && (
                     <button className="secondary-button" onClick={() => void updateAppointment(appointment.appointmentId, "check-in")}>
                       Check in
@@ -1360,11 +1366,9 @@ function AppointmentsContent() {
                 {!canCancel(appointment) &&
                   !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status) && (
                     <span className={styles.cancellationHint}>
-                      {appointment.paymentStatus !== "PENDING"
-                        ? "Only unpaid appointments can be cancelled by patients."
-                        : appointment.status !== "BOOKED"
-                          ? "Only booked appointments can be cancelled by patients."
-                          : "Cancellation closes 3 hours before the session."}
+                      {appointment.status !== "BOOKED"
+                        ? "Only booked appointments can be cancelled by patients."
+                        : "Cancellation closes 3 hours before the session."}
                     </span>
                   )}
                 {(appointment.status === "IN_CONSULTATION" ||
@@ -1519,8 +1523,8 @@ function AppointmentsContent() {
               This will cancel your appointment with{" "}
               <strong>{cancelingAppointment.doctorName}</strong> on{" "}
               {formatSessionDateTime(cancelingAppointment)}. This action cannot
-              be undone. Only unpaid, booked appointments can be cancelled at
-              least 3 hours before the session.
+              be undone. Booked appointments can be cancelled at least 3 hours
+              before the session. Paid cancellations require a manual refund.
             </p>
             <form
               className={styles.cancelDialogForm}

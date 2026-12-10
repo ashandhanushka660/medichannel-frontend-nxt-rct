@@ -39,7 +39,7 @@ test("booking confirmation summarizes the selected visit and submits its reason"
   assert.match(BOOKING_CONFIRMATION, /Confirm booking/);
   assert.match(
     BOOKING_CONFIRMATION,
-    /Payment becomes\s+available after the doctor accepts/
+    /Payment is available now, while the doctor reviews your booking/
   );
 });
 
@@ -77,13 +77,17 @@ test("doctor cards carry their selection into the appointment search", () => {
   assert.match(APPOINTMENTS, /setSelectedDoctorId\(requestedDoctorId\)/);
 });
 
-test("payment waits for doctor acceptance and cancellation follows BR-07", () => {
+test("payment is available before doctor acceptance and cancellation follows BR-07", () => {
   assert.match(
     APPOINTMENTS,
-    /paymentStatus === "PENDING" &&\s+appointment\.acceptanceStatus === "ACCEPTED"/
+    /paymentStatus === "PENDING" &&\s+appointment\.status === "BOOKED"/
   );
   assert.match(APPOINTMENTS, /CANCELLATION_CUTOFF_HOURS = 3/);
-  assert.match(APPOINTMENTS, /appointment\.paymentStatus !== "PENDING"/);
+  const canCancel = APPOINTMENTS.match(
+    /function canCancel\(appointment: Appointment\) \{([\s\S]*?)\n\}/
+  )?.[1];
+  assert.ok(canCancel);
+  assert.doesNotMatch(canCancel, /paymentStatus/);
   assert.match(APPOINTMENTS, /canCancel\(appointment\)/);
 });
 
