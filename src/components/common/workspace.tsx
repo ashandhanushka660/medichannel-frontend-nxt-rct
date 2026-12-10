@@ -48,11 +48,13 @@ export default function Workspace({
   role,
   title,
   description,
+  showPageHeading = true,
   children,
 }: {
   role: "patient" | "doctor" | "manager" | "admin";
   title: string;
   description: string;
+  showPageHeading?: boolean;
   children?: ReactNode;
 }) {
   const router = useRouter();
@@ -188,7 +190,7 @@ export default function Workspace({
         </header>
 
         <main className={styles.patientContent}>
-          {pathname !== "/appointments" && (
+          {pathname !== "/appointments" && showPageHeading && (
             <div className={styles.patientPageHeading}>
               <h1>{title}</h1>
               <p>{description}</p>

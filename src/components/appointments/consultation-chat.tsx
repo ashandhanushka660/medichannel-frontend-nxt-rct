@@ -74,10 +74,12 @@ export default function ConsultationChat({
   appointmentId,
   status,
   viewerRole,
+  variant = "standard",
 }: {
   appointmentId: string;
   status: string;
   viewerRole: ViewerRole;
+  variant?: "standard" | "room";
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [content, setContent] = useState("");
@@ -89,6 +91,7 @@ export default function ConsultationChat({
   >(null);
   const [remoteTyping, setRemoteTyping] = useState("");
   const active = status === "IN_CONSULTATION";
+  const roomVariant = variant === "room";
   const publisherRef = useRef<StompPublisher | null>(null);
   const connectedRef = useRef(false);
   const typingSentRef = useRef(false);
@@ -236,7 +239,9 @@ export default function ConsultationChat({
     typingSentRef.current = typing && sent;
   }
 
-  function handleContentChange(event: ChangeEvent<HTMLTextAreaElement>) {
+  function handleContentChange(
+    event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) {
     const nextContent = event.target.value;
     setContent(nextContent);
 
@@ -290,22 +295,50 @@ export default function ConsultationChat({
   }
 
   return (
-    <section className="card space-y-4" aria-label="Consultation chat">
-      <div>
-        <h3 className="font-bold">Consultation conversation</h3>
-        <p className="mt-1 text-sm text-slate-500">
-          {active
-            ? "Only the patient and assigned doctor can access these messages."
-            : "This completed consultation transcript is read-only."}
-        </p>
-        {active && (
-          <p className="mt-1 text-xs text-slate-500" role="status">
-            {connectionState === "connected"
-              ? "Live updates connected"
-              : connectionState === "offline"
-                ? "Live updates unavailable; messages refresh automatically."
-                : "Connecting to live updates…"}
-          </p>
+    <section
+      className={
+        roomVariant ? "consultation-room__chat card" : "card space-y-4"
+      }
+      aria-label={roomVariant ? "Private chat" : "Consultation chat"}
+    >
+      <div
+        className={
+          roomVariant
+            ? "consultation-panel__header consultation-panel__header--chat"
+            : ""
+        }
+      >
+        {roomVariant ? (
+          <>
+            <h2>Private chat</h2>
+            {active && (
+              <p className="consultation-room__connection" role="status">
+                {connectionState === "connected"
+                  ? "Live updates connected"
+                  : connectionState === "offline"
+                    ? "Live updates unavailable; messages refresh automatically."
+                    : "Connecting to live updates…"}
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <h3 className="font-bold">Consultation conversation</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              {active
+                ? "Only the patient and assigned doctor can access these messages."
+                : "This completed consultation transcript is read-only."}
+            </p>
+            {active && (
+              <p className="mt-1 text-xs text-slate-500" role="status">
+                {connectionState === "connected"
+                  ? "Live updates connected"
+                  : connectionState === "offline"
+                    ? "Live updates unavailable; messages refresh automatically."
+                    : "Connecting to live updates…"}
+              </p>
+            )}
+          </>
         )}
       </div>
       {error && (
@@ -314,7 +347,11 @@ export default function ConsultationChat({
         </p>
       )}
       <div
-        className="max-h-80 space-y-3 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3"
+        className={
+          roomVariant
+            ? "consultation-room__messages space-y-3 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3"
+            : "max-h-80 space-y-3 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3"
+        }
         aria-live="polite"
       >
         {loading ? (
@@ -341,32 +378,73 @@ export default function ConsultationChat({
         )}
       </div>
       {remoteTyping && (
-        <p className="text-xs text-slate-500" role="status">
+        <p
+          className={
+            roomVariant
+              ? "consultation-room__typing text-xs text-slate-500"
+              : "text-xs text-slate-500"
+          }
+          role="status"
+        >
           {remoteTyping}
         </p>
       )}
       {active ? (
-        <form onSubmit={sendMessage} className="grid gap-3">
+        <form
+          onSubmit={sendMessage}
+          className={
+            roomVariant
+              ? "consultation-room__composer"
+              : "grid gap-3"
+          }
+        >
           <label className="text-sm font-medium">
-            Message
-            <textarea
-              className="field mt-1 min-h-20"
-              maxLength={1000}
-              value={content}
-              onChange={handleContentChange}
-              required
-            />
+            {roomVariant ? "Message (max 1000 characters)" : "Message"}
+            {roomVariant ? (
+              <input
+                className="field mt-1"
+                type="text"
+                maxLength={1000}
+                value={content}
+                onChange={handleContentChange}
+                placeholder="Type a message…"
+                required
+              />
+            ) : (
+              <textarea
+                className="field mt-1 min-h-20"
+                maxLength={1000}
+                value={content}
+                onChange={handleContentChange}
+                required
+              />
+            )}
           </label>
           <button
-            className="primary-button w-fit"
+            className={
+              roomVariant
+                ? "consultation-room__send primary-button"
+                : "primary-button w-fit"
+            }
             type="submit"
             disabled={sending || !content.trim()}
           >
             {sending ? "Sending…" : "Send message"}
           </button>
+          {roomVariant && (
+            <p className="consultation-room__chat-note">
+              The doctor can complete the consultation at any time.
+            </p>
+          )}
         </form>
       ) : (
-        <p className="text-xs text-slate-500">
+        <p
+          className={
+            roomVariant
+              ? "consultation-room__readonly text-xs text-slate-500"
+              : "text-xs text-slate-500"
+          }
+        >
           Messages are retained with the consultation record and cannot be changed.
         </p>
       )}

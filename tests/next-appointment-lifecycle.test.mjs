@@ -14,7 +14,7 @@ const DOCTOR_SESSIONS = read(
   "../src/components/doctor/doctor-session-workspace.tsx"
 );
 const PATIENT_RECORD = read(
-  "../src/components/appointments/patient-consultation-record.tsx"
+  "../src/components/appointments/patient-consultation-room.tsx"
 );
 const CHAT = read("../src/components/appointments/consultation-chat.tsx");
 
@@ -78,9 +78,9 @@ test("doctor publishes clinical notes and follow-up date before patients review"
   assert.match(DOCTOR, /followUpInstructions:/);
   assert.match(DOCTOR, /followUpDate:/);
   assert.match(DOCTOR, /appointments\/\$\{selectedAppointment\.appointmentId\}\/summary/);
-  assert.match(PATIENT_RECORD, /appointments\/\$\{appointmentId\}\/summary/);
+  assert.match(PATIENT_RECORD, /appointments\/\$\{appointment\.appointmentId\}\/summary/);
   assert.match(PATIENT_RECORD, /appointments\/\$\{appointment\.appointmentId\}\/review/);
-  assert.match(PATIENT_RECORD, /Book a follow-up appointment/);
+  assert.match(PATIENT_RECORD, /Book a follow-up/);
   assert.match(PATIENT_RECORD, /appointment\.status !== "COMPLETED"/);
   assert.match(CHAT, /appointments\/\$\{appointmentId\}\/chat\/messages/);
   assert.match(CHAT, /connectStompSubscriptions/);

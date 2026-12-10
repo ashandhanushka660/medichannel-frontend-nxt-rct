@@ -11,7 +11,7 @@ const STOMP = readFileSync(
   "utf8"
 );
 const PATIENT = readFileSync(
-  new URL("../src/components/appointments/patient-consultation-record.tsx", import.meta.url),
+  new URL("../src/components/appointments/patient-consultation-room.tsx", import.meta.url),
   "utf8"
 );
 const DOCTOR = readFileSync(

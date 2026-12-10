@@ -2919,7 +2919,9 @@ a {
 
 .consultation-room {
   display: grid;
+  width: min(100%, 900px);
   gap: 1rem;
+  margin-inline: auto;
 }
 
 .consultation-room__picker .field {
@@ -2964,18 +2966,152 @@ a {
 }
 
 .consultation-room__details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   padding: 1.25rem 1.5rem;
+  border-color: #142c38;
+  background: #142c38;
+  color: #fff;
 }
 
 .consultation-room__details h2 {
   margin: 0;
-  color: var(--ink);
+  color: #fff;
   line-height: 1.3;
 }
 
-.consultation-room__details > p {
+.consultation-room__details h1 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.consultation-room__details p {
   margin: 0.45rem 0 0;
+  color: #d7e3e9;
   line-height: 1.6;
+}
+
+.consultation-room__details-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.consultation-room__refresh {
+  min-height: 2.25rem;
+  border: 1px solid #dce3e8;
+  border-radius: 0.55rem;
+  background: #fff;
+  padding: 0 0.8rem;
+  color: #243946;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.consultation-room__refresh:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.consultation-room__status {
+  border-radius: 999px;
+  background: #e8f4ff;
+  padding: 0.3rem 0.55rem;
+  color: #19589a;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.consultation-room__picker {
+  padding: 1rem;
+}
+
+.consultation-room__picker-row .field {
+  width: 100%;
+}
+
+.consultation-room__queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+}
+
+.consultation-room__queue-serving,
+.consultation-room__queue-patient {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.consultation-room__queue-patient {
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.consultation-room__queue-label {
+  color: #334155;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.consultation-room__queue-ball {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid #dce3e8;
+  border-radius: 50%;
+  background: #fff;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.consultation-room__queue-ball--serving {
+  border-color: #2f66ee;
+  background: #2f66ee;
+  color: #fff;
+}
+
+.consultation-room__queue-ball--patient {
+  border-color: #f00;
+  background: #f00;
+  color: #fff;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 20%);
+}
+
+.consultation-room__queue-track {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.consultation-room__queue-help,
+.consultation-room__queue-error {
+  width: 100%;
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.consultation-room__queue-help {
+  color: #64748b;
+}
+
+.consultation-room__queue-error {
+  color: #b91c1c;
 }
 
 .consultation-room__grid {
@@ -3014,6 +3150,73 @@ a {
   justify-content: space-between;
   gap: 1rem;
   background: #63b0ce;
+}
+
+.consultation-panel__header--chat h2 {
+  flex: none;
+  color: #143747;
+  font-size: 0.95rem;
+}
+
+.consultation-room__connection {
+  margin: 0;
+  color: #143747;
+  font-size: 0.68rem;
+  text-align: right;
+}
+
+.consultation-room__messages {
+  min-height: 12.5rem;
+  max-height: 20rem;
+}
+
+.consultation-room__composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.55rem;
+}
+
+.consultation-room__composer label {
+  min-width: 0;
+  color: #334155;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.consultation-room__composer .field {
+  height: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.75rem;
+}
+
+.consultation-room__send {
+  min-height: 2.5rem;
+  border-color: #e8734a;
+  background: #e8734a;
+  padding: 0 1rem;
+  font-size: 0.78rem;
+}
+
+.consultation-room__send:hover:not(:disabled) {
+  border-color: #c85c35;
+  background: #c85c35;
+}
+
+.consultation-room__chat-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  border: 1px solid #b6e2fc;
+  border-radius: 0.45rem;
+  background: #eff9ff;
+  padding: 0.6rem 0.75rem;
+  color: #33566d;
+  font-size: 0.68rem;
+}
+
+.consultation-room__typing,
+.consultation-room__readonly {
+  margin-top: 0;
 }
 
 .consultation-panel__header--summary {
@@ -3060,9 +3263,60 @@ a {
   padding: 1.25rem;
 }
 
+.consultation-room__summary-body {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+}
+
+.consultation-room__summary-body > :only-child {
+  margin: 0;
+}
+
+.consultation-room__print-button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.consultation-room__print-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
 @media (max-width: 900px) {
   .consultation-room__grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .consultation-room__details {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 1rem;
+  }
+
+  .consultation-room__details-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .consultation-room__queue {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .consultation-room__queue-patient {
+    align-items: flex-start;
+  }
+
+  .consultation-room__composer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .consultation-room__send {
+    justify-self: end;
   }
 }
 
