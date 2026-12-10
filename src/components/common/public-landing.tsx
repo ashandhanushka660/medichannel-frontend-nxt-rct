@@ -26,9 +26,12 @@ export default function PublicLanding() {
                 <Link className="landing-primary-action" href="/doctors">
                   Find a doctor <span aria-hidden="true">→</span>
                 </Link>
-                <Link className="landing-secondary-action" href="/login">
-                  Log in
-                </Link>
+                <button
+                  className="login-button"
+                  onclick="if(!window.location.pathname.includes('/login')) window.location='/login'"
+                >
+                  Log in to book
+                </button>
               </div>
               <p className="landing-register-prompt">
                 New here? <Link href="/register">Create a free account</Link> —
@@ -91,7 +94,7 @@ export default function PublicLanding() {
               "Join your consultation when it’s your turn and get the care you need.",
             ],
           ].map(([number, title, description]) => (
-            <article className="landing-step" key={number}>
+            <article className="landing-step-card" key={number}>
               <span>{number}</span>
               <h3>{title}</h3>
               <p>{description}</p>

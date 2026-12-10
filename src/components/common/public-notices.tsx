@@ -112,7 +112,7 @@ export default function PublicNotices() {
         <div>
           <p className="public-eyebrow">Hospital updates</p>
           <h2 id="public-notices-title">Notices &amp; announcements</h2>
-          <p>Published by hospital administration for patients and visitors.</p>
+          <p className="public-section-subtitle">Published by hospital administration for patients and visitors.</p>
         </div>
       </div>
 
@@ -143,7 +143,7 @@ export default function PublicNotices() {
           const updatedOn = formatNoticeDate(notice.updatedAt);
           return (
             <article
-              className="public-notice-card"
+              className="public-notice-card hover-card"
               key={notice.noticeId || notice.id || `${notice.title}-${index}`}
             >
               <div className="public-notice-card__dates">
@@ -168,17 +168,17 @@ export default function PublicNotices() {
 
       {!loading && !error && notices.length > pageSize && (
         <nav className="public-notice-pages" aria-label="Hospital notice pages">
-          <p>
-            Page {page} of {pageCount}
-          </p>
-          <div>
+          <div className="notice-pagination-actions">
+            <p>Page {page} of {pageCount}</p>
             <button
               type="button"
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               disabled={page === 1}
             >
-              Previous
+              ← Prev
             </button>
+          </div>
+          <div>
             {Array.from({ length: pageCount }, (_, index) => index + 1).map(
               (pageNumber) => (
                 <button
@@ -186,20 +186,21 @@ export default function PublicNotices() {
                   key={pageNumber}
                   aria-current={pageNumber === page ? "page" : undefined}
                   onClick={() => setPage(pageNumber)}
+                  className={pageNumber === page ? 'active' : ''}
                 >
                   {pageNumber}
                 </button>
               )
             )}
-            <button
-              type="button"
-              onClick={() =>
-                setPage((current) => Math.min(pageCount, current + 1))
-              }
-              disabled={page === pageCount}
-            >
-              Next
-            </button>
+            <div className="notice-pagination-next">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
+                disabled={page === pageCount}
+              >
+                Next →
+              </button>
+            </div>
           </div>
         </nav>
       )}
