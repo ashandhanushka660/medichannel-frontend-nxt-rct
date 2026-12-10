@@ -19,11 +19,15 @@ const BASE_URL =
   process.env.BASE_URL ||
   "https://evening-plains-20028-0ce7ee55df0f.herokuapp.com/api/v1";
 
-const DEMO_PASSWORD = process.env.DEMO_PASSWORD || "Password@123";
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@medichannel.demo";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || DEMO_PASSWORD;
-const PRIMARY_DOCTOR_EMAIL =
-  process.env.DOCTOR_EMAIL || "anushka.liyanage@medichannel.demo";
+const DEMO_PASSWORD = process.env.DEMO_PASSWORD;
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+const PRIMARY_DOCTOR_EMAIL = process.env.DOCTOR_EMAIL;
+if (!DEMO_PASSWORD || !ADMIN_EMAIL || !ADMIN_PASSWORD || !PRIMARY_DOCTOR_EMAIL) {
+  throw new Error(
+    "Set DEMO_PASSWORD, ADMIN_EMAIL, ADMIN_PASSWORD, and DOCTOR_EMAIL before running this seed script."
+  );
+}
 const PRIMARY_FIRST_NAME = process.env.DOCTOR_FIRST_NAME || "Anushka";
 const PRIMARY_LAST_NAME = process.env.DOCTOR_LAST_NAME || "Liyanage";
 

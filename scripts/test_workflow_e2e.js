@@ -5,6 +5,41 @@ Object.assign(global, { WebSocket });
 
 const BASE_URL = 'http://127.0.0.1:8080/api/v1';
 
+function requiredEnv(name) {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Set ${name} before running this suite.`);
+  }
+  return value;
+}
+
+const E2E = {
+  admin: {
+    email: requiredEnv('MEDICHANNEL_E2E_ADMIN_EMAIL'),
+    password: requiredEnv('MEDICHANNEL_E2E_ADMIN_PASSWORD')
+  },
+  manager: {
+    email: requiredEnv('MEDICHANNEL_E2E_MANAGER_EMAIL'),
+    password: requiredEnv('MEDICHANNEL_E2E_MANAGER_PASSWORD')
+  },
+  doctor: {
+    email: requiredEnv('MEDICHANNEL_E2E_DOCTOR_EMAIL'),
+    password: requiredEnv('MEDICHANNEL_E2E_DOCTOR_PASSWORD')
+  },
+  saruk: {
+    email: requiredEnv('MEDICHANNEL_E2E_SARUK_EMAIL'),
+    password: requiredEnv('MEDICHANNEL_E2E_SARUK_PASSWORD')
+  },
+  patient: {
+    email: requiredEnv('MEDICHANNEL_E2E_PATIENT_EMAIL'),
+    password: requiredEnv('MEDICHANNEL_E2E_PATIENT_PASSWORD')
+  },
+  bookingPatient: {
+    email: requiredEnv('MEDICHANNEL_E2E_BOOKING_PATIENT_EMAIL'),
+    password: requiredEnv('MEDICHANNEL_E2E_BOOKING_PATIENT_PASSWORD')
+  }
+};
+
 async function api(path, options = {}) {
   const url = BASE_URL + path;
   const res = await fetch(url, {
@@ -77,11 +112,11 @@ async function run() {
   // STEP 1: Verify all members logins
   console.log('[STEP 1] Verifying all doctor and staff logins...');
   const accounts = [
-    { email: 'admin@medichannel.demo', pass: 'Admin@123456', role: 'ADMIN' },
-    { email: 'manager@medichannel.demo', pass: 'MediDemo#2026!', role: 'MANAGER' },
-    { email: 'amaya.fernando@medichannel.demo', pass: 'Doctor#2026!', role: 'DOCTOR' },
-    { email: 'patient@medichannel.demo', pass: 'Patient#2026!', role: 'CUSTOMER' },
-    { email: 'patient1@medichannel.demo', pass: 'Patient#2026!', role: 'CUSTOMER' }
+    { ...E2E.admin, pass: E2E.admin.password, role: 'ADMIN' },
+    { ...E2E.manager, pass: E2E.manager.password, role: 'MANAGER' },
+    { ...E2E.doctor, pass: E2E.doctor.password, role: 'DOCTOR' },
+    { ...E2E.patient, pass: E2E.patient.password, role: 'CUSTOMER' },
+    { ...E2E.bookingPatient, pass: E2E.bookingPatient.password, role: 'CUSTOMER' }
   ];
 
   for (const acc of accounts) {
@@ -96,7 +131,7 @@ async function run() {
 
   // STEP 2: Log in as Admin, create/verify Dr. Saruk Khan
   console.log('\n[STEP 2] Admin verifies / creates Dr. Saruk Khan...');
-  const adminToken = await login('admin@medichannel.demo', 'Admin@123456');
+  const adminToken = await login(E2E.admin.email, E2E.admin.password);
   const allDoctors = await api('/doctors', { headers: { Authorization: `Bearer ${adminToken}` } });
   let sarukDoctor = allDoctors.find(d => (d.firstName + ' ' + d.lastName).toLowerCase().includes('saruk'));
   
@@ -108,8 +143,8 @@ async function run() {
       body: JSON.stringify({
         firstName: 'Saruk',
         lastName: 'Khan',
-        email: 'sarukkan@medic.demo',
-        password: 'password123@',
+        email: E2E.saruk.email,
+        password: E2E.saruk.password,
         registrationNumber: 'SLMC-20999',
         specialisationId: '3f4ce4eb-3602-4364-a772-d19903cb850e', // Cardiology
         consultationFee: 3500,
@@ -122,12 +157,12 @@ async function run() {
   }
 
   // Verify Dr. Saruk Khan login
-  const doctorToken = await login('sarukkan@medic.demo', 'password123@');
-  console.log('  ✓ Dr. Saruk Khan login confirmed with credentials sarukkan@medic.demo / password123@');
+  const doctorToken = await login(E2E.saruk.email, E2E.saruk.password);
+  console.log('  ✓ Dr. Saruk Khan login confirmed.');
 
   // STEP 3: Log in as Manager, view newly created doctor in list & check session
   console.log('\n[STEP 3] Manager logs in and schedules/manages session for Dr. Saruk Khan...');
-  const managerToken = await login('manager@medichannel.demo', 'MediDemo#2026!');
+  const managerToken = await login(E2E.manager.email, E2E.manager.password);
   const managerDoctors = await api('/doctors', { headers: { Authorization: `Bearer ${managerToken}` } });
   const managerSeesSaruk = managerDoctors.some(d => d.doctorId === sarukDoctor.doctorId);
   console.log(`  ✓ Manager sees Dr. Saruk Khan in doctor roster: ${managerSeesSaruk}`);
@@ -161,7 +196,7 @@ async function run() {
 
   // STEP 4: Patient1 logs in and books the session
   console.log('\n[STEP 4] Patient logs in and books an appointment in Dr. Saruk Khan session...');
-  const patientToken = await login('patient1@medichannel.demo', 'Patient#2026!');
+  const patientToken = await login(E2E.bookingPatient.email, E2E.bookingPatient.password);
   
   // Check if patient already has an appointment in this session
   const myAppts = await api('/appointments/me', { headers: { Authorization: `Bearer ${patientToken}` } });

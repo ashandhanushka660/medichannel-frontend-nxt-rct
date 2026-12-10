@@ -1,7 +1,7 @@
 /**
  * Complete End-to-End Verification of Dr. Kamal Hassan Flow & WebSocket Chat:
  * 1. Admin login
- * 2. Create Dr. Kamal Hassan with password "password@123"
+ * 2. Create Dr. Kamal Hassan with a generated test password
  * 3. Activate Dr. Kamal Hassan
  * 4. Doctor login
  * 5. Create an ONLINE session for Dr. Kamal Hassan & Open it
@@ -21,6 +21,7 @@
  */
 import { Client } from "@stomp/stompjs";
 import { execSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 
 const API_BASE = "http://localhost:8080/api/v1";
 const WS_URL = "ws://localhost:8080/ws";
@@ -52,11 +53,18 @@ async function main() {
   console.log("==================================================================\n");
 
   const ts = Date.now();
+  const adminEmail = process.env.MEDICHANNEL_E2E_ADMIN_EMAIL;
+  const adminPassword = process.env.MEDICHANNEL_E2E_ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword) {
+    throw new Error(
+      "Set MEDICHANNEL_E2E_ADMIN_EMAIL and MEDICHANNEL_E2E_ADMIN_PASSWORD before running this suite."
+    );
+  }
 
   // 1. Admin Login
   const adminLogin = await request("/auth/login", {
     method: "POST",
-    body: { email: "admin@medichannel.demo", password: "Admin@123456" }
+    body: { email: adminEmail, password: adminPassword }
   });
   recordTest("SEC-01", "Admin login with environment credentials", adminLogin.status === 200);
   const adminToken = adminLogin.body.accessToken;
@@ -67,7 +75,7 @@ async function main() {
 
   // 3. Admin creates Dr. Kamal Hassan
   const doctorEmail = `kamal.hassan.${ts}@medichannel.demo`;
-  const doctorPassword = "password@123";
+  const doctorPassword = `${randomUUID()}Aa1!`;
   const doctorReg = `SLMC-${ts % 100000}`;
 
   const createDocRes = await request("/doctors", {
@@ -85,7 +93,7 @@ async function main() {
       consultationFee: 3500.00
     }
   });
-  recordTest("DOC-01", "Admin creates doctor Kamal Hassan (password@123)", createDocRes.status === 201, `Doctor ID: ${createDocRes.body?.doctorId}`);
+  recordTest("DOC-01", "Admin creates doctor Kamal Hassan", createDocRes.status === 201, `Doctor ID: ${createDocRes.body?.doctorId}`);
   const doctorId = createDocRes.body.doctorId;
   const doctorUserId = createDocRes.body.userId;
 
@@ -133,7 +141,7 @@ async function main() {
 
   // 7. Register & Login Patient
   const patientEmail = `patient_kamal_${ts}@medichannel.demo`;
-  const patientPassword = "PatientSecure#2026!";
+  const patientPassword = `${randomUUID()}Aa1!`;
   const regPatientRes = await request("/auth/register", {
     method: "POST",
     body: { email: patientEmail, password: patientPassword, confirmPassword: patientPassword }
@@ -341,8 +349,9 @@ async function main() {
 
   // Sec Test 2: Unrelated patient cannot access this chat history (IDOR defense)
   const otherPatientEmail = `other_patient_${ts}@medichannel.demo`;
-  await request("/auth/register", { method: "POST", body: { email: otherPatientEmail, password: "Pass#12345678", confirmPassword: "Pass#12345678" } });
-  const otherLogin = await request("/auth/login", { method: "POST", body: { email: otherPatientEmail, password: "Pass#12345678" } });
+  const otherPatientPassword = `${randomUUID()}Aa1!`;
+  await request("/auth/register", { method: "POST", body: { email: otherPatientEmail, password: otherPatientPassword, confirmPassword: otherPatientPassword } });
+  const otherLogin = await request("/auth/login", { method: "POST", body: { email: otherPatientEmail, password: otherPatientPassword } });
   const otherToken = otherLogin.body.accessToken;
 
   const idorChatRes = await request(`/appointments/${appointmentId}/chat/messages`, {
