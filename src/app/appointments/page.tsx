@@ -1474,11 +1474,8 @@ function AppointmentsContent() {
           </div>
         )}
         <p className="mt-4 text-sm text-slate-500">
-          Follow your live queue number, now-serving update and notifications in the{" "}
-          <a className="font-semibold text-blue-700 underline" href="/mediclinic-system.html#appointments">
-            full patient appointments view
-          </a>
-          .
+          Your live queue number, now-serving update and notifications appear in
+          the live queue section above.
         </p>
       </section>
 
