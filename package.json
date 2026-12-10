@@ -35,7 +35,7 @@
     "@types/sockjs-client": "^1.5.4",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
-    "postcss": "^8.5.32",
+    "postcss": "^8.5.34",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
