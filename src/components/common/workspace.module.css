@@ -259,3 +259,201 @@
     transition: none;
   }
 }
+
+.adminShell {
+  min-height: 100vh;
+  background:
+    linear-gradient(34deg, transparent 49.7%, rgb(43 122 158 / 5%) 49.9%, transparent 50.1%),
+    linear-gradient(146deg, transparent 49.7%, rgb(43 122 158 / 4%) 49.9%, transparent 50.1%),
+    #f6f9fa;
+  background-size: 180px 150px, 220px 190px, auto;
+  color: #1f2933;
+}
+
+.adminHeader {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #dce3e8;
+  background: #fff;
+  padding: 6px 16px;
+}
+
+.adminBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #264858;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.adminBrandMark {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 4px;
+  background: #2b7a9e;
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.adminHeaderRole {
+  border-radius: 5px;
+  background: #2b7a9e;
+  padding: 5px 12px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.adminHeaderAccount {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+  font-size: 10px;
+}
+
+.adminAccountBadge {
+  border-radius: 999px;
+  background: #ffe2e2;
+  padding: 3px 7px;
+  color: #a33b3b;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.adminEmail {
+  max-width: 240px;
+  overflow: hidden;
+  color: #34434c;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adminLogout {
+  border: 1px solid #dce3e8;
+  border-radius: 5px;
+  background: #fff;
+  padding: 5px 8px;
+  color: #34434c;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.adminLogout:hover {
+  background: #f5fafc;
+}
+
+.adminLayout {
+  display: grid;
+  min-height: calc(100vh - 46px);
+  grid-template-columns: 154px minmax(0, 1fr);
+}
+
+.adminSidebar {
+  position: sticky;
+  top: 46px;
+  align-self: start;
+  height: calc(100vh - 46px);
+  border-right: 1px solid #dce3e8;
+  background: #fff;
+  padding: 10px;
+}
+
+.adminNavigation {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.adminNavigationLink {
+  display: flex;
+  min-height: 31px;
+  align-items: center;
+  border-radius: 6px;
+  padding: 0 9px;
+  color: #33434d;
+  font-size: 10px;
+  font-weight: 650;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.adminNavigationLink:hover {
+  background: #edf6fa;
+  color: #226583;
+}
+
+.adminNavigationLinkActive,
+.adminNavigationLinkActive:hover {
+  background: #2b7a9e;
+  color: #fff;
+}
+
+.adminMain {
+  min-width: 0;
+  padding: 16px;
+}
+
+@media (max-width: 720px) {
+  .adminLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adminSidebar {
+    position: static;
+    height: auto;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid #dce3e8;
+    padding: 7px 10px;
+  }
+
+  .adminNavigation {
+    flex-direction: row;
+    min-width: max-content;
+  }
+
+  .adminNavigationLink {
+    padding: 0 12px;
+  }
+
+  .adminMain {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .adminHeader {
+    gap: 8px;
+    padding: 6px 10px;
+  }
+
+  .adminBrand {
+    font-size: 13px;
+  }
+
+  .adminHeaderRole {
+    padding: 4px 8px;
+  }
+
+  .adminEmail {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adminNavigationLink {
+    transition: none;
+  }
+}

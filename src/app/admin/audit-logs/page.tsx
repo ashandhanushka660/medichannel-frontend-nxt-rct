@@ -6,6 +6,8 @@ import Pagination, {
   type PagedResponse,
 } from "@/components/common/pagination";
 import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
+import { AdminMessage, AdminPanel } from "@/components/admin/admin-ui";
+import styles from "@/components/admin/admin-ui.module.css";
 import { apiRequest } from "@/lib/api";
 
 type AuditLog = {
@@ -133,166 +135,175 @@ export default function AuditLogsPage() {
       title="Audit Logs"
       description="Review read-only administrative and system activity."
     >
-      <section className="card">
-        <h2 className="text-lg font-bold">Filter activity</h2>
-        <form onSubmit={applyFilters} className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="text-sm font-medium">
-            Action
-            <input
-              className="field"
-              placeholder="e.g. LOGIN_SUCCESS"
-              value={filters.action}
-              onChange={(event) =>
-                setFilters({ ...filters, action: event.target.value })
-              }
-            />
-          </label>
-          <label className="text-sm font-medium">
-            User ID
-            <input
-              className="field"
-              placeholder="UUID"
-              value={filters.userId}
-              onChange={(event) =>
-                setFilters({ ...filters, userId: event.target.value })
-              }
-            />
-          </label>
-          <label className="text-sm font-medium">
-            User role
-            <select
-              className="field"
-              value={filters.userRole}
-              onChange={(event) =>
-                setFilters({ ...filters, userRole: event.target.value })
-              }
+      <div className={styles.stack}>
+        <AdminPanel
+          title="Audit log"
+          description="Live append-only system and administrative audit trail."
+          action={
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={beginLoad}
+              disabled={loading}
             >
-              <option value="">All roles</option>
-              <option value="CUSTOMER">Customer</option>
-              <option value="DOCTOR">Doctor</option>
-              <option value="MANAGER">Manager</option>
-              <option value="ADMIN">Admin</option>
-            </select>
-          </label>
-          <label className="text-sm font-medium">
-            From
-            <input
-              className="field"
-              type="datetime-local"
-              value={filters.from}
-              onChange={(event) =>
-                setFilters({ ...filters, from: event.target.value })
-              }
-            />
-          </label>
-          <label className="text-sm font-medium">
-            To
-            <input
-              className="field"
-              type="datetime-local"
-              value={filters.to}
-              onChange={(event) =>
-                setFilters({ ...filters, to: event.target.value })
-              }
-            />
-          </label>
-          <div className="flex items-end gap-3">
-            <button className="primary-button" type="submit">
-              Apply filters
+              {loading ? "Refreshing…" : "↻ Refresh"}
             </button>
-            <button className="secondary-button" type="button" onClick={resetFilters}>
-              Reset
-            </button>
+          }
+        >
+          <div className={styles.stack}>
+            <p className={styles.notice}>
+              Append-only records; this page is read-only. Audit records must not contain
+              passwords, authentication tokens, personal medical details, or consultation messages.
+            </p>
+            {loading && (
+              <p className="text-sm text-slate-500">
+                <LoadingIndicator label="Loading audit logs…" />
+              </p>
+            )}
+            {error && <AdminMessage tone="error">{error}</AdminMessage>}
+            {!loading && !error && (
+              <DataStatus
+                count={logs.length}
+                noun={logs.length === 1 ? "audit event" : "audit events"}
+                className="text-xs text-slate-500"
+                emptyMessage="No audit events matched."
+              />
+            )}
+            {!loading && !error && logs.length > 0 && (
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>User ID</th>
+                      <th>Action</th>
+                      <th>Details</th>
+                      <th>IP</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {logs.map((log) => (
+                      <tr key={log.id}>
+                        <td className="whitespace-nowrap">
+                          {formatDate(log.createdAt)}
+                        </td>
+                        <td>
+                          <span className="font-mono">
+                            {log.userId?.slice(0, 8) || "System"}
+                          </span>
+                          {log.userRole && (
+                            <span className={`${styles.pill} ml-1`}>
+                              {log.userRole}
+                            </span>
+                          )}
+                          {log.appointmentId && (
+                            <span className="mt-1 block text-slate-500">
+                              Appointment {log.appointmentId}
+                            </span>
+                          )}
+                        </td>
+                        <td><strong>{log.action}</strong></td>
+                        <td>{log.details || "—"}</td>
+                        <td className="whitespace-nowrap font-mono">
+                          {log.ipAddress || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {!error && (
+              <Pagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                totalElements={totalElements}
+                totalPages={totalPages}
+                onPageChange={changePage}
+                label="audit logs"
+              />
+            )}
           </div>
-        </form>
-      </section>
+        </AdminPanel>
 
-      <section className="card mt-6">
-        <h2 className="text-lg font-bold">System Audit History</h2>
-        <p className="mt-2 text-sm text-slate-500">
-          Append-only records; this page is read-only.
-        </p>
-        <p className="mt-2 text-sm text-amber-800">
-          Audit records must not contain passwords, authentication tokens,
-          personal medical details or consultation messages.
-        </p>
-
-        {loading && (
-          <p className="mt-4 text-slate-500">
-            <LoadingIndicator label="Loading audit logs..." />
-          </p>
-        )}
-        {error && (
-          <p
-            role="alert"
-            className="mt-4 rounded-lg bg-red-50 p-4 text-sm text-red-700"
+        <details className="card">
+          <summary className="cursor-pointer text-sm font-bold text-slate-700">
+            Filter audit activity
+          </summary>
+          <form
+            onSubmit={applyFilters}
+            className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
-            {error}
-          </p>
-        )}
-        {!loading && !error && (
-          <DataStatus
-            count={logs.length}
-            noun={logs.length === 1 ? "audit event" : "audit events"}
-            className="mt-4 text-slate-500"
-            emptyMessage="No audit events matched."
-          />
-        )}
-
-        {!loading && !error && logs.length > 0 && (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="py-2 pr-4">User</th>
-                  <th className="py-2 pr-4">Action</th>
-                  <th className="py-2 pr-4">Time</th>
-                  <th className="py-2 pr-4">IP address</th>
-                  <th className="py-2 pr-4">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {logs.map((log) => (
-                  <tr key={log.id}>
-                    <td className="py-3 pr-4 align-top">
-                      <span className="block font-mono text-xs">{log.userId || "—"}</span>
-                      <span className="block text-xs text-slate-500">
-                        {log.userRole || "Unknown role"}
-                      </span>
-                      {log.appointmentId && (
-                        <span className="block text-xs text-slate-400">
-                          Appointment {log.appointmentId}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4 align-top font-semibold">{log.action}</td>
-                    <td className="py-3 pr-4 align-top text-slate-600">
-                      {formatDate(log.createdAt)}
-                    </td>
-                    <td className="py-3 pr-4 align-top font-mono text-xs">
-                      {log.ipAddress || "—"}
-                    </td>
-                    <td className="py-3 pr-4 align-top text-slate-600">
-                      {log.details || "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {!error && (
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            totalElements={totalElements}
-            totalPages={totalPages}
-            onPageChange={changePage}
-            label="audit logs"
-          />
-        )}
-      </section>
+            <label className={styles.fieldLabel}>
+              Action
+              <input
+                placeholder="e.g. LOGIN_SUCCESS"
+                value={filters.action}
+                onChange={(event) =>
+                  setFilters({ ...filters, action: event.target.value })
+                }
+              />
+            </label>
+            <label className={styles.fieldLabel}>
+              User ID
+              <input
+                placeholder="UUID"
+                value={filters.userId}
+                onChange={(event) =>
+                  setFilters({ ...filters, userId: event.target.value })
+                }
+              />
+            </label>
+            <label className={styles.fieldLabel}>
+              User role
+              <select
+                value={filters.userRole}
+                onChange={(event) =>
+                  setFilters({ ...filters, userRole: event.target.value })
+                }
+              >
+                <option value="">All roles</option>
+                <option value="CUSTOMER">Customer</option>
+                <option value="DOCTOR">Doctor</option>
+                <option value="MANAGER">Manager</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+            </label>
+            <label className={styles.fieldLabel}>
+              From
+              <input
+                type="datetime-local"
+                value={filters.from}
+                onChange={(event) =>
+                  setFilters({ ...filters, from: event.target.value })
+                }
+              />
+            </label>
+            <label className={styles.fieldLabel}>
+              To
+              <input
+                type="datetime-local"
+                value={filters.to}
+                onChange={(event) =>
+                  setFilters({ ...filters, to: event.target.value })
+                }
+              />
+            </label>
+            <div className="flex items-end gap-2">
+              <button className={styles.primaryButton} type="submit">
+                Apply filters
+              </button>
+              <button
+                className={styles.secondaryButton}
+                type="button"
+                onClick={resetFilters}
+              >
+                Reset
+              </button>
+            </div>
+          </form>
+        </details>
+      </div>
     </Workspace>
   );
 }

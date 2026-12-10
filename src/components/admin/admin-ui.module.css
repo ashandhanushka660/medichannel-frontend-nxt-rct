@@ -1,0 +1,384 @@
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+.panel {
+  overflow: hidden;
+  border: 1px solid #dce3e8;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(24 53 65 / 4%);
+}
+
+.panelHeader {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #e8734a;
+  padding: 8px 13px;
+  color: #1f2933;
+}
+
+.panelHeader h1,
+.panelHeader h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.panelHeader p {
+  margin: 2px 0 0;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.panelBody {
+  padding: 11px 12px;
+}
+
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.metricCard {
+  min-width: 0;
+  border: 1px solid #dce3e8;
+  border-radius: 5px;
+  background: #fff;
+  padding: 12px;
+}
+
+.metricLabel {
+  color: #53636e;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.metricValue {
+  display: block;
+  margin-top: 2px;
+  color: #1f2933;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 10px;
+}
+
+.fieldLabel {
+  display: block;
+  min-width: 0;
+  color: #364650;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.field,
+.field select,
+.field input,
+.fieldLabel input,
+.fieldLabel select {
+  width: 100%;
+  min-height: 29px;
+  border: 1px solid #dce3e8;
+  border-radius: 5px;
+  background: #fff;
+  padding: 5px 8px;
+  color: #34434c;
+  font-size: 10px;
+}
+
+.fieldLabel input,
+.fieldLabel select {
+  display: block;
+  margin-top: 4px;
+}
+
+.fieldLabel input:focus,
+.fieldLabel select:focus {
+  border-color: #2b7a9e;
+  outline: 2px solid rgb(43 122 158 / 17%);
+  outline-offset: 1px;
+}
+
+.formWide {
+  grid-column: 1 / -1;
+}
+
+.notice {
+  border: 1px solid #b9def0;
+  border-radius: 5px;
+  background: #eef8fc;
+  padding: 7px 9px;
+  color: #37576a;
+  font-size: 9px;
+}
+
+.button,
+.secondaryButton,
+.dangerButton {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #d4e0e6;
+  border-radius: 5px;
+  background: #fff;
+  padding: 4px 8px;
+  color: #364650;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.button:hover,
+.secondaryButton:hover {
+  border-color: #a9c5d2;
+  background: #f5fafc;
+}
+
+.primaryButton {
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #2b7a9e;
+  border-radius: 5px;
+  background: #2b7a9e;
+  padding: 5px 11px;
+  color: #fff;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.primaryButton:hover {
+  background: #226583;
+}
+
+.fullWidthButton {
+  width: 100%;
+  grid-column: 1 / -1;
+}
+
+.dangerButton {
+  border-color: #ffd1d5;
+  background: #fff5f5;
+  color: #b42332;
+}
+
+.dangerButton:hover {
+  background: #ffe8e9;
+}
+
+.button:disabled,
+.secondaryButton:disabled,
+.dangerButton:disabled,
+.primaryButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.message {
+  border: 1px solid #dce3e8;
+  border-radius: 5px;
+  padding: 8px 10px;
+  font-size: 10px;
+}
+
+.messageError {
+  border-color: #f1b8b8;
+  background: #fff4f4;
+  color: #9c2525;
+}
+
+.messageSuccess {
+  border-color: #b4e2c5;
+  background: #f0fbf4;
+  color: #24633b;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 670px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 9px;
+}
+
+.table th {
+  background: #f6f8f9;
+  padding: 8px 9px;
+  color: #56636c;
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.table td {
+  border-top: 1px solid #e0e6e9;
+  padding: 7px 9px;
+  color: #34434c;
+  vertical-align: middle;
+}
+
+.table tbody tr:nth-child(even) {
+  background: #fbfcfd;
+}
+
+.table tbody tr:hover {
+  background: #f2f7fa;
+}
+
+.actions {
+  display: flex;
+  min-width: 194px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #b6e9df;
+  border-radius: 999px;
+  background: #f1fffb;
+  padding: 2px 6px;
+  color: #146d60;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pillInactive {
+  border-color: #f5d6a5;
+  background: #fff9ed;
+  color: #895b19;
+}
+
+.pillDoctor {
+  border-color: #afe9dc;
+  background: #f0fffb;
+  color: #167569;
+}
+
+.pillManager {
+  border-color: #f6e1a8;
+  background: #fff9e8;
+  color: #805d14;
+}
+
+.pillAdmin {
+  border-color: #f5c2c7;
+  background: #fff3f4;
+  color: #99343e;
+}
+
+.roomGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.dialogBackdrop {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  place-items: center;
+  background: rgb(16 35 45 / 46%);
+  padding: 16px;
+}
+
+.dialog {
+  width: min(600px, 100%);
+  max-height: min(90vh, 760px);
+  overflow-y: auto;
+  border: 1px solid #dce3e8;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 16px 50px rgb(0 0 0 / 20%);
+  padding: 16px;
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.dialogHeader h2 {
+  margin: 0;
+  color: #1f2933;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.dialogHeader p {
+  margin: 4px 0 0;
+  color: #64727c;
+  font-size: 10px;
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.emptyCell {
+  padding: 24px 12px !important;
+  color: #64727c !important;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .metricsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .formGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .roomGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .metricsGrid,
+  .formGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panelHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

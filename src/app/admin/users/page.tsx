@@ -1,287 +1,823 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import Workspace from "@/components/common/workspace";
 import {
-  DataStatus,
-  LoadingIndicator,
-  Spinner,
-} from "@/components/common/loading-indicator";
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
+import Workspace, {
+  WorkspaceIdentityContext,
+} from "@/components/common/workspace";
+import Pagination, { usePagination } from "@/components/common/pagination";
+import { LoadingIndicator } from "@/components/common/loading-indicator";
+import { AdminMessage, AdminPanel } from "@/components/admin/admin-ui";
+import styles from "@/components/admin/admin-ui.module.css";
 import { apiRequest } from "@/lib/api";
+
+type AdminUser = {
+  userId: string;
+  email: string;
+  role: "DOCTOR" | "MANAGER" | "ADMIN" | string;
+  accountStatus: string;
+  doctorId: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+};
+
+type DoctorProfile = {
+  doctorId: string;
+  firstName: string;
+  lastName: string;
+  registrationNumber: string;
+  qualification: string | null;
+  specialisationId: string;
+  consultationFee: number | string;
+};
 
 type Specialisation = {
   id: string;
   name: string;
 };
 
-type DoctorCreated = {
-  message: string;
-  doctorId: string;
-  userId: string;
-  email: string;
-  accountStatus: string;
-  registrationNumber: string;
-};
+type AccountDialog =
+  | { type: "edit"; user: AdminUser }
+  | { type: "reset"; user: AdminUser }
+  | { type: "delete"; user: AdminUser }
+  | null;
+
+const PAGE_SIZE = 25;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseAdminUsers(value: unknown): AdminUser[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The backend returned an invalid staff account list.");
+  }
+  return value.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.userId !== "string" ||
+      typeof item.email !== "string" ||
+      typeof item.role !== "string" ||
+      typeof item.accountStatus !== "string" ||
+      (typeof item.doctorId !== "string" && item.doctorId != null)
+    ) {
+      throw new Error("The backend returned an invalid staff account list.");
+    }
+    return {
+      userId: item.userId,
+      email: item.email,
+      role: item.role,
+      accountStatus: item.accountStatus,
+      doctorId: typeof item.doctorId === "string" ? item.doctorId : null,
+      firstName: typeof item.firstName === "string" ? item.firstName : null,
+      lastName: typeof item.lastName === "string" ? item.lastName : null,
+    };
+  });
+}
+
+function parseDoctorProfiles(value: unknown): DoctorProfile[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The backend returned an invalid doctor profile list.");
+  }
+  return value.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.doctorId !== "string" ||
+      typeof item.firstName !== "string" ||
+      typeof item.lastName !== "string" ||
+      typeof item.registrationNumber !== "string" ||
+      typeof item.specialisationId !== "string" ||
+      (typeof item.consultationFee !== "number" &&
+        typeof item.consultationFee !== "string")
+    ) {
+        throw new Error("The backend returned an invalid doctor profile list.");
+    }
+    return {
+        doctorId: item.doctorId,
+        firstName: item.firstName,
+        lastName: item.lastName,
+        registrationNumber: item.registrationNumber,
+        qualification:
+          typeof item.qualification === "string" ? item.qualification : null,
+        specialisationId: item.specialisationId,
+        consultationFee: item.consultationFee,
+    };
+  });
+}
+
+function titleCase(value: string) {
+  return value
+    .replace(/[._0-9]+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function displayName(user: AdminUser, profile?: DoctorProfile) {
+  if (user.role === "DOCTOR" && profile) {
+    return `Dr. ${profile.firstName} ${profile.lastName}`;
+  }
+  if (user.firstName || user.lastName) {
+    return `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim();
+  }
+  const fallback = titleCase(user.email.split("@")[0] ?? "");
+  return user.role === "MANAGER"
+    ? `${fallback} (Manager)`
+    : user.role === "ADMIN"
+      ? `${fallback} (Admin)`
+      : fallback || user.email;
+}
+
+function errorText(cause: unknown, fallback: string) {
+  return cause instanceof Error ? cause.message : fallback;
+}
 
 export default function AdminUsers() {
+  const { email: ownEmail } = useContext(WorkspaceIdentityContext);
+  const [accounts, setAccounts] = useState<AdminUser[]>([]);
+  const [doctorProfiles, setDoctorProfiles] = useState(
+    new Map<string, DoctorProfile>()
+  );
   const [specialisations, setSpecialisations] = useState<Specialisation[]>([]);
-  const [loadingSpecialisations, setLoadingSpecialisations] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [activating, setActivating] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [reloadToken, setReloadToken] = useState(0);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState<DoctorCreated | null>(null);
+  const [profileError, setProfileError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [actionId, setActionId] = useState("");
+  const [dialog, setDialog] = useState<AccountDialog>(null);
+  const [editEmail, setEditEmail] = useState("");
+  const [editFirstName, setEditFirstName] = useState("");
+  const [editLastName, setEditLastName] = useState("");
+  const [editRegistrationNumber, setEditRegistrationNumber] = useState("");
+  const [editQualification, setEditQualification] = useState("");
+  const [editSpecialisationId, setEditSpecialisationId] = useState("");
+  const [editConsultationFee, setEditConsultationFee] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
+  const [confirmResetPassword, setConfirmResetPassword] = useState("");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [dialogError, setDialogError] = useState("");
 
-  const [email, setEmail] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [registrationNumber, setRegistrationNumber] = useState("");
-  const [qualification, setQualification] = useState("");
-  const [specialisationId, setSpecialisationId] = useState("");
-  const [consultationFee, setConsultationFee] = useState("0");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const staffAccounts = useMemo(
+    () =>
+      accounts
+        .filter((user) =>
+          ["DOCTOR", "MANAGER", "ADMIN"].includes(user.role)
+        )
+        .sort((left, right) => {
+          const leftProfile = left.doctorId
+            ? doctorProfiles.get(left.doctorId)
+            : undefined;
+          const rightProfile = right.doctorId
+            ? doctorProfiles.get(right.doctorId)
+            : undefined;
+          return displayName(left, leftProfile).localeCompare(
+            displayName(right, rightProfile)
+          );
+        }),
+    [accounts, doctorProfiles]
+  );
+  const { page, pageItems, setPage, total, totalPages } = usePagination(
+    staffAccounts,
+    PAGE_SIZE
+  );
+
+  function refreshAccounts() {
+    setLoading(true);
+    setError("");
+    setProfileError("");
+    setReloadToken((token) => token + 1);
+  }
 
   useEffect(() => {
-    let active = true;
-    apiRequest<Specialisation[]>("specialisations")
-      .then((items) => {
-        if (active) {
-          setSpecialisations(items);
-          if (items.length > 0) setSpecialisationId(items[0].id);
+    const controller = new AbortController();
+
+    Promise.allSettled([
+      apiRequest<unknown>("admin/users", { signal: controller.signal }),
+      apiRequest<unknown>("doctors", { signal: controller.signal }),
+      apiRequest<unknown>("specialisations", { signal: controller.signal }),
+    ])
+      .then(([usersResult, doctorsResult, specialisationsResult]) => {
+        if (controller.signal.aborted) return;
+        if (usersResult.status === "rejected") throw usersResult.reason;
+        setAccounts(parseAdminUsers(usersResult.value));
+
+        if (doctorsResult.status === "fulfilled") {
+          try {
+            const profiles = parseDoctorProfiles(doctorsResult.value);
+            setDoctorProfiles(
+              new Map(profiles.map((profile) => [profile.doctorId, profile]))
+            );
+          } catch {
+            setDoctorProfiles(new Map());
+            setProfileError(
+              "Doctor profiles could not be loaded; doctor editing may be unavailable."
+            );
+          }
+        } else {
+          setDoctorProfiles(new Map());
+          setProfileError(
+            "Doctor profiles could not be loaded; doctor editing may be unavailable."
+          );
+        }
+
+        if (specialisationsResult.status === "fulfilled") {
+          if (!Array.isArray(specialisationsResult.value)) {
+            setSpecialisations([]);
+            setProfileError(
+              "Specialisations could not be loaded; doctor editing may be unavailable."
+            );
+          } else {
+            setSpecialisations(
+              specialisationsResult.value.filter(
+                (item): item is Specialisation =>
+                  isRecord(item) &&
+                  typeof item.id === "string" &&
+                  typeof item.name === "string" &&
+                  item.active !== false
+              )
+            );
+          }
+        } else {
+          setSpecialisations([]);
+          setProfileError(
+            "Specialisations could not be loaded; doctor editing may be unavailable."
+          );
         }
       })
       .catch((cause: unknown) => {
-        if (active) {
-          setError(cause instanceof Error ? cause.message : "Unable to load specialisations.");
+        if (!controller.signal.aborted) {
+          setError(errorText(cause, "Unable to load staff accounts."));
+          setAccounts([]);
         }
       })
       .finally(() => {
-        if (active) setLoadingSpecialisations(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
 
-    return () => {
-      active = false;
-    };
-  }, []);
+    return () => controller.abort();
+  }, [reloadToken]);
 
-  async function activateCreatedDoctor() {
-    if (!success) return;
-    setError("");
-    setActivating(true);
+  useEffect(() => {
+    if (!dialog) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !actionId) setDialog(null);
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [dialog, actionId]);
+
+  function openEdit(user: AdminUser) {
+    const profile = user.doctorId
+      ? doctorProfiles.get(user.doctorId)
+      : undefined;
+    setEditEmail(user.email);
+    setEditFirstName(profile?.firstName ?? user.firstName ?? "");
+    setEditLastName(profile?.lastName ?? user.lastName ?? "");
+    setEditRegistrationNumber(profile?.registrationNumber ?? "");
+    setEditQualification(profile?.qualification ?? "");
+    setEditSpecialisationId(profile?.specialisationId ?? "");
+    setEditConsultationFee(
+      profile ? String(profile.consultationFee) : ""
+    );
+    setDialogError("");
+    setDialog({ type: "edit", user });
+  }
+
+  function closeDialog() {
+    if (actionId) return;
+    setDialog(null);
+    setDialogError("");
+    setResetPassword("");
+    setConfirmResetPassword("");
+    setDeleteConfirmation("");
+  }
+
+  async function saveAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (dialog?.type !== "edit") return;
+    setActionId(dialog.user.userId);
+    setDialogError("");
     try {
-      const activated = await apiRequest<{ accountStatus: string }>(
-        `admin/users/${success.userId}/activate`,
-        { method: "PATCH" }
-      );
-      setSuccess({ ...success, accountStatus: activated.accountStatus });
+      if (dialog.user.role === "DOCTOR") {
+        if (!dialog.user.doctorId) {
+          throw new Error("This doctor account has no clinical profile to edit.");
+        }
+        await apiRequest(`doctors/${encodeURIComponent(dialog.user.doctorId)}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            firstName: editFirstName.trim(),
+            lastName: editLastName.trim(),
+            registrationNumber: editRegistrationNumber.trim(),
+            qualification: editQualification.trim() || null,
+            specialisationId: editSpecialisationId,
+            consultationFee: Number(editConsultationFee),
+          }),
+        });
+      } else {
+        await apiRequest(
+          `admin/users/${encodeURIComponent(dialog.user.userId)}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ email: editEmail.trim() }),
+          }
+        );
+      }
+      setDialog(null);
+      setSuccess("Account updated successfully.");
+      refreshAccounts();
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : "The doctor was created but could not be activated.");
+      setDialogError(errorText(cause, "Unable to update the account."));
     } finally {
-      setActivating(false);
+      setActionId("");
     }
   }
 
-  async function createDoctor(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function toggleAccount(user: AdminUser) {
+    setActionId(user.userId);
     setError("");
-    setSuccess(null);
-
-    if (
-      newPassword.length < 8 ||
-      !/[A-Za-z]/.test(newPassword) ||
-      !/\d/.test(newPassword) ||
-      !/[^A-Za-z0-9]/.test(newPassword)
-    ) {
-      setError(
-        "The password must contain at least 8 characters, including a letter, a number and a symbol."
-      );
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError("The password and confirmation do not match.");
-      return;
-    }
-    if (new TextEncoder().encode(newPassword).length > 72) {
-      setError("The password must not exceed 72 UTF-8 bytes.");
-      return;
-    }
-    if (!specialisationId) {
-      setError("Select a specialisation before creating the doctor.");
-      return;
-    }
-
-    setSubmitting(true);
+    setSuccess("");
     try {
-      const created = await apiRequest<DoctorCreated>("doctors", {
-        method: "POST",
-        body: JSON.stringify({
-          email,
-          firstName,
-          lastName,
-          registrationNumber,
-          qualification: qualification || null,
-          specialisationId,
-          consultationFee: Number(consultationFee),
-          initialPassword: newPassword,
-          confirmPassword,
-        }),
-      });
-      setSuccess(created);
-      setEmail("");
-      setFirstName("");
-      setLastName("");
-      setRegistrationNumber("");
-      setQualification("");
-      setConsultationFee("0");
-      setNewPassword("");
-      setConfirmPassword("");
+      const action = user.accountStatus === "ACTIVE" ? "suspend" : "activate";
+      await apiRequest(
+        `admin/users/${encodeURIComponent(user.userId)}/${action}`,
+        { method: "PATCH", body: JSON.stringify({}) }
+      );
+      setSuccess(
+        `${displayName(user, user.doctorId ? doctorProfiles.get(user.doctorId) : undefined)} was ${action === "suspend" ? "deactivated" : "activated"}.`
+      );
+      refreshAccounts();
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : "Unable to create the doctor account.");
+      setError(errorText(cause, "Unable to update the account status."));
     } finally {
-      setSubmitting(false);
+      setActionId("");
     }
+  }
+
+  async function confirmDelete(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (dialog?.type !== "delete") return;
+    if (deleteConfirmation.trim() !== "DELETE") {
+      setDialogError("Type DELETE exactly to confirm.");
+      return;
+    }
+    setActionId(dialog.user.userId);
+    setDialogError("");
+    try {
+      await apiRequest(`admin/users/${encodeURIComponent(dialog.user.userId)}`, {
+        method: "DELETE",
+      });
+      setDialog(null);
+      setDeleteConfirmation("");
+      setSuccess("Account deactivated. Its history is retained.");
+      refreshAccounts();
+    } catch (cause: unknown) {
+      setDialogError(errorText(cause, "Unable to delete the account."));
+    } finally {
+      setActionId("");
+    }
+  }
+
+  async function confirmReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (dialog?.type !== "reset") return;
+    if (
+      resetPassword.length < 8 ||
+      new TextEncoder().encode(resetPassword).length > 72
+    ) {
+      setDialogError("Use a password of at least 8 characters and no more than 72 UTF-8 bytes.");
+      return;
+    }
+    if (resetPassword !== confirmResetPassword) {
+      setDialogError("The password and confirmation do not match.");
+      return;
+    }
+    setActionId(dialog.user.userId);
+    setDialogError("");
+    try {
+      await apiRequest(
+        `admin/users/${encodeURIComponent(dialog.user.userId)}/reset-password`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            newPassword: resetPassword,
+            confirmPassword: confirmResetPassword,
+          }),
+        }
+      );
+      setDialog(null);
+      setResetPassword("");
+      setConfirmResetPassword("");
+      setSuccess(
+        `Password reset for ${dialog.user.email}. Their active sessions were signed out.`
+      );
+      refreshAccounts();
+    } catch (cause: unknown) {
+      setDialogError(errorText(cause, "Unable to reset the password."));
+    } finally {
+      setActionId("");
+    }
+  }
+
+  function roleClass(role: string) {
+    if (role === "DOCTOR") return styles.pillDoctor;
+    if (role === "MANAGER") return styles.pillManager;
+    return styles.pillAdmin;
   }
 
   return (
     <Workspace
       role="admin"
-      title="Staff Accounts"
-      description="Create and manage doctor accounts."
+      title="Staff accounts"
+      description="Manage hospital staff accounts."
     >
-      <div className="space-y-6">
-        <section className="card">
-          <div className="mb-5">
-            <h2 className="text-lg font-bold text-slate-900">Create a doctor account</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Enter the doctor&apos;s professional details and set an initial password.
+      <AdminPanel
+        title="Staff accounts"
+        description="Live hospital staff accounts from the database."
+        action={
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            onClick={refreshAccounts}
+            disabled={loading}
+          >
+            {loading ? "Refreshing…" : "↻ Refresh"}
+          </button>
+        }
+      >
+        <div className={styles.stack}>
+          <p className={styles.notice}>
+            Staff accounts: you can edit, deactivate, reset passwords, and delete accounts here.
+          </p>
+          {error && <AdminMessage tone="error">{error}</AdminMessage>}
+          {success && <AdminMessage tone="success">{success}</AdminMessage>}
+          {profileError && <AdminMessage tone="info">{profileError}</AdminMessage>}
+          {loading && (
+            <p className="text-sm text-slate-500">
+              <LoadingIndicator label="Loading staff accounts…" />
             </p>
-          </div>
-
-          {error && (
-            <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-              {error}
+          )}
+          {!loading && !error && (
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageItems.map((user) => {
+                    const profile = user.doctorId
+                      ? doctorProfiles.get(user.doctorId)
+                      : undefined;
+                    const isSelf =
+                      Boolean(ownEmail) &&
+                      user.email.toLowerCase() === ownEmail.toLowerCase();
+                    const isDeleted = user.accountStatus === "DELETED";
+                    const canReset =
+                      user.role === "DOCTOR" || user.role === "MANAGER";
+                    return (
+                      <tr key={user.userId}>
+                        <td>
+                          <strong>{displayName(user, profile)}</strong>
+                        </td>
+                        <td>{user.email}</td>
+                        <td>
+                          <span className={`${styles.pill} ${roleClass(user.role)}`}>
+                            {user.role === "CUSTOMER" ? "PATIENT" : user.role}
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            className={`${styles.pill}${user.accountStatus === "ACTIVE" ? "" : ` ${styles.pillInactive}`}`}
+                          >
+                            {user.accountStatus}
+                          </span>
+                        </td>
+                        <td>
+                          <div className={styles.actions}>
+                            {!isDeleted && (
+                              <button
+                                type="button"
+                                className={styles.button}
+                                disabled={
+                                  Boolean(actionId) ||
+                                  (user.role === "DOCTOR" && !profile)
+                                }
+                                onClick={() => openEdit(user)}
+                              >
+                                Edit
+                              </button>
+                            )}
+                            {!isDeleted && !isSelf && (
+                              <button
+                                type="button"
+                                className={styles.button}
+                                disabled={actionId === user.userId}
+                                onClick={() => void toggleAccount(user)}
+                              >
+                                {user.accountStatus === "ACTIVE"
+                                  ? "Deactivate"
+                                  : "Activate"}
+                              </button>
+                            )}
+                            {!isDeleted && !isSelf && canReset && (
+                              <button
+                                type="button"
+                                className={styles.button}
+                                disabled={Boolean(actionId)}
+                                onClick={() => {
+                                  setDialogError("");
+                                  setResetPassword("");
+                                  setConfirmResetPassword("");
+                                  setDialog({ type: "reset", user });
+                                }}
+                              >
+                                Reset password
+                              </button>
+                            )}
+                            {!isDeleted && !isSelf && (
+                              <button
+                                type="button"
+                                className={styles.dangerButton}
+                                disabled={Boolean(actionId)}
+                                onClick={() => {
+                                  setDialogError("");
+                                  setDeleteConfirmation("");
+                                  setDialog({ type: "delete", user });
+                                }}
+                              >
+                                Delete
+                              </button>
+                            )}
+                            {isSelf && (
+                              <span className="text-xs text-slate-500">
+                                Current account
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {pageItems.length === 0 && (
+                    <tr>
+                      <td className={styles.emptyCell} colSpan={5}>
+                        No staff accounts found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           )}
-
-          {success && (
-            <div role="status" className="mb-4 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-900">
-              <p className="font-semibold">Doctor account created successfully.</p>
-              <p className="mt-1">{success.message}</p>
-              <p className="mt-2">Email: {success.email}</p>
-              <p>Registration number: {success.registrationNumber}</p>
-              <p>Account status: <strong>{success.accountStatus}</strong></p>
-              {success.accountStatus === "PENDING" ? (
-                <div className="mt-3">
-                  <p className="mb-3 text-xs">The doctor cannot sign in until an administrator activates this account.</p>
-                  <button type="button" onClick={() => void activateCreatedDoctor()} disabled={activating} className="primary-button disabled:opacity-60">
-                    {activating ? (
-                      <>
-                        <Spinner small /> Activating account…
-                      </>
-                    ) : (
-                      "Activate doctor account"
-                    )}
-                  </button>
-                </div>
-              ) : (
-                <p className="mt-2 text-xs">The account is active. The doctor can now sign in using the email address and password set above.</p>
-              )}
-            </div>
+          {!loading && !error && (
+            <Pagination
+              page={page - 1}
+              pageSize={PAGE_SIZE}
+              totalElements={total}
+              totalPages={totalPages}
+              onPageChange={(nextPage) => setPage(nextPage + 1)}
+              label="staff accounts"
+            />
           )}
+        </div>
+      </AdminPanel>
 
-          <form onSubmit={createDoctor} className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm font-medium text-slate-700">
-                First name
-                <input required maxLength={100} value={firstName} onChange={(e) => setFirstName(e.target.value)} className="field w-full" autoComplete="given-name" />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                Last name
-                <input required maxLength={100} value={lastName} onChange={(e) => setLastName(e.target.value)} className="field w-full" autoComplete="family-name" />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                Email address
-                <input required type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className="field w-full" autoComplete="email" />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                Medical registration number
-                <input required maxLength={100} value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} className="field w-full" />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                Qualification
-                <input maxLength={255} value={qualification} onChange={(e) => setQualification(e.target.value)} className="field w-full" placeholder="e.g. MBBS, MD" />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                Specialisation
-                <select required value={specialisationId} onChange={(e) => setSpecialisationId(e.target.value)} disabled={loadingSpecialisations || specialisations.length === 0} className="field w-full">
-                  {loadingSpecialisations ? <option value="">Loading specialisations…</option> : null}
-                  {!loadingSpecialisations && specialisations.length === 0 ? <option value="">No active specialisations found</option> : null}
-                  {specialisations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select>
-                {loadingSpecialisations && (
-                  <span className="mt-2 block text-xs text-slate-500">
-                    <LoadingIndicator label="Loading specialisations..." small />
-                  </span>
-                )}
-                {!loadingSpecialisations && (
-                  <DataStatus
-                    count={specialisations.length}
-                    noun="specialisations"
-                    className="mt-2 text-xs text-slate-500"
-                    emptyMessage="No active specialisations found."
-                  />
-                )}
-              </label>
-              <label className="block text-sm font-medium text-slate-700 sm:col-span-2">
-                Consultation fee (LKR)
-                <input required type="number" min="0" step="0.01" value={consultationFee} onChange={(e) => setConsultationFee(e.target.value)} className="field w-full sm:max-w-sm" />
-              </label>
-            </div>
-
-            <div className="border-t border-slate-200 pt-5">
-              <h3 className="font-semibold text-slate-900">Initial login password</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Use at least 8 characters, including a letter, a number and a symbol. For
-                compatibility with the current BCrypt configuration, the UTF-8 encoded
-                password must not exceed 72 bytes.
-              </p>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <label className="block text-sm font-medium text-slate-700">
-                  New password
-                  <input required type="password" minLength={8} maxLength={72} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="field w-full" />
-                </label>
-                <label className="block text-sm font-medium text-slate-700">
-                  Confirm password
-                  <input required type="password" minLength={8} maxLength={72} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="field w-full" />
-                </label>
+      {dialog && (
+        <div
+          className={styles.dialogBackdrop}
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeDialog();
+          }}
+        >
+          <section
+            className={styles.dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-account-dialog-title"
+            tabIndex={-1}
+          >
+            <header className={styles.dialogHeader}>
+              <div>
+                <h2 id="admin-account-dialog-title">
+                  {dialog.type === "edit"
+                    ? "Edit account"
+                    : dialog.type === "reset"
+                      ? "Reset password"
+                      : "Delete account"}
+                </h2>
+                <p>{dialog.user.email}</p>
               </div>
-            </div>
+              <button
+                type="button"
+                className={styles.button}
+                onClick={closeDialog}
+                disabled={Boolean(actionId)}
+                aria-label="Close dialog"
+              >
+                Close
+              </button>
+            </header>
+            {dialogError && <AdminMessage tone="error">{dialogError}</AdminMessage>}
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" disabled={submitting || loadingSpecialisations || specialisations.length === 0} className="primary-button disabled:cursor-not-allowed disabled:opacity-60">
-                {submitting ? (
+            {dialog.type === "edit" && (
+              <form className={styles.stack} onSubmit={saveAccount}>
+                {dialog.user.role === "DOCTOR" ? (
                   <>
-                    <Spinner small /> Creating doctor…
+                    <label className={styles.fieldLabel}>
+                      First name
+                      <input
+                        required
+                        value={editFirstName}
+                        onChange={(event) => setEditFirstName(event.target.value)}
+                      />
+                    </label>
+                    <label className={styles.fieldLabel}>
+                      Last name
+                      <input
+                        required
+                        value={editLastName}
+                        onChange={(event) => setEditLastName(event.target.value)}
+                      />
+                    </label>
+                    <label className={styles.fieldLabel}>
+                      Registration number
+                      <input
+                        required
+                        value={editRegistrationNumber}
+                        onChange={(event) =>
+                          setEditRegistrationNumber(event.target.value)
+                        }
+                      />
+                    </label>
+                    <label className={styles.fieldLabel}>
+                      Qualification
+                      <input
+                        value={editQualification}
+                        onChange={(event) => setEditQualification(event.target.value)}
+                      />
+                    </label>
+                    <label className={styles.fieldLabel}>
+                      Specialisation
+                      <select
+                        required
+                        value={editSpecialisationId}
+                        onChange={(event) =>
+                          setEditSpecialisationId(event.target.value)
+                        }
+                      >
+                        <option value="">Select specialisation…</option>
+                        {specialisations.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className={styles.fieldLabel}>
+                      Consultation fee (LKR)
+                      <input
+                        required
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={editConsultationFee}
+                        onChange={(event) =>
+                          setEditConsultationFee(event.target.value)
+                        }
+                      />
+                    </label>
                   </>
                 ) : (
-                  "Create doctor account"
+                  <label className={styles.fieldLabel}>
+                    Email
+                    <input
+                      required
+                      type="email"
+                      value={editEmail}
+                      onChange={(event) => setEditEmail(event.target.value)}
+                    />
+                  </label>
                 )}
-              </button>
-              <p className="text-xs text-slate-500">Passwords are never displayed again or returned by the API.</p>
-            </div>
-          </form>
-        </section>
+                <div className={styles.dialogActions}>
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    onClick={closeDialog}
+                    disabled={Boolean(actionId)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className={styles.primaryButton}
+                    disabled={Boolean(actionId)}
+                  >
+                    {actionId ? "Saving…" : "Save changes"}
+                  </button>
+                </div>
+              </form>
+            )}
 
-        <section className="card">
-          <h2 className="text-lg font-bold text-slate-900">Account security</h2>
-          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-600">
-            <li>Only authenticated administrators and managers can call the doctor-creation endpoint.</li>
-            <li>The backend validates the password and confirmation independently.</li>
-            <li>Passwords are stored as salted BCrypt hashes (work factor 12), never as plaintext or reversible AES-GCM ciphertext.</li>
-            <li>Use the deployed HTTPS site; do not send passwords through email, chat, or logs.</li>
-          </ul>
-        </section>
-      </div>
+            {dialog.type === "reset" && (
+              <form className={styles.stack} onSubmit={confirmReset}>
+                <label className={styles.fieldLabel}>
+                  New password
+                  <input
+                    required
+                    type="password"
+                    minLength={8}
+                    maxLength={72}
+                    autoComplete="new-password"
+                    value={resetPassword}
+                    onChange={(event) => setResetPassword(event.target.value)}
+                  />
+                </label>
+                <label className={styles.fieldLabel}>
+                  Confirm new password
+                  <input
+                    required
+                    type="password"
+                    minLength={8}
+                    maxLength={72}
+                    autoComplete="new-password"
+                    value={confirmResetPassword}
+                    onChange={(event) =>
+                      setConfirmResetPassword(event.target.value)
+                    }
+                  />
+                </label>
+                <p className={styles.notice}>
+                  Password reset signs the account out of existing sessions.
+                </p>
+                <div className={styles.dialogActions}>
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    onClick={closeDialog}
+                    disabled={Boolean(actionId)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className={styles.primaryButton}
+                    disabled={Boolean(actionId)}
+                  >
+                    {actionId ? "Resetting…" : "Reset password"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {dialog.type === "delete" && (
+              <form className={styles.stack} onSubmit={confirmDelete}>
+                <p className={styles.notice}>
+                  This disables the account. Its appointment and audit history will be retained. Type DELETE to confirm.
+                </p>
+                <label className={styles.fieldLabel}>
+                  Confirmation
+                  <input
+                    required
+                    value={deleteConfirmation}
+                    onChange={(event) =>
+                      setDeleteConfirmation(event.target.value)
+                    }
+                    autoComplete="off"
+                  />
+                </label>
+                <div className={styles.dialogActions}>
+                  <button
+                    type="button"
+                    className={styles.secondaryButton}
+                    onClick={closeDialog}
+                    disabled={Boolean(actionId)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className={styles.dangerButton}
+                    disabled={Boolean(actionId)}
+                  >
+                    {actionId ? "Deleting…" : "Delete account"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      )}
     </Workspace>
   );
 }

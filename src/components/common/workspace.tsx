@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  createContext,
   useEffect,
   useState,
   type FormEvent,
@@ -13,6 +14,8 @@ import { LoadingIndicator } from "@/components/common/loading-indicator";
 import NotificationBell from "@/components/common/notification-bell";
 import { verifyWorkspaceSession } from "@/lib/workspace-session";
 import styles from "./workspace.module.css";
+
+export const WorkspaceIdentityContext = createContext({ email: "" });
 
 type Item = {
   label: string;
@@ -43,6 +46,7 @@ const navigation: Record<string, Item[]> = {
   admin: [
     { label: "Dashboard", href: "/admin/dashboard" },
     { label: "Staff Accounts", href: "/admin/users" },
+    { label: "Rooms", href: "/admin/rooms" },
     { label: "Audit Logs", href: "/admin/audit-logs" },
   ],
 };
@@ -321,6 +325,53 @@ export default function Workspace({
         </main>
         <Footer />
       </div>
+    );
+  }
+
+  if (role === "admin") {
+    return (
+      <WorkspaceIdentityContext.Provider value={{ email: sessionEmail }}>
+        <div className={styles.adminShell}>
+          <header className={styles.adminHeader}>
+            <Link href="/" className={styles.adminBrand}>
+              <span className={styles.adminBrandMark} aria-hidden="true">
+                +
+              </span>
+              <span>MediChannel</span>
+            </Link>
+            <span className={styles.adminHeaderRole}>Admin</span>
+            <div className={styles.adminHeaderAccount}>
+              <span className={styles.adminAccountBadge}>ADMIN</span>
+              <span className={styles.adminEmail}>{sessionEmail || "Signed in"}</span>
+              <form onSubmit={logout}>
+                <button className={styles.adminLogout} type="submit">
+                  Log out
+                </button>
+              </form>
+            </div>
+          </header>
+          <div className={styles.adminLayout}>
+            <aside className={styles.adminSidebar}>
+              <nav aria-label="Admin pages" className={styles.adminNavigation}>
+                {items.map((item) => {
+                  const isActive = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`${styles.adminNavigationLink}${isActive ? ` ${styles.adminNavigationLinkActive}` : ""}`}
+                      aria-current={isActive ? "page" : undefined}
+                    >
+                      {item.label === "Staff Accounts" ? "Accounts" : item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </aside>
+            <main className={styles.adminMain}>{children}</main>
+          </div>
+        </div>
+      </WorkspaceIdentityContext.Provider>
     );
   }
 
