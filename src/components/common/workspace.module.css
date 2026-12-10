@@ -190,7 +190,7 @@ html {
 .patientPageHeading h1 {
   margin: 0;
   color: #1f2933;
-  font-size: 42px;
+  font-size: 24px;
   font-weight: 800;
 }
 
@@ -234,7 +234,7 @@ html {
 }
 .step-number {
   color: #2b7a9e;
-  font-size: 48px;
+  font-size: 24px;
   font-weight: 800;
   line-height: 1;
   margin-bottom: 12px;
@@ -784,7 +784,7 @@ html {
   border-radius: 6px;
   padding: 0 11px;
   color: #33434d;
-  font-size: 69px;
+  font-size: 14px;
   font-weight: 650;
   transition: background 140ms ease, color 140ms ease;
 }
@@ -840,7 +840,7 @@ html {
   }
 
   .adminBrand {
-    font-size: 141px;
+    font-size: 24px;
   }
 
   .adminHeaderRole {
