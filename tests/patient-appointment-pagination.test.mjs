@@ -54,9 +54,14 @@ test("history fetch aggregation, notification coalescing, and in-flight lock are
 test("Next.js appointments page uses activeAppointments and backend historyTotalElements for counts", () => {
   assert.match(PAGE_SOURCE, /appointments\/me\/active/);
   assert.match(PAGE_SOURCE, /appointments\/me\/history\?page=/);
-  assert.match(PAGE_SOURCE, /\{activeAppointments\.length\}/);
-  assert.match(PAGE_SOURCE, /\{historyTotalElements\}/);
-  assert.match(PAGE_SOURCE, /\{activePendingPaymentCount\}/);
+  assert.match(
+    PAGE_SOURCE,
+    /const totalAppointmentCount\s*=\s*activeAppointments\.length \+\s*historyTotalElements/
+  );
+  assert.match(PAGE_SOURCE, /loading \? "—" : totalAppointmentCount/);
+  assert.match(PAGE_SOURCE, /loading \? "—" : activeVisitCount/);
+  assert.match(PAGE_SOURCE, /loading \? "—" : completedVisitCount/);
+  assert.match(PAGE_SOURCE, /loading \? "—" : activePendingPaymentCount/);
 });
 
 test("scripts/test_workflow_e2e.js compatibility with /appointments/me is preserved", () => {

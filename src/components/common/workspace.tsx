@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   useEffect,
   useState,
@@ -11,6 +11,7 @@ import {
 import Footer from "@/components/common/footer";
 import { LoadingIndicator } from "@/components/common/loading-indicator";
 import { verifyWorkspaceSession } from "@/lib/workspace-session";
+import styles from "./workspace.module.css";
 
 type Item = {
   label: string;
@@ -19,8 +20,8 @@ type Item = {
 
 const navigation: Record<string, Item[]> = {
   patient: [
-    { label: "My Appointments", href: "/appointments" },
     { label: "Find Doctors", href: "/doctors" },
+    { label: "My appointments", href: "/appointments" },
     { label: "My Profile", href: "/profile" },
     { label: "Consultation", href: "/consultation" },
   ],
@@ -55,9 +56,11 @@ export default function Workspace({
   children?: ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [sessionRole, setSessionRole] = useState<
     "patient" | "doctor" | "manager" | "admin" | null
   >(null);
+  const [sessionEmail, setSessionEmail] = useState("");
   const [sessionError, setSessionError] = useState("");
   const items = navigation[role];
 
@@ -84,6 +87,7 @@ export default function Workspace({
         return;
       }
       setSessionRole(outcome.role);
+      setSessionEmail(outcome.email ?? "");
     });
 
     return () => {
@@ -120,6 +124,80 @@ export default function Workspace({
       <p className="p-6 text-slate-600">
         <LoadingIndicator label="Verifying your session…" />
       </p>
+    );
+  }
+
+  if (role === "patient") {
+    return (
+      <div className={styles.patientShell}>
+        <header className={styles.patientHeader}>
+          <div className={styles.patientHeaderTop}>
+            <div className={styles.patientBrandGroup}>
+              <Link href="/" className={styles.patientBrand}>
+                <span className={styles.patientBrandMark} aria-hidden="true">
+                  ✚
+                </span>
+                <span>MediChannel</span>
+              </Link>
+              <span className={styles.patientHospital}>
+                Lanka Care Hospital · Colombo
+              </span>
+            </div>
+            <div className={styles.patientHeaderActions}>
+              <Link href="/notices" className={styles.patientAlerts}>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                  <path d="M10 21h4" />
+                </svg>
+                Alerts
+              </Link>
+              <span className={styles.patientPortal}>Patient portal</span>
+              <span className={styles.patientEmail}>
+                {sessionEmail || "Signed in"}
+              </span>
+              <form onSubmit={logout}>
+                <button className={styles.patientLogout} type="submit">
+                  Log out
+                </button>
+              </form>
+            </div>
+          </div>
+          <nav className={styles.patientNav} aria-label="Patient pages">
+            {items.map((item) => {
+              const isActive = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`${styles.patientNavLink} ${
+                    isActive ? styles.patientNavLinkActive : ""
+                  }`}
+                  aria-current={isActive ? "page" : undefined}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </header>
+
+        <main className={styles.patientContent}>
+          {pathname !== "/appointments" && (
+            <div className={styles.patientPageHeading}>
+              <h1>{title}</h1>
+              <p>{description}</p>
+            </div>
+          )}
+          {children}
+        </main>
+        <Footer />
+      </div>
     );
   }
 

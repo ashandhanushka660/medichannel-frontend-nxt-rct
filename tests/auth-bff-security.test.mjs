@@ -206,7 +206,11 @@ test("Workspace sends Bearer mc_tab_token, X-Medichannel-Tab: 1, no-store, resto
       },
     });
 
-    assert.deepEqual(outcome, { status: "authenticated", role: "manager" });
+    assert.deepEqual(outcome, {
+      status: "authenticated",
+      role: "manager",
+      email: "m@clinic.lk",
+    });
     assert.equal(fetchCalls.length, 1);
     assert.equal(fetchCalls[0].url, "/api/auth/me");
     assert.equal(fetchCalls[0].init.cache, "no-store");

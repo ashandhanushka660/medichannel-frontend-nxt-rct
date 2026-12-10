@@ -28,6 +28,7 @@ import {
   earliestBookableDateInColombo,
 } from "@/lib/dates";
 import { ApiError, apiRequest } from "@/lib/api";
+import styles from "./appointments.module.css";
 
 type Appointment = {
   appointmentId: string;
@@ -60,6 +61,21 @@ type AvailableDoctor = {
   specialisation: string;
   specialisationId: string;
   consultationFee: number | null;
+};
+
+type SessionQueue = {
+  nowServing?: number | null;
+  nextNumber?: number | null;
+  maxAppointments?: number | null;
+  remainingAppointments?: number | null;
+  status?: string;
+};
+
+type QueueRequestState = {
+  appointmentId: string;
+  summary: SessionQueue | null;
+  error: string;
+  loading: boolean;
 };
 
 const APPOINTMENT_PAGE_SIZE = 25;
@@ -102,6 +118,33 @@ function canCancel(appointment: Appointment) {
 
 function cancellationCutoffMinutes(appointment: Appointment) {
   return appointment.consultationType === "PHYSICAL" ? 60 : 30;
+}
+
+function currentDateInColombo() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function formatSessionDateTime(appointment: Appointment) {
+  const time = appointment.sessionStartTime || "00:00";
+  const timestamp = new Date(
+    `${appointment.sessionDate}T${time}${time.length === 5 ? ":00" : ""}+05:30`
+  );
+  if (Number.isNaN(timestamp.getTime())) {
+    return `${appointment.sessionDate} · ${time}`;
+  }
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Colombo",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(timestamp);
 }
 
 function availabilityQuery(
@@ -163,6 +206,9 @@ function AppointmentsContent() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [pageError, setPageError] = useState("");
+  const [queueRequestState, setQueueRequestState] =
+    useState<QueueRequestState | null>(null);
+  const [queueRefreshVersion, setQueueRefreshVersion] = useState(0);
   const [searchError, setSearchError] = useState("");
   const [bookingError, setBookingError] = useState("");
   const [message, setMessage] = useState("");
@@ -239,6 +285,96 @@ function AppointmentsContent() {
     };
   }, [applyAppointmentsPayload, fetchAppData]);
 
+  const currentColomboDate = currentDateInColombo();
+  const patientQueueAppointment = useMemo(() => {
+    const candidates = activeAppointments
+      .filter(
+        (appointment) =>
+          appointment.sessionDate >= currentColomboDate &&
+          !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status)
+      )
+      .sort((left, right) => {
+        const byDateTime =
+          `${left.sessionDate}T${left.sessionStartTime}`.localeCompare(
+            `${right.sessionDate}T${right.sessionStartTime}`
+          );
+        return byDateTime || left.appointmentNumber - right.appointmentNumber;
+      });
+
+    return (
+      candidates.find((appointment) => appointment.status === "IN_CONSULTATION") ??
+      candidates[0] ??
+      null
+    );
+  }, [activeAppointments, currentColomboDate]);
+  const queueSessionId = patientQueueAppointment?.sessionId ?? null;
+  const queueAppointmentId = patientQueueAppointment?.appointmentId ?? null;
+  const queueIsToday =
+    patientQueueAppointment?.sessionDate === currentColomboDate;
+  const currentQueueRequest =
+    queueRequestState?.appointmentId === queueAppointmentId
+      ? queueRequestState
+      : null;
+  const queueSummary = currentQueueRequest?.summary ?? null;
+  const queueError = currentQueueRequest?.error ?? "";
+  const queueLoading = currentQueueRequest?.loading ?? false;
+
+  useEffect(() => {
+    if (!queueSessionId || !queueAppointmentId || !queueIsToday) {
+      return;
+    }
+
+    let active = true;
+    let requestPending = false;
+    const activeSessionId = queueSessionId;
+    const activeAppointmentId = queueAppointmentId;
+
+    async function refreshQueue() {
+      if (requestPending) return;
+      requestPending = true;
+      setQueueRequestState((current) => ({
+        appointmentId: activeAppointmentId,
+        summary:
+          current?.appointmentId === activeAppointmentId
+            ? current.summary
+            : null,
+        error: "",
+        loading: true,
+      }));
+      try {
+        const summary = await apiRequest<SessionQueue>(
+          `sessions/${encodeURIComponent(activeSessionId)}/queue`
+        );
+        if (active) {
+          setQueueRequestState({
+            appointmentId: activeAppointmentId,
+            summary,
+            error: "",
+            loading: false,
+          });
+        }
+      } catch (cause) {
+        if (active) {
+          setQueueRequestState({
+            appointmentId: activeAppointmentId,
+            summary: null,
+            error: requestErrorMessage(cause, "Unable to load the live queue."),
+            loading: false,
+          });
+        }
+      } finally {
+        requestPending = false;
+      }
+    }
+
+    void refreshQueue();
+    const intervalId = window.setInterval(() => void refreshQueue(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [queueAppointmentId, queueIsToday, queueRefreshVersion, queueSessionId]);
+
   const specialisations = useMemo(
     () =>
       [...new Map(
@@ -274,6 +410,14 @@ function AppointmentsContent() {
 
   const activePendingPaymentCount = activeAppointments.filter(
     (appointment) => appointment.paymentStatus === "PENDING"
+  ).length;
+  const totalAppointmentCount =
+    activeAppointments.length + historyTotalElements;
+  const activeVisitCount = activeAppointments.filter((appointment) =>
+    ["BOOKED", "ARRIVED", "IN_CONSULTATION"].includes(appointment.status)
+  ).length;
+  const completedVisitCount = historyAppointments.filter(
+    (appointment) => appointment.status === "COMPLETED"
   ).length;
   const appointmentTotalPages = Math.ceil(
     activeAppointments.length / APPOINTMENT_PAGE_SIZE
@@ -446,19 +590,275 @@ function AppointmentsContent() {
     }
   }
 
+  const queueNowServing = queueSummary?.nowServing ?? null;
+  const queuePeopleAhead =
+    patientQueueAppointment && queueNowServing !== null
+      ? Math.max(
+          0,
+          patientQueueAppointment.appointmentNumber - queueNowServing
+        )
+      : null;
+  const queueStepCount = Math.min(
+    Math.max(queueSummary?.maxAppointments ?? 0, 0),
+    10
+  );
+  const completedQueueSteps = Array.from(
+    { length: queueStepCount },
+    (_, index) => index + 1
+  );
+
   return (
     <Workspace
       role="patient"
-      title="My Appointments"
-      description="Book and manage your hospital appointments."
+      title="Book a session"
+      description="Find a doctor, confirm your appointment, and follow your queue."
     >
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card"><p className="text-sm text-slate-500">Active appointments</p><p className="mt-2 text-2xl font-bold">{activeAppointments.length}</p></div>
-        <div className="card"><p className="text-sm text-slate-500">Closed history</p><p className="mt-2 text-2xl font-bold">{historyTotalElements}</p></div>
-        <div className="card"><p className="text-sm text-slate-500">Active pending payments</p><p className="mt-2 text-2xl font-bold">{activePendingPaymentCount}</p></div>
-      </div>
+      <div className={styles.dashboard}>
+        <section className={styles.intro}>
+          <div>
+            <p className={styles.eyebrow}>Lanka Care Hospital · Patient portal</p>
+            <h1 className={styles.introTitle}>Book a session</h1>
+            <p className={styles.introDescription}>
+              Find a doctor, confirm your appointment, and follow your queue.
+            </p>
+          </div>
+          <button
+            type="button"
+            className={styles.addButton}
+            aria-label="Start booking an appointment"
+            title="Start booking an appointment"
+            onClick={() =>
+              document
+                .getElementById("booking-form")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" })
+            }
+          >
+            +
+          </button>
+        </section>
 
-      <section className="card mt-6 space-y-4" aria-label="Book an appointment">
+        <section className={styles.metrics} aria-label="Appointment summary">
+          <div className={styles.metric}>
+            <span className={styles.metricLabel}>My appointments</span>
+            <span className={styles.metricValue}>
+              {loading ? "—" : totalAppointmentCount}
+            </span>
+          </div>
+          <div className={styles.metric}>
+            <span className={styles.metricLabel}>Active visits</span>
+            <span className={styles.metricValue}>
+              {loading ? "—" : activeVisitCount}
+            </span>
+          </div>
+          <div className={styles.metric}>
+            <span className={styles.metricLabel}>Completed</span>
+            <span className={styles.metricValue}>
+              {loading ? "—" : completedVisitCount}
+            </span>
+          </div>
+          <div className={styles.metric}>
+            <span className={styles.metricLabel}>Pending payment</span>
+            <span className={styles.metricValue}>
+              {loading ? "—" : activePendingPaymentCount}
+            </span>
+          </div>
+        </section>
+
+        <section
+          className={styles.queueCard}
+          aria-label={queueIsToday ? "Today's queue" : "Next appointment"}
+          aria-live="polite"
+        >
+          <p className={styles.queueEyebrow}>
+            <span className={styles.queueDot} aria-hidden="true" />
+            {queueIsToday ? "Today's queue" : "Your next appointment"}
+          </p>
+          {patientQueueAppointment ? (
+            <div className={styles.queueLayout}>
+              <div>
+                <h2 className={styles.queueTitle}>
+                  {queueIsToday
+                    ? `You are number ${patientQueueAppointment.appointmentNumber}`
+                    : "Your next visit"}
+                </h2>
+                <p className={styles.queueDetails}>
+                  {patientQueueAppointment.doctorName} ·{" "}
+                  {formatSessionDateTime(patientQueueAppointment)} ·{" "}
+                  {patientQueueAppointment.consultationType}
+                </p>
+                <p className={styles.queueStatus}>
+                  {patientQueueAppointment.status === "IN_CONSULTATION"
+                    ? "Your consultation is in progress."
+                    : patientQueueAppointment.acceptanceStatus === "PENDING"
+                      ? "Waiting for the doctor to accept your appointment."
+                      : patientQueueAppointment.paymentStatus === "PENDING"
+                        ? "Payment is pending."
+                        : queuePeopleAhead === 0
+                          ? "You are next in the queue."
+                          : queuePeopleAhead !== null
+                            ? `${queuePeopleAhead} ${
+                                queuePeopleAhead === 1 ? "person" : "people"
+                              } ahead in the queue.`
+                            : "Your appointment is scheduled."}
+                </p>
+                <p className={styles.queueRefreshStatus}>
+                  {queueIsToday
+                    ? queueLoading
+                      ? "Refreshing live queue…"
+                      : "Queue refreshes automatically every 30 seconds."
+                    : "Live queue details appear on the day of your appointment."}
+                  {patientQueueAppointment.estimatedConsultationTime &&
+                    ` Estimated time: ${patientQueueAppointment.estimatedConsultationTime}.`}
+                </p>
+                <div className={styles.queueActions}>
+                  <button
+                    type="button"
+                    className={styles.queueRefreshButton}
+                    disabled={!queueIsToday || queueLoading}
+                    onClick={() => setQueueRefreshVersion((version) => version + 1)}
+                  >
+                    {queueLoading ? "Refreshing…" : "Refresh queue"}
+                  </button>
+                  {patientQueueAppointment.consultationType === "ONLINE" &&
+                    patientQueueAppointment.status === "IN_CONSULTATION" && (
+                      <button
+                        type="button"
+                        className="primary-button"
+                        onClick={() => openConsultation(patientQueueAppointment)}
+                      >
+                        Join online consultation
+                      </button>
+                    )}
+                  {patientQueueAppointment.consultationType === "PHYSICAL" &&
+                    patientQueueAppointment.status === "IN_CONSULTATION" && (
+                      <button
+                        type="button"
+                        className="primary-button"
+                        onClick={() => openConsultation(patientQueueAppointment)}
+                      >
+                        Open consultation details
+                      </button>
+                    )}
+                </div>
+                {queueError && (
+                  <p className="mt-2 text-xs text-red-700" role="alert">
+                    {queueError}
+                  </p>
+                )}
+              </div>
+
+              <div className={styles.queueNumber} aria-label={`Your number ${patientQueueAppointment.appointmentNumber}`}>
+                <span className={styles.queueNumberLabel}>Your no.</span>
+                <span className={styles.queueNumberValue}>
+                  {patientQueueAppointment.appointmentNumber}
+                </span>
+              </div>
+
+              <div className={styles.queueProgress}>
+                <p className={styles.queueProgressLabel}>Queue progress</p>
+                {queueSummary && completedQueueSteps.length > 0 ? (
+                  <div className={styles.queueSteps}>
+                    {completedQueueSteps.map((number) => {
+                      const stepClass =
+                        number === queueNowServing
+                          ? styles.queueStepServing
+                          : number === patientQueueAppointment.appointmentNumber
+                            ? styles.queueStepPatient
+                            : "";
+                      return (
+                        <span
+                          key={number}
+                          className={`${styles.queueStep} ${stepClass}`}
+                          aria-label={`Queue number ${number}${
+                            number === queueNowServing
+                              ? ", now serving"
+                              : number === patientQueueAppointment.appointmentNumber
+                                ? ", your number"
+                                : ""
+                          }`}
+                        >
+                          {number}
+                        </span>
+                      );
+                    })}
+                    {(queueSummary.maxAppointments ?? 0) > queueStepCount && (
+                      <span className={styles.queueStep} aria-hidden="true">
+                        …
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <p className={styles.queueDetails}>
+                    {queueIsToday
+                      ? "Live queue numbers are not available yet."
+                      : "Your queue position will appear on your appointment day."}
+                  </p>
+                )}
+                <div className={styles.queueLegend}>
+                  <span className={styles.queueLegendItem}>
+                    <span className={styles.queueLegendServing} aria-hidden="true" />
+                    Now serving {queueNowServing ? `#${queueNowServing}` : ""}
+                  </span>
+                  <span className={styles.queueLegendItem}>
+                    <span className={styles.queueLegendPatient} aria-hidden="true" />
+                    Your number
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <h2 className={styles.queueTitle}>No upcoming appointments</h2>
+              <p className={styles.queueDetails}>
+                Search for an available doctor to book your next visit.
+              </p>
+              <button
+                type="button"
+                className={styles.queueRefreshButton}
+                onClick={() =>
+                  document
+                    .getElementById("booking-form")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+              >
+                Find an appointment
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section className={styles.clinicSchedule} aria-label="Clinic hours and booking rules">
+          <h2 className={styles.clinicTitle}>Clinic slots</h2>
+          <p className={styles.clinicDescription}>
+            Book online 24/7 for a future date. For same-day consultations, choose
+            an open number-issuing period before it closes.
+          </p>
+          <div className={styles.clinicSlots}>
+            {CLINIC_SLOTS.map((slot) => (
+              <span key={slot.key} className={styles.clinicSlot}>
+                {slot.label} {slot.start}–{slot.end}
+              </span>
+            ))}
+            <span className={styles.clinicSlot}>
+              Break {CLINIC_BREAK.start}–{CLINIC_BREAK.end} · no numbers issued
+            </span>
+            <span className={styles.clinicSlot}>
+              Doctor duty {DOCTOR_DUTY.start}–{DOCTOR_DUTY.end} · 8 work hours + lunch
+            </span>
+          </div>
+          <p className={styles.clinicNote}>
+            Same-day number issuing closes at 15:00. After that, choose tomorrow
+            or a later date. You may cancel before the appointment cutoff: 60
+            minutes before a physical session or 30 minutes before an online
+            session. Paid cancellations require manual refund processing.
+          </p>
+        </section>
+
+        <section
+          id="booking-form"
+          className={`card space-y-4 ${styles.bookingSection}`}
+          aria-label="Book an appointment"
+        >
         <div>
           <h2 className="text-lg font-bold">Book an Appointment</h2>
           <p className="mt-1 text-sm text-slate-600">
@@ -950,6 +1350,7 @@ function AppointmentsContent() {
           {pageError}
         </p>
       )}
+      </div>
     </Workspace>
   );
 }

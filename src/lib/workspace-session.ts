@@ -15,7 +15,7 @@ const ROLE_DESTINATIONS: Record<WorkspaceRole, string> = {
 };
 
 export type WorkspaceSessionOutcome =
-  | { status: "authenticated"; role: WorkspaceRole }
+  | { status: "authenticated"; role: WorkspaceRole; email?: string }
   | { status: "redirect"; destination: string }
   | { status: "error"; message: string };
 
@@ -87,7 +87,12 @@ export async function verifyWorkspaceSession(options: {
       };
     }
 
-    return { status: "authenticated", role: resolvedRole };
+    return {
+      status: "authenticated",
+      role: resolvedRole,
+      email:
+        typeof data?.user?.email === "string" ? data.user.email : undefined,
+    };
   } catch (error: unknown) {
     return {
       status: "error",
