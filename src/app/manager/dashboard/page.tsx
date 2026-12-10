@@ -6,6 +6,7 @@ import StatCard from "@/components/common/stat-card";
 import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
 import Workspace from "@/components/common/workspace";
 import { apiRequest } from "@/lib/api";
+import styles from "./manager-dashboard.module.css";
 
 type ReportOverview = {
   sessionsThisWeek?: number;
@@ -32,6 +33,7 @@ type ManagerSession = {
   nextNumber?: number | null;
   remainingAppointments?: number | null;
   maxAppointments?: number | null;
+  delayMinutes?: number | null;
   status?: string | null;
 };
 
@@ -71,12 +73,96 @@ function formatTime(value: string | null | undefined) {
   return value ? value.slice(0, 5) : "—";
 }
 
-function formatQueue(session: ManagerSession) {
+function statusClass(status: string | null | undefined) {
+  switch (status) {
+    case "OPEN":
+      return styles.statusOpen;
+    case "SCHEDULED":
+      return styles.statusScheduled;
+    case "IN_PROGRESS":
+      return styles.statusProgress;
+    case "COMPLETED":
+      return styles.statusCompleted;
+    case "CANCELLED":
+      return styles.statusCancelled;
+    default:
+      return styles.statusDefault;
+  }
+}
+
+function QueueStrip({ live }: { live: number }) {
+  const start = Math.max(1, live - 3);
+  const end = start + 6;
+  const numbers = Array.from({ length: end - start + 1 }, (_, index) => start + index);
+
+  return (
+    <div
+      className={styles.queueStrip}
+      role="img"
+      aria-label={`Live queue ${live}`}
+    >
+      {numbers.map((number) => (
+        <span
+          key={number}
+          className={`${styles.queueCircle}${number === live ? ` ${styles.queueCircleLive}` : ""}`}
+          aria-hidden="true"
+        >
+          {number}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function QueueCell({ session }: { session: ManagerSession }) {
   const nowServing = session.nowServing;
-  const next = session.nextNumber;
-  if (nowServing != null) return `Now serving #${nowServing}`;
-  if (next != null) return `Starts at #${next}`;
-  return "—";
+  const nextNumber = session.nextNumber;
+  const live = nowServing ?? nextNumber;
+  const strip =
+    live != null && live > 0 ? <QueueStrip live={live} /> : null;
+
+  if (nowServing != null) {
+    return (
+      <div className={styles.queue}>
+        <span className={`${styles.queueBadge} ${styles.queueNow}`}>
+          Now serving #{nowServing}
+        </span>
+        {strip}
+      </div>
+    );
+  }
+
+  if (session.status === "IN_PROGRESS") {
+    return (
+      <div className={styles.queue}>
+        <span className={`${styles.queueBadge} ${styles.queueProgress}`}>
+          In queue: #{nextNumber ?? 1}
+        </span>
+        {strip}
+      </div>
+    );
+  }
+
+  if (session.status === "OPEN" || session.status === "SCHEDULED") {
+    return (
+      <div className={styles.queue}>
+        <span className={`${styles.queueBadge} ${styles.queueNext}`}>
+          Starts at #{nextNumber ?? 1}
+        </span>
+        {strip}
+      </div>
+    );
+  }
+
+  if (session.status === "COMPLETED") {
+    return <span className={styles.queueDone}>Completed</span>;
+  }
+
+  if (session.status === "CANCELLED") {
+    return <span className={styles.queueCancelled}>Cancelled</span>;
+  }
+
+  return <span className={styles.queueDash}>—</span>;
 }
 
 export default function ManagerDashboard() {
@@ -121,12 +207,14 @@ export default function ManagerDashboard() {
     return () => controller.abort();
   }, [reloadKey]);
 
-  const physical = formatCount(report?.physicalAppointments);
-  const online = formatCount(report?.onlineAppointments);
-  const typeSplit =
-    report?.physicalAppointments == null || report?.onlineAppointments == null
+  const pending = loading && !report;
+  const showCount = (value: unknown) => (pending ? "…" : formatCount(value));
+
+  const typeSplit = pending
+    ? "…"
+    : report?.physicalAppointments == null || report?.onlineAppointments == null
       ? "—"
-      : `${physical} / ${online}`;
+      : `${formatCount(report.physicalAppointments)} / ${formatCount(report.onlineAppointments)}`;
 
   function retry() {
     setLoading(true);
@@ -137,146 +225,217 @@ export default function ManagerDashboard() {
   return (
     <Workspace
       role="manager"
-      title="Manager Dashboard"
+      title="Manager dashboard"
       description="Hospital channelling operations overview."
+      showPageHeading={false}
     >
-      <div className="space-y-6">
-        {loading && (
-          <p className="card text-slate-500">
+      <div className={styles.dashboard}>
+        <header className={styles.pageHead}>
+          <div>
+            <h1>Today at Lanka Care Hospital</h1>
+            <p>Live clinical operations and hospital channelling status</p>
+          </div>
+          <div className={styles.headActions}>
+            <Link href="/manager/sessions" className={styles.primaryAction}>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M12 4v16m8-8H4"
+                />
+              </svg>
+              Schedule a session
+            </Link>
+            <Link href="/manager/reception" className={styles.walkInAction}>
+              Book for walk-in patient
+            </Link>
+          </div>
+        </header>
+
+        {loading && !error && (
+          <p role="status" className={styles.status}>
             <LoadingIndicator label="Loading dashboard figures..." />
           </p>
         )}
 
         {error && (
-          <div
-            role="alert"
-            className="rounded-lg bg-red-50 p-4 text-sm text-red-700"
-          >
-            <p>{error}</p>
-            <button
-              type="button"
-              className="secondary-button mt-3 px-3 py-1.5 text-sm"
-              onClick={retry}
-            >
+          <p role="alert" className={`${styles.status} ${styles.statusError}`}>
+            {error}
+            <button type="button" className={styles.retryButton} onClick={retry}>
               Retry
             </button>
+          </p>
+        )}
+
+        <section className={styles.metrics} aria-label="Today's hospital metrics">
+          <StatCard
+            title="Sessions this week"
+            value={showCount(report?.sessionsThisWeek)}
+            className={styles.metric}
+          />
+          <StatCard
+            title="Doctors scheduled today"
+            value={showCount(report?.doctorsToday)}
+            className={`${styles.metric} ${styles.metricAccentBrand} ${styles.metricBrand}`}
+          />
+          <StatCard
+            title="Completed today"
+            value={showCount(report?.completedAppointments)}
+            className={`${styles.metric} ${styles.metricAccentSuccess} ${styles.metricSuccess}`}
+          />
+          <StatCard
+            title="Cancelled today"
+            value={showCount(report?.cancelledAppointments)}
+            className={`${styles.metric} ${styles.metricAccentWarning} ${styles.metricWarning}`}
+          />
+          <StatCard
+            title="Appointments"
+            value={showCount(report?.totalAppointments)}
+            className={styles.metric}
+          />
+          <StatCard
+            title="Physical / online"
+            value={typeSplit}
+            className={`${styles.metric} ${styles.metricMuted}`}
+          />
+          <StatCard
+            title="Revenue"
+            value={pending ? "…" : formatMoney(report?.revenueLkr)}
+            className={`${styles.metric} ${styles.metricRevenue}`}
+          />
+        </section>
+
+        <p className={styles.note}>
+          Sessions this week is the live Monday–Sunday roster count for
+          Asia/Colombo. The remaining figures are calculated by the hospital
+          backend for today. Appointments and physical / online totals include
+          every booked appointment for today.
+        </p>
+
+        <section className={styles.panel}>
+          <div className={styles.panelHead}>
+            <div>
+              <h2>Today&apos;s active doctor sessions &amp; live queues</h2>
+              <p>Live queue status and current serving numbers</p>
+            </div>
+            <Link href="/manager/sessions" className={styles.sectionLink}>
+              ➕ Schedule or manage sessions →
+            </Link>
           </div>
-        )}
 
-        {!loading && !error && (
-          <>
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatCard
-                title="Sessions this week"
-                value={formatCount(report?.sessionsThisWeek)}
-              />
-              <StatCard
-                title="Doctors scheduled today"
-                value={formatCount(report?.doctorsToday)}
-              />
-              <StatCard
-                title="Completed today"
-                value={formatCount(report?.completedAppointments)}
-              />
-              <StatCard
-                title="Cancelled today"
-                value={formatCount(report?.cancelledAppointments)}
-              />
-              <StatCard
-                title="Appointments"
-                value={formatCount(report?.totalAppointments)}
-              />
-              <StatCard title="Physical / online" value={typeSplit} />
-              <StatCard
-                title="Revenue"
-                value={formatMoney(report?.revenueLkr)}
-              />
-            </section>
+          {!loading && !error && (
+            <DataStatus
+              count={sessions.length}
+              noun={sessions.length === 1 ? "session" : "sessions"}
+              className={styles.panelStatus}
+              emptyMessage="No sessions scheduled for today."
+            />
+          )}
 
-            <section className="card">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-bold">
-                    Today&apos;s active doctor sessions &amp; live queues
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Live queue status and current serving numbers
-                  </p>
-                </div>
-                <Link
-                  href="/manager/sessions"
-                  className="text-sm font-semibold text-blue-700 hover:underline"
-                >
-                  Schedule or manage sessions →
-                </Link>
-              </div>
-
-              <DataStatus
-                count={sessions.length}
-                noun={sessions.length === 1 ? "session" : "sessions"}
-                className="mt-4 text-sm text-slate-500"
-                emptyMessage="No sessions scheduled for today."
-              />
-
-              {sessions.length > 0 && (
-                <div className="mt-4 overflow-x-auto">
-                  <table className="mt-2 w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b text-xs uppercase text-slate-500">
-                        <th className="py-2 pr-3">Doctor</th>
-                        <th className="py-2 pr-3">Date &amp; Time</th>
-                        <th className="py-2 pr-3">Type</th>
-                        <th className="py-2 pr-3">Room</th>
-                        <th className="py-2 pr-3">Current Queue #</th>
-                        <th className="py-2 pr-3 text-right">Spots</th>
-                        <th className="py-2">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sessions.map((session) => (
-                        <tr
-                          key={session.sessionId || session.id}
-                          className="border-b last:border-0"
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th>Doctor</th>
+                  <th>Date &amp; Time</th>
+                  <th>Type</th>
+                  <th>Room</th>
+                  <th>Current Queue #</th>
+                  <th className={styles.right}>Spots</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={8}>
+                      <LoadingIndicator label="Loading active sessions…" small />
+                    </td>
+                  </tr>
+                ) : sessions.length > 0 ? (
+                  sessions.map((session) => (
+                    <tr key={session.sessionId || session.id}>
+                      <td>
+                        <span className={styles.doctorName}>
+                          {session.doctorName
+                            ? `Dr. ${session.doctorName}`
+                            : "Doctor"}
+                        </span>
+                        <span className={styles.doctorMeta}>
+                          {session.specialisation || "General"}
+                        </span>
+                      </td>
+                      <td>
+                        {session.sessionDate || "—"}
+                        <span className={styles.timeMeta}>
+                          {formatTime(session.startTime)} –{" "}
+                          {formatTime(session.endTime)}
+                          {session.delayMinutes ? (
+                            <span className={styles.delay}>
+                              {" "}
+                              (+{session.delayMinutes}m delay)
+                            </span>
+                          ) : null}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`${styles.typeBadge} ${
+                            session.consultationType === "ONLINE"
+                              ? styles.typeOnline
+                              : styles.typePhysical
+                          }`}
                         >
-                          <td className="py-3 pr-3 font-semibold">
-                            {session.doctorName
-                              ? `Dr. ${session.doctorName}`
-                              : "Doctor"}
-                            <span className="block text-xs font-normal text-slate-500">
-                              {session.specialisation || "General"}
-                            </span>
-                          </td>
-                          <td className="py-3 pr-3">
-                            {session.sessionDate || "—"}
-                            <span className="block text-xs text-slate-500">
-                              {formatTime(session.startTime)} –{" "}
-                              {formatTime(session.endTime)}
-                            </span>
-                          </td>
-                          <td className="py-3 pr-3">
-                            {session.consultationType || "—"}
-                          </td>
-                          <td className="py-3 pr-3">
-                            {session.roomNumber ||
-                              (session.consultationType === "ONLINE"
-                                ? "Online Room"
-                                : "—")}
-                          </td>
-                          <td className="py-3 pr-3">{formatQueue(session)}</td>
-                          <td className="py-3 pr-3 text-right">
-                            {session.remainingAppointments ?? "—"} /{" "}
-                            {session.maxAppointments ?? "—"}
-                          </td>
-                          <td className="py-3">{session.status || "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          </>
-        )}
+                          {session.consultationType || "PHYSICAL"}
+                        </span>
+                      </td>
+                      <td>
+                        {session.roomNumber ||
+                          (session.consultationType === "ONLINE"
+                            ? "Online Room"
+                            : "—")}
+                      </td>
+                      <td>
+                        <QueueCell session={session} />
+                      </td>
+                      <td className={styles.right}>
+                        <span className={styles.spots}>
+                          {session.remainingAppointments ?? "—"}
+                        </span>
+                        <span className={styles.spotsTotal}>
+                          {" "}
+                          / {session.maxAppointments ?? "—"}
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`${styles.statusBadge} ${statusClass(session.status)}`}
+                        >
+                          {session.status || "—"}
+                        </span>
+                      </td>
+                      <td>
+                        <Link
+                          href="/manager/sessions"
+                          className={styles.rowAction}
+                        >
+                          Manage →
+                        </Link>
+                      </td>
+                    </tr>
+                  ))
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </Workspace>
   );

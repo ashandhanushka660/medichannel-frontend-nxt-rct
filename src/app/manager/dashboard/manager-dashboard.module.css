@@ -1,0 +1,518 @@
+.dashboard {
+  display: grid;
+  gap: 20px;
+}
+
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pageHead h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.pageHead p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.primaryAction,
+.walkInAction {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 9px;
+  padding: 8px 16px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgb(24 53 65 / 8%);
+  transition: background 140ms ease, border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.primaryAction {
+  border: 1px solid var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+.primaryAction:hover {
+  border-color: var(--brand-dark);
+  background: var(--brand-dark);
+  box-shadow: 0 4px 12px rgb(43 122 158 / 20%);
+}
+
+.walkInAction {
+  border: 1px solid var(--peach);
+  background: var(--peach);
+  color: #fff;
+}
+
+.walkInAction:hover {
+  border-color: var(--peach-dark);
+  background: var(--peach-dark);
+}
+
+.primaryAction svg {
+  width: 16px;
+  height: 16px;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  border-radius: 9px;
+  background: var(--snow);
+  padding: 12px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.statusError {
+  background: #fff1f2;
+  color: #b91c1c;
+}
+
+.retryButton {
+  border: 1px solid #fecdd3;
+  border-radius: 7px;
+  background: #fff;
+  padding: 3px 8px;
+  color: #b91c1c;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.metric {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  padding: 16px;
+  box-shadow: 0 1px 2px rgb(24 53 65 / 5%);
+}
+
+.metric > p:first-child {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.metric > p:nth-child(2) {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.metricAccentBrand {
+  border-left: 4px solid var(--brand);
+}
+
+.metricAccentSuccess {
+  border-left: 4px solid #10b981;
+}
+
+.metricAccentWarning {
+  border-left: 4px solid #f59e0b;
+}
+
+.metricBrand > p:nth-child(2) {
+  color: var(--brand);
+}
+
+.metricSuccess > p:nth-child(2) {
+  color: #059669;
+}
+
+.metricWarning > p:nth-child(2) {
+  color: #d97706;
+}
+
+.metricMuted > p:nth-child(2) {
+  color: var(--slate);
+}
+
+.metricRevenue > p:nth-child(2) {
+  font-size: 1.2rem;
+}
+
+.note {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  padding: 20px;
+  box-shadow: 0 8px 24px rgb(43 122 158 / 6%);
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.panelHead h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.panelHead p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.sectionLink {
+  color: var(--brand-dark);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sectionLink:hover {
+  color: var(--peach-dark);
+  text-decoration: underline;
+}
+
+.panelStatus {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.tableWrap {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.table th {
+  border-bottom: 1px solid var(--line);
+  background: var(--snow);
+  padding: 8px 10px;
+  color: #52637a;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table td {
+  border-bottom: 1px solid #eef2f5;
+  padding: 10px;
+  color: var(--ink);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table .right {
+  text-align: right;
+}
+
+.doctorName {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.doctorMeta,
+.timeMeta {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.delay {
+  color: var(--peach-dark);
+  font-weight: 700;
+}
+
+.typeBadge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.typeOnline {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.typePhysical {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.statusOpen {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.statusScheduled {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.statusProgress {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+.statusCompleted {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.statusCancelled {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+.statusDefault {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.queue {
+  display: grid;
+  gap: 6px;
+}
+
+.queueBadge {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.queueNow {
+  border-color: #fcd34d;
+  background: #fffbeb;
+  color: #78350f;
+}
+
+.queueNow::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #f59e0b;
+  content: "";
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.queueNext {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+  color: #075985;
+}
+
+.queueProgress {
+  border-color: #e9d5ff;
+  background: #faf5ff;
+  color: #6b21a8;
+}
+
+.queueDone {
+  color: var(--slate);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.queueCancelled {
+  color: #e11d48;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.queueDash {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.queueStrip {
+  display: flex;
+  width: fit-content;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #bae6fd;
+  border-radius: 12px;
+  background: #f0f9ff;
+  padding: 5px 7px;
+  box-shadow: 0 1px 2px rgb(24 53 65 / 5%);
+}
+
+.queueCircle {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: #52637a;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.queueCircleLive {
+  width: 34px;
+  height: 34px;
+  border-color: #ff0000;
+  background: #ff0000;
+  color: #fff;
+  font-weight: 800;
+}
+
+.spots {
+  color: var(--brand);
+  font-weight: 800;
+}
+
+.spotsTotal {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.rowAction {
+  color: var(--brand-dark);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rowAction:hover {
+  color: var(--peach-dark);
+  text-decoration: underline;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (min-width: 640px) {
+  .metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .metrics {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .pageHead h1 {
+    font-size: 1.3rem;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
+  .table th,
+  .table td {
+    padding: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryAction,
+  .walkInAction {
+    transition: none;
+  }
+
+  .queueNow::before {
+    animation: none;
+  }
+}

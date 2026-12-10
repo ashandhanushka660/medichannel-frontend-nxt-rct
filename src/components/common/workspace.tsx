@@ -39,7 +39,7 @@ const navigation: Record<string, Item[]> = {
   manager: [
     { label: "Dashboard", href: "/manager/dashboard" },
     { label: "Doctors", href: "/manager/doctors" },
-    { label: "Sessions", href: "/manager/sessions" },
+    { label: "Session management", href: "/manager/sessions" },
     { label: "Reception", href: "/manager/reception" },
     { label: "Reports", href: "/manager/reports" },
   ],
@@ -328,6 +328,97 @@ export default function Workspace({
     );
   }
 
+  if (role === "manager") {
+    const primaryItems: Item[] = [
+      { label: "Manager dashboard", href: "/manager/dashboard" },
+      { label: "Session management", href: "/manager/sessions" },
+    ];
+
+    return (
+      <div className={styles.managerShell}>
+        <header className={styles.managerTopbar}>
+          <div className={styles.managerTopbarInner}>
+            <div className={styles.managerBrandGroup}>
+              <Link href="/" className={styles.managerBrand}>
+                <span className={styles.managerBrandMark} aria-hidden="true">
+                  +
+                </span>
+                <span>MediChannel</span>
+              </Link>
+              <span className={styles.managerHospital}>
+                Lanka Care Hospital · Colombo
+              </span>
+            </div>
+            <nav
+              className={styles.managerTopnav}
+              aria-label="Manager primary navigation"
+            >
+              {primaryItems.map((item) => {
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`${styles.managerTopnavLink}${isActive ? ` ${styles.managerTopnavLinkActive}` : ""}`}
+                    aria-current={isActive ? "page" : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className={styles.managerAccount}>
+              <span className={styles.managerRole}>Manager portal</span>
+              <span className={styles.managerEmail}>
+                {sessionEmail || "Signed in"}
+              </span>
+              <form onSubmit={logout}>
+                <button className={styles.managerLogout} type="submit">
+                  Log out
+                </button>
+              </form>
+            </div>
+          </div>
+        </header>
+
+        <div className={styles.managerLayout}>
+          <aside className={styles.managerSidebar}>
+            <p className={styles.managerSidebarHeading}>Manager workspace</p>
+            <nav
+              aria-label="Manager pages"
+              className={styles.managerSidebarNav}
+            >
+              {items.map((item) => {
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`${styles.managerSidebarLink}${isActive ? ` ${styles.managerSidebarLinkActive}` : ""}`}
+                    aria-current={isActive ? "page" : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </aside>
+          <main className={styles.managerMain}>
+            {showPageHeading && (
+              <div className={styles.managerPageHead}>
+                <p className={styles.managerEyebrow}>Manager workspace</p>
+                <h1>{title}</h1>
+                <p>{description}</p>
+              </div>
+            )}
+            {children}
+          </main>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
   if (role === "admin") {
     return (
       <WorkspaceIdentityContext.Provider value={{ email: sessionEmail }}>
@@ -375,51 +466,5 @@ export default function Workspace({
     );
   }
 
-  return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b bg-white px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
-        <Link href="/" className="text-lg font-extrabold text-blue-700 sm:text-xl">
-          MediChannel
-        </Link>
-        <div className="flex items-center gap-4 text-sm">
-          <span className="rounded-full bg-blue-50 px-3 py-1 font-semibold uppercase text-blue-700">
-            {role}
-          </span>
-          <form onSubmit={logout}>
-            <button className="text-slate-600 hover:text-red-600">
-              Logout
-            </button>
-          </form>
-        </div>
-      </header>
-
-      <div className="mx-auto grid min-w-0 max-w-7xl flex-1 gap-4 px-3 py-5 sm:gap-6 sm:px-4 sm:py-7 md:grid-cols-[230px_1fr]">
-        <aside className="card h-fit min-w-0">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400 md:mb-4">
-            Navigation
-          </p>
-          <nav className="flex min-w-0 max-w-full gap-2 overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
-            {items.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700 md:py-3"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </aside>
-
-        <main className="min-w-0">
-          <div className="mb-7">
-            <h1 className="page-title">{title}</h1>
-            <p className="mt-2 text-sm text-slate-500">{description}</p>
-          </div>
-          {children}
-        </main>
-      </div>
-      <Footer />
-    </div>
-  );
+  return null;
 }

@@ -78,11 +78,30 @@ test("Next.js manager sessions renders an emphasized queue badge and numbered st
   assert.doesNotMatch(SESSIONS, /\{formatQueue\(session\)\}/);
 });
 
-test("authenticated workspace keeps its footer at the bottom", () => {
+test("manager workspace renders the legacy console shell with a bottom footer", () => {
   assert.match(WORKSPACE, /import Footer from "@\/components\/common\/footer";/);
-  assert.match(WORKSPACE, /<div className="flex min-h-screen flex-col bg-slate-50">/);
-  assert.match(WORKSPACE, /className="mx-auto grid min-w-0 max-w-7xl flex-1 /);
+  assert.match(WORKSPACE, /className=\{styles\.managerShell\}/);
+  assert.match(WORKSPACE, /aria-label="Manager primary navigation"/);
+  assert.match(WORKSPACE, /className=\{styles\.managerSidebarNav\}/);
   assert.match(WORKSPACE, /<\/main>\s*<\/div>\s*<Footer \/>/);
+});
+
+test("manager dashboard mirrors the legacy hospital command centre", () => {
+  assert.match(DASHBOARD, /Today at Lanka Care Hospital/);
+  assert.match(
+    DASHBOARD,
+    /Live clinical operations and hospital channelling status/
+  );
+  assert.match(DASHBOARD, /Book for walk-in patient/);
+  assert.match(DASHBOARD, /title="Doctors scheduled today"/);
+  assert.match(DASHBOARD, /title="Completed today"/);
+  assert.match(DASHBOARD, /title="Cancelled today"/);
+  assert.match(DASHBOARD, /title="Appointments"/);
+  assert.match(DASHBOARD, /title="Physical \/ online"/);
+  assert.match(DASHBOARD, /Current Queue #/);
+  assert.match(DASHBOARD, /function QueueCell\(/);
+  assert.match(DASHBOARD, /Now serving #\{nowServing\}/);
+  assert.match(DASHBOARD, /Starts at #\{nextNumber \?\? 1\}/);
 });
 
 test("manager reports use the date-range report API and render database results", () => {
