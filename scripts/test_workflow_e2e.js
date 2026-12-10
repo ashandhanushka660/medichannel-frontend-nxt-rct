@@ -134,7 +134,7 @@ async function run() {
   const adminToken = await login(E2E.admin.email, E2E.admin.password);
   const allDoctors = await api('/doctors', { headers: { Authorization: `Bearer ${adminToken}` } });
   let sarukDoctor = allDoctors.find(d => (d.firstName + ' ' + d.lastName).toLowerCase().includes('saruk'));
-  
+
   if (!sarukDoctor) {
     console.log('  Creating Dr. Saruk Khan account...');
     sarukDoctor = await api('/doctors', {
@@ -171,7 +171,7 @@ async function run() {
   const doctorSessions = await api('/doctor/sessions', {
     headers: { Authorization: `Bearer ${doctorToken}` }
   });
-  
+
   let targetSession = doctorSessions.find(s => s.sessionDate === '2026-12-05');
   if (!targetSession) {
     console.log('  Manager creating new OPEN session for Dr. Saruk Khan (Date: 2026-12-05)...');
@@ -197,11 +197,11 @@ async function run() {
   // STEP 4: Patient1 logs in and books the session
   console.log('\n[STEP 4] Patient logs in and books an appointment in Dr. Saruk Khan session...');
   const patientToken = await login(E2E.bookingPatient.email, E2E.bookingPatient.password);
-  
+
   // Check if patient already has an appointment in this session
   const myAppts = await api('/appointments/me', { headers: { Authorization: `Bearer ${patientToken}` } });
   let appointment = myAppts.find(a => a.sessionId === targetSession.sessionId && a.status !== 'CANCELLED');
-  
+
   if (!appointment) {
     appointment = await api('/appointments', {
       method: 'POST',
@@ -354,7 +354,7 @@ async function run() {
 
   // STEP 7: Doctor completes consultation & submits Clinical Summary & Prescription
   console.log('\n[STEP 7] Doctor completes consultation & authors Clinical Summary & Prescription...');
-  
+
   try {
     const completedAppt = await api(`/doctor/appointments/${apptId}/complete`, {
       method: 'PATCH',
