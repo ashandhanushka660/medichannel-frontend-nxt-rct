@@ -14,33 +14,12 @@ const inlineScriptHashes = [
   createHash("sha256").update(match[1]).digest("base64")
 );
 
-// Derive the backend CSP origins from API_URL so a renamed deploy target does
+// Derive the backend CSP origins from API_URL so a renamed Render service does
 // not get silently blocked. Falls back to the documented production service.
-// Retired hosts are ignored: a stale API_URL pointing at one of them would
-// break every proxied request and the browser WebSocket connection.
-const RETIRED_BACKEND_HOSTS = [
-  "medichannel-backend.onrender.com",
-  "trycloudflare.com",
-];
-
-const isRetiredBackend = (value: string) => {
-  try {
-    const host = new URL(value).hostname.toLowerCase();
-    return RETIRED_BACKEND_HOSTS.some(
-      (retired) => host === retired || host.endsWith("." + retired)
-    );
-  } catch {
-    return false;
-  }
-};
-
-const configuredApiUrlRaw = process.env.API_URL?.trim() || "";
 const configuredApiUrl =
-  configuredApiUrlRaw && !isRetiredBackend(configuredApiUrlRaw)
-    ? configuredApiUrlRaw
-    : "https://evening-plains-20028-0ce7ee55df0f.herokuapp.com";
-let backendOrigin = "https://evening-plains-20028-0ce7ee55df0f.herokuapp.com";
-let backendSocketOrigin = "wss://evening-plains-20028-0ce7ee55df0f.herokuapp.com";
+  process.env.API_URL?.trim() || "https://medichannel-backend.onrender.com";
+let backendOrigin = "https://medichannel-backend.onrender.com";
+let backendSocketOrigin = "wss://medichannel-backend.onrender.com";
 try {
   const parsed = new URL(configuredApiUrl);
   backendOrigin = `${parsed.protocol}//${parsed.host}`;
@@ -55,16 +34,12 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   async redirects() {
     return [
-      { source: "/", destination: "/mediclinic-system.html", permanent: false },
-      { source: "/login", destination: "/mediclinic-system.html#login", permanent: false },
-      { source: "/register", destination: "/mediclinic-system.html#register", permanent: false },
-      { source: "/appointments", destination: "/mediclinic-system.html#appointments", permanent: false },
-      { source: "/consultation", destination: "/mediclinic-system.html#consult", permanent: false },
-      { source: "/doctors", destination: "/mediclinic-system.html#index", permanent: false },
-      { source: "/profile", destination: "/mediclinic-system.html#appointments", permanent: false },
-      { source: "/doctor/:path*", destination: "/mediclinic-system.html#doctor", permanent: false },
-      { source: "/manager/:path*", destination: "/mediclinic-system.html#manager", permanent: false },
-      { source: "/admin/:path*", destination: "/mediclinic-system.html#admin", permanent: false },
+      { source: "/mediclinic-system.html", destination: "/", permanent: true },
+      { source: "/mediclinic-app.js", destination: "/", permanent: true },
+      { source: "/mediclinic-manager.js", destination: "/", permanent: true },
+      { source: "/mediclinic-api.js", destination: "/", permanent: true },
+      { source: "/vendor/stomp.umd.min.js", destination: "/", permanent: true },
+      { source: "/vendor/mediclinic-tailwind.css", destination: "/", permanent: true },
     ];
   },
   async headers() {
@@ -114,8 +89,6 @@ const nextConfig: NextConfig = {
       "frame-ancestors 'none'",
     ].join("; ");
 
-    // These aliases lead to signed-in SPA views. Keep the public landing page
-    // indexable while telling crawlers not to index private-route aliases.
     const privatePathHeaders = [
       "/login",
       "/register",
@@ -149,15 +122,6 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/mediclinic-api.js",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=0, must-revalidate",
-          },
-        ],
-      },
-      {
         source: "/mediclinic-app.js",
         headers: [
           {
@@ -172,24 +136,6 @@ const nextConfig: NextConfig = {
           {
             key: "Cache-Control",
             value: "public, max-age=0, must-revalidate",
-          },
-        ],
-      },
-      {
-        source: "/fonts/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
-          },
-        ],
-      },
-      {
-        source: "/images/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
           },
         ],
       },

@@ -65,22 +65,17 @@ test("profile and login text no longer uses low-contrast white alpha", () => {
   assert.match(HTML, /for="walkin-fn">First name<\/label><input id="walkin-fn"/);
 });
 
-test("robots, sitemap and private noindex headers are configured", () => {
+test("React routes are indexed while private routes are excluded", () => {
   assert.match(ROBOTS, /userAgent: "\*"/);
-  assert.match(ROBOTS, /\/mediclinic-system\.html/);
+  assert.match(ROBOTS, /allow: \["\/", "\/doctors"\]/);
   assert.match(ROBOTS, /\/api\//);
   assert.match(ROBOTS, /sitemap: `\$\{SITE_URL\}\/sitemap\.xml`/);
-  assert.match(SITEMAP, /mediclinic-system\.html/);
+  assert.match(SITEMAP, /url: SITE_URL/);
+  assert.match(SITEMAP, /url: `\$\{SITE_URL\}\/doctors`/);
   assert.match(LAYOUT, /title: "MediChannel · Lanka Care Hospital"/);
-  assert.match(LAYOUT, /canonical: "\/mediclinic-system\.html"/);
   assert.match(NEXT_CONFIG, /X-Robots-Tag/);
-  assert.match(
-    HTML,
-    /meta\.setAttribute\("content","noindex,nofollow"\)/
-  );
-  assert.match(APP, /const PRIVATE_VIEWS = \[/);
-  assert.match(APP, /PRIVATE_VIEWS\.includes\(targetId\)/);
   for (const path of ["/login", "/appointments", "/profile", "/admin/:path*"]) {
     assert.ok(NEXT_CONFIG.includes(`"${path}"`), `missing noindex path ${path}`);
   }
+  assert.doesNotMatch(ROBOTS + SITEMAP + LAYOUT, /mediclinic-system\.html/);
 });

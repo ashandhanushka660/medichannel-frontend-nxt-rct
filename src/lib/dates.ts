@@ -13,11 +13,18 @@ function colomboParts(date: Date) {
   return new Map(parts.map(({ type, value }) => [type, value]));
 }
 
-export function dateKeyInColombo(date: Date = new Date()) {
-  const parts = colomboParts(date);
-  const year = parts.get("year");
-  const month = parts.get("month");
-  const day = parts.get("day");
+export function dateKeyInColombo(date: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = new Map(parts.map(({ type, value }) => [type, value]));
+  const year = values.get("year");
+  const month = values.get("month");
+  const day = values.get("day");
+
   if (!year || !month || !day) {
     throw new Error("Unable to determine the hospital's local date.");
   }
@@ -46,11 +53,29 @@ export function earliestBookableDateInColombo(
     .slice(0, 10);
 }
 
-export function colomboDateTime(date: string, time: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}(?::\d{2})?$/.test(time)) {
+export function colomboDateTime(date: string, time: string): Date | null {
+  const normalizedTime = /^\d{2}:\d{2}$/.test(time) ? `${time}:00` : time;
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    !/^\d{2}:\d{2}:\d{2}$/.test(normalizedTime)
+  ) {
     return null;
   }
-  const normalizedTime = time.length === 5 ? `${time}:00` : time;
-  const result = new Date(`${date}T${normalizedTime}+05:30`);
-  return Number.isNaN(result.getTime()) ? null : result;
+
+  const value = new Date(`${date}T${normalizedTime}+05:30`);
+  return Number.isNaN(value.getTime()) ? null : value;
+}
+
+export function colomboWeekRange(date: Date = new Date()) {
+  const [year, month, day] = dateKeyInColombo(date).split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1, day));
+  const weekday = start.getUTCDay();
+  start.setUTCDate(start.getUTCDate() - ((weekday + 6) % 7));
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 6);
+
+  return {
+    start: start.toISOString().slice(0, 10),
+    end: end.toISOString().slice(0, 10),
+  };
 }

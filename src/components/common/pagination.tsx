@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo, useState } from "react";
+
 export type PagedResponse<T> = {
   content: T[];
   page: number;
@@ -7,6 +9,37 @@ export type PagedResponse<T> = {
   totalElements: number;
   totalPages: number;
 };
+
+export type PaginationState<T> = {
+  page: number;
+  setPage: (page: number) => void;
+  totalPages: number;
+  pageItems: T[];
+  total: number;
+  pageSize: number;
+};
+
+export function usePagination<T>(
+  items: T[],
+  pageSize = 10
+): PaginationState<T> {
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const current = Math.min(Math.max(1, page), totalPages);
+  const pageItems = useMemo(
+    () => items.slice((current - 1) * pageSize, current * pageSize),
+    [items, current, pageSize]
+  );
+
+  return {
+    page: current,
+    setPage,
+    totalPages,
+    pageItems,
+    total: items.length,
+    pageSize,
+  };
+}
 
 type PageToken = number | "ellipsis-start" | "ellipsis-end";
 
@@ -34,21 +67,55 @@ function pageTokens(currentPage: number, totalPages: number): PageToken[] {
 
 export default function Pagination({
   page,
-  pageSize,
-  totalElements,
+  pageSize = 10,
+  totalElements = 0,
   totalPages,
   onPageChange,
+  onChange,
   label = "results",
 }: {
   page: number;
-  pageSize: number;
-  totalElements: number;
+  pageSize?: number;
+  totalElements?: number;
   totalPages?: number;
-  onPageChange: (page: number) => void;
+  onPageChange?: (page: number) => void;
+  onChange?: (page: number) => void;
   label?: string;
 }) {
   const resolvedTotalPages =
     totalPages ?? Math.ceil(totalElements / Math.max(pageSize, 1));
+
+  if (onChange) {
+    if (resolvedTotalPages <= 1) return null;
+    return (
+      <nav
+        className="pagination"
+        aria-label="Pagination"
+      >
+        <button
+          type="button"
+          className="secondary-button pagination__button"
+          disabled={page <= 1}
+          onClick={() => onChange(Math.max(1, page - 1))}
+        >
+          Previous
+        </button>
+        <span className="pagination__status">
+          Page {page} of {resolvedTotalPages}
+        </span>
+        <button
+          type="button"
+          className="secondary-button pagination__button"
+          disabled={page >= resolvedTotalPages}
+          onClick={() => onChange(Math.min(resolvedTotalPages, page + 1))}
+        >
+          Next
+        </button>
+      </nav>
+    );
+  }
+
+  if (!onPageChange) return null;
   if (totalElements === 0 || resolvedTotalPages <= 0) return null;
 
   const currentPage = Math.min(Math.max(page, 0), resolvedTotalPages - 1);

@@ -1,160 +1,880 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import Pagination from "@/components/common/pagination";
-import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api";
-import { earliestBookableDateInColombo } from "@/lib/dates";
-type DoctorResponse = {
-  doctorId: string;
-  firstName: string;
-  lastName: string;
-  qualification: string | null;
-  biography: string | null;
-  specialisation: string;
-  consultationFee: number | null;
-  available: boolean;
-};
+import Pagination, { usePagination } from "@/components/common/pagination";
+import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
+import { connectStompSubscriptions } from "@/lib/stomp-client";
 
 type Doctor = {
   id: string;
   fullName: string;
-  specialisation: string;
   qualifications: string | null;
-  fee: number | null;
-  bio: string | null;
+  specialisation: string;
+  specialisationId: string;
+  feeLkr: number | null;
   available: boolean;
 };
 
-const PAGE_SIZE = 25;
+type Session = {
+  sessionId: string;
+  doctorId: string;
+  sessionDate: string;
+  startTime: string;
+  endTime: string;
+  consultationType: "PHYSICAL" | "ONLINE";
+  roomNumber: string | null;
+  minutesPerPatient: number | null;
+  maxAppointments: number | null;
+  remainingAppointments: number | null;
+  feeLkr: number | null;
+  status: string;
+};
+
+type SearchFilters = {
+  doctor: string;
+  specialisation: string;
+  date: string;
+  timeSlot: string;
+  availability: string;
+  consultationType: string;
+};
+
+const SLOT_TIMES = Array.from({ length: 48 }, (_, index) => {
+  const minutes = index * 30;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(
+    minutes % 60
+  ).padStart(2, "0")}`;
+});
+
+type ViewerRole =
+  | "CUSTOMER"
+  | "DOCTOR"
+  | "MANAGER"
+  | "ADMIN"
+  | "GUEST"
+  | "UNKNOWN"
+  | "CHECKING";
+
+type AuthenticatedRole = Exclude<
+  ViewerRole,
+  "GUEST" | "UNKNOWN" | "CHECKING"
+>;
+
+const dashboardByRole: Record<AuthenticatedRole, string> = {
+  CUSTOMER: "/appointments",
+  DOCTOR: "/doctor/dashboard",
+  MANAGER: "/manager/dashboard",
+  ADMIN: "/admin/dashboard",
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isAuthenticatedRole(value: unknown): value is AuthenticatedRole {
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(dashboardByRole, value)
+  );
+}
+
+function optionalString(value: unknown) {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function optionalNumber(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function parseDoctors(value: unknown): Doctor[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The hospital returned invalid doctor data.");
+  }
+  return value.map((item) => {
+    if (!isRecord(item) || typeof item.doctorId !== "string") {
+      throw new Error("The hospital returned an incomplete doctor profile.");
+    }
+    return {
+      id: item.doctorId,
+      fullName: [item.firstName, item.lastName]
+        .filter((name): name is string => typeof name === "string" && !!name)
+        .join(" "),
+      qualifications: optionalString(item.qualification),
+      specialisation: optionalString(item.specialisation) ?? "General",
+      specialisationId:
+        optionalString(item.specialisationId) ?? "",
+      feeLkr: optionalNumber(item.consultationFee),
+      available: item.available === true,
+    };
+  });
+}
+
+function parseSpecialisations(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The hospital returned invalid specialisation data.");
+  }
+  const names = value.map((item: unknown) => {
+    if (!isRecord(item) || typeof item.name !== "string") {
+      throw new Error("The hospital returned an incomplete specialisation.");
+    }
+    return item.name;
+  });
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
+function parseSessions(value: unknown): Session[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The hospital returned invalid session data.");
+  }
+  return value.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.sessionId !== "string" ||
+      typeof item.doctorId !== "string" ||
+      typeof item.sessionDate !== "string" ||
+      typeof item.startTime !== "string" ||
+      typeof item.status !== "string" ||
+      (item.consultationType !== "ONLINE" &&
+        item.consultationType !== "PHYSICAL")
+    ) {
+      throw new Error("The hospital returned an incomplete session.");
+    }
+    return {
+      sessionId: item.sessionId,
+      doctorId: item.doctorId,
+      sessionDate: item.sessionDate,
+      startTime: item.startTime,
+      endTime: optionalString(item.endTime) ?? "",
+      consultationType: item.consultationType,
+      roomNumber: optionalString(item.roomNumber),
+      minutesPerPatient: optionalNumber(item.minutesPerPatient),
+      maxAppointments: optionalNumber(item.maxAppointments),
+      remainingAppointments: optionalNumber(item.remainingAppointments),
+      feeLkr: optionalNumber(item.feeLkr ?? item.consultationFeeLkr),
+      status: item.status,
+    };
+  });
+}
+
+function formatSessionDate(value: string) {
+  const date = new Date(`${value}T12:00:00+05:30`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-LK", {
+    timeZone: "Asia/Colombo",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(date);
+}
+
+function formatTime(value: string) {
+  return value.slice(0, 5);
+}
+
+function formatMoney(value: number | null) {
+  if (value === null) return "Fee not published";
+  return new Intl.NumberFormat("en-LK", {
+    style: "currency",
+    currency: "LKR",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function doctorInitials(name: string) {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toLocaleUpperCase() || "MD"
+  );
+}
+
+function bookingClosesAt(session: Session) {
+  const start = colomboDateTime(session.sessionDate, session.startTime);
+  if (!start) return null;
+  const cutoffMinutes = session.consultationType === "PHYSICAL" ? 60 : 30;
+  const closesAt = new Date(start.getTime() - cutoffMinutes * 60_000);
+  return {
+    time: new Intl.DateTimeFormat("en-LK", {
+      timeZone: "Asia/Colombo",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(closesAt),
+    cutoffMinutes,
+    closed: Date.now() >= closesAt.getTime(),
+  };
+}
+
+function isBookable(session: Session, doctor: Doctor | undefined) {
+  return (
+    session.status === "OPEN" &&
+    session.remainingAppointments !== null &&
+    session.remainingAppointments > 0 &&
+    doctor?.available !== false &&
+    bookingClosesAt(session)?.closed === false
+  );
+}
 
 export default function DoctorSearch() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+  const [specialisations, setSpecialisations] = useState<string[]>([]);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [availableDoctorIds, setAvailableDoctorIds] = useState<string[] | null>(
+    null
+  );
+  const [today, setToday] = useState("");
+  const [viewerRole, setViewerRole] = useState<ViewerRole>("CHECKING");
+  const [viewerError, setViewerError] = useState("");
+  const [doctorFilter, setDoctorFilter] = useState("");
+  const [specialisationFilter, setSpecialisationFilter] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
+  const [timeSlotFilter, setTimeSlotFilter] = useState("09:00");
+  const [availabilityFilter, setAvailabilityFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("PHYSICAL");
+  const [appliedFilters, setAppliedFilters] = useState<SearchFilters>({
+    doctor: "",
+    specialisation: "",
+    date: "",
+    timeSlot: "09:00",
+    availability: "",
+    consultationType: "PHYSICAL",
+  });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const requestIdRef = useRef(0);
+  const activeRef = useRef(false);
+  const requestControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    apiRequest<DoctorResponse[]>("doctors", { signal: controller.signal })
-      .then((rows) => {
-        if (controller.signal.aborted) return;
-        setPage(0);
-        setDoctors(
-          rows.map((doctor) => ({
-            id: doctor.doctorId,
-            fullName: `${doctor.firstName} ${doctor.lastName}`,
-            specialisation: doctor.specialisation,
-            qualifications: doctor.qualification,
-            fee: doctor.consultationFee,
-            bio: doctor.biography,
-            available: doctor.available,
-          }))
-        );
+    let active = true;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then(async (response) => {
+        if (response.status === 401) {
+          if (active) setViewerRole("GUEST");
+          return;
+        }
+        const data: unknown = await response.json();
+        if (!response.ok) {
+          throw new Error("Unable to verify your sign-in status.");
+        }
+        const user = isRecord(data) && isRecord(data.user) ? data.user : null;
+        const role = user?.role;
+        if (!isAuthenticatedRole(role)) {
+          throw new Error("The session has an unsupported role.");
+        }
+        if (active) setViewerRole(role);
       })
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : "Could not load doctors.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+      .catch(() => {
+        if (active) {
+          setViewerRole("UNKNOWN");
+          setViewerError("Sign-in status could not be verified. Log in before booking.");
+        }
       });
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const filtered = doctors.filter((doctor) =>
-    `${doctor.fullName} ${doctor.specialisation}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
+  const loadDirectory = useCallback(async (showRefreshing = false) => {
+    requestControllerRef.current?.abort();
+    const controller = new AbortController();
+    requestControllerRef.current = controller;
+    const requestId = ++requestIdRef.current;
+    if (showRefreshing) setRefreshing(true);
+    setError("");
+    try {
+      const [doctorRows, specialisationRows, sessionRows] = await Promise.all([
+        apiRequest<unknown>("doctors", { signal: controller.signal }),
+        apiRequest<unknown>("specialisations", { signal: controller.signal }),
+        apiRequest<unknown>("sessions", { signal: controller.signal }),
+      ]);
+      if (
+        controller.signal.aborted ||
+        !activeRef.current ||
+        requestId !== requestIdRef.current
+      ) {
+        return;
+      }
+      setDoctors(parseDoctors(doctorRows));
+      setSpecialisations(parseSpecialisations(specialisationRows));
+      setSessions(parseSessions(sessionRows));
+      setToday(dateKeyInColombo());
+    } catch (cause) {
+      if (
+        controller.signal.aborted ||
+        !activeRef.current ||
+        requestId !== requestIdRef.current
+      ) {
+        return;
+      }
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to load hospital doctors and sessions."
+      );
+    } finally {
+      if (
+        !controller.signal.aborted &&
+        activeRef.current &&
+        requestId === requestIdRef.current
+      ) {
+        setLoading(false);
+        if (showRefreshing) setRefreshing(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    activeRef.current = true;
+    const initialLoadTimer = window.setTimeout(() => {
+      void loadDirectory();
+    }, 0);
+    const refreshTimer = window.setInterval(() => {
+      void loadDirectory();
+    }, 30_000);
+    return () => {
+      activeRef.current = false;
+      requestIdRef.current += 1;
+      requestControllerRef.current?.abort();
+      window.clearTimeout(initialLoadTimer);
+      window.clearInterval(refreshTimer);
+    };
+  }, [loadDirectory]);
+
+  const doctorById = useMemo(
+    () => new Map(doctors.map((doctor) => [doctor.id, doctor])),
+    [doctors]
   );
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const currentPage = Math.min(page, Math.max(totalPages - 1, 0));
-  const visibleDoctors = filtered.slice(
-    currentPage * PAGE_SIZE,
-    (currentPage + 1) * PAGE_SIZE
-  );
-  const bookingDate = earliestBookableDateInColombo("MORNING");
+
+  const matchingFutureSessions = useMemo(() => {
+    if (!today) return [];
+    const query = appliedFilters.doctor.trim().toLocaleLowerCase();
+    return sessions
+      .filter((session) =>
+        appliedFilters.date
+          ? session.sessionDate === appliedFilters.date
+          : session.sessionDate >= today
+      )
+      .filter((session) => {
+        const doctor = doctorById.get(session.doctorId);
+        return !query || doctor?.fullName.toLocaleLowerCase().includes(query);
+      })
+      .filter((session) => {
+        const doctor = doctorById.get(session.doctorId);
+        return (
+          !appliedFilters.specialisation ||
+          doctor?.specialisation === appliedFilters.specialisation
+        );
+      })
+      .filter(
+        (session) =>
+          !appliedFilters.consultationType ||
+          session.consultationType === appliedFilters.consultationType
+      )
+      .sort((a, b) => {
+        const dateOrder = a.sessionDate.localeCompare(b.sessionDate);
+        return dateOrder || a.startTime.localeCompare(b.startTime);
+      });
+  }, [appliedFilters, doctorById, sessions, today]);
+
+  const bookableDoctorIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const session of matchingFutureSessions) {
+      const doctor = doctorById.get(session.doctorId);
+      if (doctor && isBookable(session, doctor)) {
+        ids.add(doctor.id);
+      }
+    }
+    return ids;
+  }, [doctorById, matchingFutureSessions]);
+
+  const filteredDoctors = useMemo(() => {
+    if (!today) return [];
+    const query = appliedFilters.doctor.trim().toLocaleLowerCase();
+    return doctors
+      .filter(
+        (doctor) =>
+          !query || doctor.fullName.toLocaleLowerCase().includes(query)
+      )
+      .filter(
+        (doctor) =>
+          !appliedFilters.specialisation ||
+          doctor.specialisation === appliedFilters.specialisation
+      )
+      .filter((doctor) => {
+        const hasBookableSession =
+          availableDoctorIds === null
+            ? bookableDoctorIds.has(doctor.id)
+            : availableDoctorIds.includes(doctor.id);
+        if (appliedFilters.availability === "AVAILABLE") {
+          return hasBookableSession;
+        }
+        if (appliedFilters.availability === "UNAVAILABLE") {
+          return !hasBookableSession;
+        }
+        return true;
+      })
+      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+  }, [appliedFilters, availableDoctorIds, bookableDoctorIds, doctors, today]);
+
+  const doctorPage = usePagination(filteredDoctors, 12);
+
+  const doctorSessions = useMemo(() => {
+    const map = new Map<string, Session[]>();
+    for (const session of matchingFutureSessions) {
+      const key = session.doctorId;
+      const list = map.get(key) ?? [];
+      list.push(session);
+      map.set(key, list);
+    }
+    return map;
+  }, [matchingFutureSessions]);
+  const isGuest =
+    viewerRole === "GUEST" ||
+    viewerRole === "UNKNOWN" ||
+    viewerRole === "CHECKING";
+  const welcomeHref = isGuest
+    ? "/login?returnTo=%2Fappointments"
+    : dashboardByRole[viewerRole];
+  const welcomeAction =
+    viewerRole === "CUSTOMER"
+      ? "My appointments"
+      : viewerRole === "DOCTOR" ||
+          viewerRole === "MANAGER" ||
+          viewerRole === "ADMIN"
+        ? "Open dashboard"
+        : "Log in to book";
+  const welcomeMessage =
+    viewerRole === "CUSTOMER"
+      ? "Your patient account is ready to book a session."
+      : isGuest
+        ? "You’re browsing the hospital doctor directory. Log in to book a session."
+        : "You’re signed in. Use your dashboard to manage your hospital work.";
+  const welcomeDetail =
+    viewerRole === "CUSTOMER"
+      ? "View your appointments and follow the queue from your patient portal."
+      : isGuest
+        ? "Track your live queue and consult online from one place."
+        : "Your role dashboard keeps your hospital work in one place.";
+
+  useEffect(() => {
+    if (isGuest) return;
+    let active = true;
+    const disconnect = connectStompSubscriptions([
+      {
+        destination: "/topic/sessions",
+        onMessage: (frame) => {
+          if (!active) return;
+          try {
+            const payload: unknown = JSON.parse(frame.body);
+            if (!isRecord(payload) || typeof payload.sessionId !== "string") return;
+            const remaining = optionalNumber(payload.remainingAppointments);
+            const nextStatus = optionalString(payload.status);
+            setSessions((current) =>
+              current.map((session) =>
+                session.sessionId === payload.sessionId
+                  ? {
+                      ...session,
+                      remainingAppointments: remaining ?? session.remainingAppointments,
+                      status: nextStatus ?? session.status,
+                    }
+                  : session
+              )
+            );
+          } catch {
+            // Polling fallback reconciles malformed updates.
+          }
+        },
+      },
+    ]);
+    return () => {
+      active = false;
+      disconnect();
+    };
+  }, [isGuest]);
+
+  function invalidateAvailabilitySearch() {
+    setAvailableDoctorIds(null);
+  }
+
+  async function applySearch() {
+    const searchDate = dateFilter || today;
+    const filters = {
+      doctor: doctorFilter,
+      specialisation: specialisationFilter,
+      date: searchDate,
+      timeSlot: timeSlotFilter,
+      availability: availabilityFilter,
+      consultationType: typeFilter,
+    };
+    setAppliedFilters(filters);
+    setError("");
+    setRefreshing(true);
+    try {
+      const query = new URLSearchParams({
+        date: searchDate,
+        startTime: timeSlotFilter,
+        consultationType: typeFilter,
+      });
+      const specialisationId = doctors.find(
+        (doctor) => doctor.specialisation === specialisationFilter
+      )?.specialisationId;
+      if (specialisationId) query.set("specialisationId", specialisationId);
+      const results = await apiRequest<
+        Array<{ doctorId: string }>
+      >(`sessions/available-doctors?${query}`);
+      setAvailableDoctorIds(results.map((doctor) => doctor.doctorId));
+    } catch (cause) {
+      setAvailableDoctorIds([]);
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to check availability for the selected time."
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  function clearSearch() {
+    setDoctorFilter("");
+    setSpecialisationFilter("");
+    setDateFilter("");
+    setTimeSlotFilter("09:00");
+    setAvailabilityFilter("");
+    setTypeFilter("PHYSICAL");
+    setAvailableDoctorIds(null);
+    setAppliedFilters({
+      doctor: "",
+      specialisation: "",
+      date: "",
+      timeSlot: "09:00",
+      availability: "",
+      consultationType: "PHYSICAL",
+    });
+    void loadDirectory(true);
+  }
 
   return (
-    <div>
-      <input
-        className="field mb-6"
-        placeholder="Search doctor or specialisation..."
-        value={search}
-        onChange={(event) => {
-          setSearch(event.target.value);
-          setPage(0);
-        }}
-      />
+    <div className="guest-doctor-page">
+      <section className="guest-welcome" aria-labelledby="guest-welcome-title">
+        <div className="guest-welcome__icon" aria-hidden="true">♙</div>
+        <div className="guest-welcome__copy">
+          <p>
+            LANKA CARE HOSPITAL ·{" "}
+            {isGuest ? "VISITOR ACCESS" : "SECURE WORKSPACE"}
+          </p>
+          <h2 id="guest-welcome-title">
+            {viewerRole === "GUEST"
+              ? "Welcome Guest"
+              : viewerRole === "CHECKING"
+                ? "Welcome to Lanka Care Hospital"
+                : "Welcome back"}
+          </h2>
+          <strong>{welcomeMessage}</strong>
+          <span>{welcomeDetail}</span>
+          {viewerError && (
+            <span className="guest-welcome__session-error" role="status">
+              {viewerError}
+            </span>
+          )}
+        </div>
+        <Link className="guest-welcome__action" href={welcomeHref}>
+          {welcomeAction} <span aria-hidden="true">→</span>
+        </Link>
+      </section>
 
-      {loading && (
-        <p className="muted">
-          <LoadingIndicator label="Loading doctors..." />
+      <section className="guest-directory-intro">
+        <p><span aria-hidden="true" /> LANKA CARE HOSPITAL · PUBLIC DIRECTORY</p>
+        <h1>Hospital doctors</h1>
+        <div className="guest-directory-intro__body">
+          <p>
+            Browse the complete doctor roster, filter by specialisation, and
+            check availability for a selected date, time, and consultation
+            type. Sign in to book a matching slot.
+          </p>
+          <Link className="guest-directory-intro__register" href="/register">
+            Create an account
+          </Link>
+        </div>
+      </section>
+
+      <section className="guest-doctor-search" aria-label="Browse doctors">
+        <header className="guest-doctor-search__heading">
+          <h2>Browse doctors</h2>
+          <p>Check doctor availability for a selected 30-minute slot.</p>
+        </header>
+        <div className="guest-doctor-search__filters">
+          <label>
+            Doctor name
+            <input
+              className="field"
+              type="search"
+              placeholder="e.g. Perera"
+              value={doctorFilter}
+              disabled={refreshing}
+              onChange={(event) => {
+                setDoctorFilter(event.target.value);
+                invalidateAvailabilitySearch();
+              }}
+            />
+          </label>
+          <label>
+            Specialisation
+            <select
+              className="field"
+              value={specialisationFilter}
+              disabled={refreshing}
+              onChange={(event) => {
+                setSpecialisationFilter(event.target.value);
+                invalidateAvailabilitySearch();
+              }}
+            >
+              <option value="">All specialisations</option>
+              {specialisations.map((specialisation) => (
+                <option key={specialisation} value={specialisation}>
+                  {specialisation}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Date
+            <input
+              className="field"
+              type="date"
+              min={today || undefined}
+              value={dateFilter}
+              disabled={refreshing}
+              onChange={(event) => {
+                setDateFilter(event.target.value);
+                invalidateAvailabilitySearch();
+              }}
+            />
+          </label>
+          <label>
+            Time
+            <select
+              className="field"
+              value={timeSlotFilter}
+              disabled={refreshing}
+              onChange={(event) => {
+                setTimeSlotFilter(event.target.value);
+                invalidateAvailabilitySearch();
+              }}
+            >
+              {SLOT_TIMES.map((time) => (
+                <option key={time} value={time}>
+                  {time}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Availability
+            <select
+              className="field"
+              value={availabilityFilter}
+              onChange={(event) => setAvailabilityFilter(event.target.value)}
+            >
+              <option value="">All doctors</option>
+              <option value="AVAILABLE">Available at selected time</option>
+              <option value="UNAVAILABLE">Not available at selected time</option>
+            </select>
+          </label>
+          <label>
+            Consultation type
+            <select
+              className="field"
+              value={typeFilter}
+              disabled={refreshing}
+              onChange={(event) => {
+                setTypeFilter(event.target.value);
+                invalidateAvailabilitySearch();
+              }}
+            >
+              <option value="PHYSICAL">Physical</option>
+              <option value="ONLINE">Online</option>
+            </select>
+          </label>
+          <button
+            className="primary-button guest-doctor-search__submit"
+            type="button"
+            onClick={() => void applySearch()}
+            disabled={loading || refreshing}
+          >
+            {refreshing ? "Searching…" : "Search doctors"}
+          </button>
+          <button
+            className="secondary-button guest-doctor-search__reset"
+            type="button"
+            onClick={clearSearch}
+            disabled={loading || refreshing}
+          >
+            Clear filters
+          </button>
+        </div>
+      </section>
+
+      {error && (
+        <p className="workspace-inline-error" role="alert">
+          {error}
         </p>
       )}
-      {error && <p className="rounded-lg bg-red-50 p-4 text-red-700">{error}</p>}
 
-      {!loading && !error && (
-        <DataStatus
-          count={filtered.length}
-          noun={filtered.length === 1 ? "doctor" : "doctors"}
-          className="card text-slate-500"
-          emptyMessage="No doctors found."
-        />
-      )}
+      {!loading &&
+        !error &&
+        availableDoctorIds !== null &&
+        availableDoctorIds.length === 0 && (
+          <p className="guest-doctor-search__notice" role="status">
+            No doctors are bookable for this date, time, and consultation type.
+            Try another time or mode. All published doctor profiles remain
+            visible.
+          </p>
+        )}
 
-      <div className="grid gap-5 md:grid-cols-2">
-        {visibleDoctors.map((doctor) => (
-          <article className="card" key={doctor.id}>
-            <h2 className="text-lg font-bold">{doctor.fullName}</h2>
-            <p className="mt-1 text-sm text-blue-700">
-              {doctor.specialisation}
-            </p>
-            <p className="mt-3 text-sm text-slate-500">
-              {doctor.qualifications || "Qualifications not provided"}
-            </p>
-            <p className="mt-4 font-bold">
-              {doctor.fee === null
-                ? "Consultation fee not set"
-                : `LKR ${doctor.fee.toLocaleString()}`}
-            </p>
-            <p className="mt-2 text-sm text-slate-500">
-              {doctor.bio || ""}
-            </p>
-            {!doctor.available && (
-              <p className="mt-2 text-sm font-medium text-amber-700">Not currently available</p>
-            )}
-            {doctor.available && (
-              <Link
-                className="primary-button mt-4 inline-flex"
-                href={`/appointments?${new URLSearchParams({
-                  date: bookingDate,
-                  period: "MORNING",
-                  consultationType: "PHYSICAL",
-                  doctorId: doctor.id,
-                })}`}
-              >
-                Make a booking
-              </Link>
-            )}
-          </article>
-        ))}
-      </div>
-
-      {!loading && !error && (
+      <section className="guest-doctor-list" aria-label="Hospital doctors">
+        <div className="guest-doctor-list__heading">
+          <div>
+            <h2>Hospital doctors</h2>
+            <p>Every published doctor, whether or not they have an upcoming session.</p>
+          </div>
+          <span>
+            {loading
+              ? "Loading doctors…"
+              : `${filteredDoctors.length} of ${doctors.length} doctors`}
+          </span>
+        </div>
+        {!loading && filteredDoctors.length === 0 && (
+          <p className="guest-doctor-list__empty">
+            No doctors match these filters. Try another name or specialisation.
+          </p>
+        )}
+        <div className="guest-doctor-grid">
+          {doctorPage.pageItems.map((doctor) => {
+            const upcoming = doctorSessions.get(doctor.id);
+            const nextSession = upcoming?.[0];
+            const hasBookableSession =
+              availableDoctorIds?.includes(doctor.id) ?? false;
+            const sessionStatus = !doctor.available
+              ? "UNAVAILABLE"
+              : hasBookableSession
+                ? "AVAILABLE"
+                : availableDoctorIds === null
+                  ? "SELECT DATE AND TIME"
+                  : "NOT AVAILABLE AT SELECTED TIME";
+            const preferredSlotQuery = new URLSearchParams({
+              date: appliedFilters.date || today,
+              startTime: appliedFilters.timeSlot,
+              consultationType: appliedFilters.consultationType,
+              doctorId: doctor.id,
+            });
+            const preferredSlotHref = `/appointments?${preferredSlotQuery}`;
+            const bookingHref =
+              availableDoctorIds === null
+                ? "/appointments"
+                : preferredSlotHref;
+            return (
+              <article className="guest-doctor-card" key={doctor.id}>
+                <header className="guest-doctor-card__header">
+                  <div className="guest-doctor-card__identity">
+                    <span
+                      className="guest-doctor-card__avatar"
+                      aria-hidden="true"
+                    >
+                      {doctorInitials(doctor.fullName)}
+                    </span>
+                    <div className="guest-doctor-card__identity-copy">
+                      <h3>{doctor.fullName}</h3>
+                      <p>{doctor.specialisation}</p>
+                    </div>
+                  </div>
+                  <span
+                    className={`guest-session-badge${
+                      hasBookableSession
+                        ? " guest-session-badge--available"
+                        : " guest-session-badge--unavailable"
+                    }`}
+                  >
+                    {sessionStatus}
+                  </span>
+                </header>
+                <div className="guest-doctor-card__body">
+                  {doctor.qualifications && (
+                    <p className="guest-doctor-card__qualifications">
+                      {doctor.qualifications}
+                    </p>
+                  )}
+                  <dl className="guest-doctor-card__details">
+                    <div>
+                      <dt>Consultation fee</dt>
+                      <dd>{formatMoney(doctor.feeLkr)}</dd>
+                    </div>
+                    <div>
+                      <dt>Upcoming sessions</dt>
+                      <dd>{upcoming?.length ?? 0}</dd>
+                    </div>
+                    <div>
+                      <dt>Location</dt>
+                      <dd>
+                        {!nextSession
+                          ? "Not scheduled"
+                          : nextSession.consultationType === "ONLINE"
+                            ? "Online"
+                            : nextSession.roomNumber ?? "Room not assigned"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Appointments left</dt>
+                      <dd>{nextSession?.remainingAppointments ?? "—"}</dd>
+                    </div>
+                    <div>
+                      <dt>Next matching session</dt>
+                      <dd>
+                        {nextSession
+                          ? `${formatSessionDate(nextSession.sessionDate)} · ${formatTime(nextSession.startTime)}`
+                          : "No open session"}
+                      </dd>
+                    </div>
+                  </dl>
+                  {hasBookableSession || availableDoctorIds === null ? (
+                    <Link
+                      className="guest-doctor-card__action"
+                      href={
+                        isGuest
+                          ? `/login?returnTo=${encodeURIComponent(bookingHref)}`
+                          : bookingHref
+                      }
+                    >
+                      {availableDoctorIds === null
+                        ? "Choose a time"
+                        : "Book this time"}
+                    </Link>
+                  ) : (
+                    <span className="guest-doctor-card__action guest-doctor-card__action--muted">
+                      Not available at selected time
+                    </span>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
         <Pagination
-          page={currentPage}
-          pageSize={PAGE_SIZE}
-          totalElements={filtered.length}
-          totalPages={totalPages}
-          onPageChange={setPage}
-          label="doctors"
+          page={doctorPage.page}
+          totalPages={doctorPage.totalPages}
+          onChange={doctorPage.setPage}
         />
-      )}
+      </section>
+
     </div>
   );
 }

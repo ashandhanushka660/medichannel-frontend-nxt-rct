@@ -55,7 +55,7 @@ test("clinic periods and duty hours match the number-issuing schedule", () => {
 });
 
 test("doctor cards carry their selection into the appointment search", () => {
-  assert.match(DOCTORS, /Make a booking/);
+  assert.match(DOCTORS, /Book this time/);
   assert.match(DOCTORS, /doctorId: doctor\.id/);
   assert.match(APPOINTMENTS, /searchParams\.get\("doctorId"\)/);
   assert.match(APPOINTMENTS, /setSelectedDoctorId\(requestedDoctorId\)/);

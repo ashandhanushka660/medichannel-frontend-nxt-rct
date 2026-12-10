@@ -7,13 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: [
-          "/",
-          "/mediclinic-system.html",
-          "/images/",
-          "/fonts/",
-          "/vendor/",
-        ],
+        allow: ["/", "/doctors"],
         disallow: [
           "/api/",
           "/login",
@@ -21,9 +15,9 @@ export default function robots(): MetadataRoute.Robots {
           "/appointments",
           "/profile",
           "/consultation",
-          "/doctor",
-          "/manager",
-          "/admin",
+          "/doctor/",
+          "/manager/",
+          "/admin/",
         ],
       },
     ],

@@ -37,7 +37,7 @@ test("Next.js lists request 25 records per page", () => {
   assert.match(NOTICES, /const PAGE_SIZE = 25;/);
   assert.match(AUDIT, /const PAGE_SIZE = 25;/);
   assert.match(APPOINTMENTS, /const APPOINTMENT_PAGE_SIZE = 25;/);
-  assert.match(DOCTORS, /const PAGE_SIZE = 25;/);
+  assert.match(DOCTORS, /usePagination\(filteredDoctors, 12\)/);
 });
 
 test("Next.js loading and empty states use the shared spinner and status", () => {
@@ -45,7 +45,8 @@ test("Next.js loading and empty states use the shared spinner and status", () =>
   assert.match(CSS, /@keyframes mc-spin/);
   assert.match(NOTICES, /<LoadingIndicator label="Loading notices\.\.\." \/>/);
   assert.match(NOTICES, /<DataStatus[\s\S]*count=\{notices\.length\}/);
-  assert.match(DOCTORS, /<LoadingIndicator label="Loading doctors\.\.\." \/>/);
+  assert.match(DOCTORS, /"Loading doctors…"/);
+  assert.match(DOCTORS, /Unable to load hospital doctors and sessions\./);
   assert.match(AUDIT, /<DataStatus[\s\S]*count=\{logs\.length\}/);
 });
 
