@@ -49,6 +49,14 @@ const SLOT_TIMES = Array.from({ length: 48 }, (_, index) => {
   ).padStart(2, "0")}`;
 });
 
+// Time slot selector banner options
+const TIME_SLOT_OPTIONS = [
+  { value: "7-12:30", label: "7-12:30", selected: true },
+  { value: "12:30-4", label: "12:30-4" },
+  { value: "7-4", label: "7-4" },
+  { value: "", label: "Not available", unavailable: true },
+];
+
 type ViewerRole =
   | "CUSTOMER"
   | "DOCTOR"
@@ -229,13 +237,13 @@ export default function DoctorSearch() {
   const [availableDoctorIds, setAvailableDoctorIds] = useState<string[] | null>(
     null
   );
-  const [today, setToday] = useState("");
+  const [today, setToday] = useState(dateKeyInColombo());
   const [viewerRole, setViewerRole] = useState<ViewerRole>("CHECKING");
   const [viewerError, setViewerError] = useState("");
   const [doctorFilter, setDoctorFilter] = useState("");
   const [specialisationFilter, setSpecialisationFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
-  const [timeSlotFilter, setTimeSlotFilter] = useState("09:00");
+  const [timeSlotFilter, setTimeSlotFilter] = useState("7-12:30");
   const [availabilityFilter, setAvailabilityFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("PHYSICAL");
   const [appliedFilters, setAppliedFilters] = useState<SearchFilters>({
@@ -725,10 +733,27 @@ export default function DoctorSearch() {
                 invalidateAvailabilitySearch();
               }}
             >
+              <option value="">All types</option>
               <option value="PHYSICAL">Physical</option>
               <option value="ONLINE">Online</option>
             </select>
           </label>
+          <div className="time-slot-selector-banner">
+            {TIME_SLOT_OPTIONS.map(({ value, label, unavailable }) => {
+              const slotClass =
+                timeSlotFilter === value ? "selected" :
+                (unavailable && timeSlotFilter === "") ? "unavailable" : "";
+              return (
+                <div
+                  key={value}
+                  className={`time-slot-option ${slotClass}`.trim()}
+                  onClick={() => setTimeSlotFilter(value)}
+                >
+                  {label}
+                </div>
+              );
+            })}
+          </div>
           <button
             className="primary-button guest-doctor-search__submit"
             type="button"

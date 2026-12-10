@@ -327,6 +327,45 @@
   border-color: #e2e8f0;
 }
 
+.time-slot-selector-banner {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  background: #f8f9fa;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  padding: 4px;
+}
+.time-slot-selector-banner .time-slot-option {
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #4a5568;
+  background: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  min-width: 60px;
+  text-align: center;
+}
+.time-slot-selector-banner .time-slot-option:hover {
+  border-color: #bf773a;
+  color: #bf773a;
+}
+.time-slot-selector-banner .time-slot-option.selected {
+  border-color: #2b7a9e;
+  color: #2b7a9e;
+  background: #eff6ff;
+}
+.time-slot-selector-banner .time-slot-option.unavailable {
+  opacity: 0.5;
+  pointer-events: none;
+  background: #faf0f0;
+  border-color: #e2e8f0;
+  color: #a0a0a0;
+}
+
 /* Doctor search type chip */
 .consultation-type-chip {
   display: inline-flex;
