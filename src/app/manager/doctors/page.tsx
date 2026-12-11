@@ -68,7 +68,7 @@ const emptyRoomForm = {
   capacity: "1",
 };
 
-export default function ManagerDoctors() {
+function ManagerDoctorsContent() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [specialisations, setSpecialisations] = useState<Specialisation[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -88,7 +88,7 @@ export default function ManagerDoctors() {
     const controller = new AbortController();
 
     Promise.all([
-      apiRequest<Omit<Doctor, "fullProfile">[]>("doctors", { signal: controller.signal }),
+      apiRequest<Omit<Doctor, "fullProfile">[]>("doctors/manage", { signal: controller.signal }),
       apiRequest<DirectoryDoctor[]>("public/doctors", { signal: controller.signal }),
       apiRequest<Specialisation[]>("specialisations", { signal: controller.signal }),
       apiRequest<Room[]>("rooms", { signal: controller.signal }),
@@ -297,12 +297,7 @@ export default function ManagerDoctors() {
   }
 
   return (
-    <Workspace
-      role="manager"
-      title="Manage Doctors"
-      description="Maintain doctor profiles, specialisations, and physical consultation rooms, including each doctor's public biography."
-    >
-      <div className={styles.page}>
+    <div className={styles.page}>
         <div className={styles.toolbar}>
           <div className={styles.helper}>
             Doctor accounts are created by an administrator; managers maintain their professional profiles and availability.
@@ -562,6 +557,17 @@ export default function ManagerDoctors() {
           </>
         )}
       </div>
+  );
+}
+
+export default function ManagerDoctors() {
+  return (
+    <Workspace
+      role="manager"
+      title="Manage Doctors"
+      description="Maintain doctor profiles, specialisations, and physical consultation rooms, including each doctor's public biography."
+    >
+      <ManagerDoctorsContent />
     </Workspace>
   );
 }

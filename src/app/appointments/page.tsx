@@ -664,12 +664,7 @@ function AppointmentsContent() {
   );
 
   return (
-    <Workspace
-      role="patient"
-      title="Book a session"
-      description="Find a doctor, confirm your appointment, and follow your queue."
-    >
-      <div className={styles.dashboard}>
+    <div className={styles.dashboard}>
         <section className={styles.intro}>
           <div>
             <p className={styles.eyebrow}>Lanka Care Hospital · Patient portal</p>
@@ -1536,14 +1531,19 @@ function AppointmentsContent() {
         </p>
       )}
       </div>
-    </Workspace>
   );
 }
 
 export default function AppointmentsPage() {
   return (
-    <Suspense fallback={<p className="p-6 text-slate-600">Loading appointments…</p>}>
-      <AppointmentsContent />
-    </Suspense>
+    <Workspace
+      role="patient"
+      title="Book a session"
+      description="Find a doctor, confirm your appointment, and follow your queue."
+    >
+      <Suspense fallback={<p className="p-6 text-slate-600">Loading appointments…</p>}>
+        <AppointmentsContent />
+      </Suspense>
+    </Workspace>
   );
 }
