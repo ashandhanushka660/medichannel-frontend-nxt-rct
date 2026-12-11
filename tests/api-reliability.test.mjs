@@ -7,7 +7,7 @@ const read = (path) =>
 
 const API_CLIENT = read("src/lib/api.ts");
 const APPOINTMENTS = read("src/app/appointments/page.tsx");
-const DOCTOR_SEARCH = read("src/components/doctors/doctor-search.tsx");
+const DOCTOR_SEARCH = read("src/components/doctors/doctor-directory.tsx");
 const WORKSPACE = read("src/components/common/workspace.tsx");
 
 test("the React API client applies a default timeout but honours caller signals", () => {
@@ -19,8 +19,8 @@ test("private pages abort or guard requests when they unmount", () => {
   assert.match(APPOINTMENTS, /fetchAppData\(controller\.signal\)/);
   assert.match(APPOINTMENTS, /controller\.abort\(\)/);
   assert.match(DOCTOR_SEARCH, /signal: controller\.signal/);
-  assert.match(DOCTOR_SEARCH, /requestControllerRef\.current\?\.abort\(\)/);
-  assert.match(DOCTOR_SEARCH, /requestControllerRef\.current\?\.abort\(\);\s*window\.clearTimeout/);
+  assert.match(DOCTOR_SEARCH, /requestRef\.current\?\.abort\(\)/);
+  assert.match(DOCTOR_SEARCH, /requestRef\.current\?\.abort\(\);\s*window\.clearTimeout/);
   assert.match(
     WORKSPACE,
     /if \(active\)\s*\{\s*router\.replace\(`\/login\?returnTo=/

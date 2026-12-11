@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const DOCTOR_SEARCH = readFileSync(
-  new URL("../src/components/doctors/doctor-search.tsx", import.meta.url),
+const DIRECTORY = readFileSync(
+  new URL("../src/components/doctors/doctor-directory.tsx", import.meta.url),
+  "utf8"
+);
+const PAGE = readFileSync(
+  new URL("../src/app/doctors/page.tsx", import.meta.url),
   "utf8"
 );
 const FOOTER = readFileSync(
@@ -19,115 +23,119 @@ const CSS = readFileSync(
   "utf8"
 );
 
-test("guest doctor directory checks exact time availability across the roster", () => {
-  assert.match(DOCTOR_SEARCH, /apiRequest<unknown>\("doctors", \{ signal: controller\.signal \}\)/);
-  assert.match(DOCTOR_SEARCH, /apiRequest<unknown>\("specialisations", \{ signal: controller\.signal \}\)/);
-  assert.match(DOCTOR_SEARCH, /apiRequest<unknown>\("sessions", \{ signal: controller\.signal \}\)/);
-  assert.match(DOCTOR_SEARCH, /setInterval\([\s\S]*?30_000\)/);
-  assert.match(DOCTOR_SEARCH, /appliedFilters\.consultationType/);
-  assert.match(DOCTOR_SEARCH, /`sessions\?\$\{query\}`/);
-  assert.match(DOCTOR_SEARCH, /date: searchDate/);
-  assert.match(DOCTOR_SEARCH, /query\.set\("consultationType", typeFilter\)/);
-  assert.match(DOCTOR_SEARCH, /availableDoctorIds/);
-  assert.match(DOCTOR_SEARCH, /SLOT_TIMES\.map/);
-  assert.match(DOCTOR_SEARCH, /useState\("09:00"\)/);
-  assert.doesNotMatch(DOCTOR_SEARCH, /TIME_SLOT_OPTIONS|time-slot-selector-banner/);
-  assert.match(DOCTOR_SEARCH, /length: 11[\s\S]*length: 3/);
-  assert.doesNotMatch(DOCTOR_SEARCH, /guest-session-results/);
-  assert.doesNotMatch(DOCTOR_SEARCH, /Search sessions/);
-  assert.match(
-    CSS,
-    /\.guest-doctor-search__actions\s*\{[^}]*display: grid;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*width: 100%;/
-  );
-  assert.match(
-    CSS,
-    /\.guest-doctor-search__submit,\s*\.guest-doctor-search__reset\s*\{[^}]*width: 100%;[^}]*min-width: 0;[^}]*box-sizing: border-box;/
-  );
-  assert.match(
-    CSS,
-    /@media \(max-width: 620px\) \{[\s\S]*?\.guest-doctor-search__actions\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/
-  );
+test("the public doctor directory reads the published roster and specialisations", () => {
+  assert.match(PAGE, /import DoctorDirectory from "@\/components\/doctors\/doctor-directory"/);
+  assert.match(PAGE, /<DoctorDirectory \/>/);
+  assert.match(DIRECTORY, /apiRequest<unknown>\("public\/doctors", \{ signal: controller\.signal \}\)/);
+  assert.match(DIRECTORY, /apiRequest<unknown>\("specialisations", \{/);
+  assert.doesNotMatch(DIRECTORY, /apiRequest<unknown>\("sessions"/);
+  assert.doesNotMatch(DIRECTORY, /sessions\/available-doctors/);
+  assert.doesNotMatch(DIRECTORY, /\/api\/auth\/login/);
 });
 
-test("doctor profiles remain visible when no one is bookable for a selected slot", () => {
-  assert.match(DOCTOR_SEARCH, /typeof item\.doctorId !== "string"/);
-  assert.match(DOCTOR_SEARCH, /doctorById\.get\(session\.doctorId\)/);
+test("the directory refreshes live queue data every 15 seconds while visible", () => {
+  assert.match(DIRECTORY, /window\.setInterval\([\s\S]*?15_000\)/);
+  assert.match(DIRECTORY, /document\.visibilityState === "visible"/);
+  assert.match(DIRECTORY, /requestRef\.current\?\.abort\(\)/);
+  assert.match(DIRECTORY, /signal: controller\.signal/);
+  assert.match(DIRECTORY, /mountedRef\.current/);
+});
+
+test("guests and signed-in patients get the legacy directory actions", () => {
+  assert.match(DIRECTORY, /fetch\("\/api\/auth\/me"/);
+  assert.match(DIRECTORY, /hasSessionHint\(\)/);
+  assert.match(DIRECTORY, /Log in to book/);
+  assert.match(DIRECTORY, /Register/);
+  assert.match(DIRECTORY, /Book a session/);
+  assert.match(DIRECTORY, /\/appointments\?doctorId=\$\{encodeURIComponent\(/);
+  assert.match(DIRECTORY, /doctor\.doctorId/);
+  assert.doesNotMatch(DIRECTORY, /doctor-search|DoctorSearch/);
+});
+
+test("doctor cards show the legacy identity, facts, and queue fields", () => {
+  assert.match(DIRECTORY, /doctorName/);
+  assert.match(DIRECTORY, /specialisation/);
+  assert.match(DIRECTORY, /<dt>Room<\/dt>/);
+  assert.match(DIRECTORY, /<dt>Consultation fee<\/dt>/);
+  assert.match(DIRECTORY, /<dt>Clinic hours<\/dt>/);
+  assert.match(DIRECTORY, /<dt>Attending<\/dt>/);
+  assert.match(DIRECTORY, /<span>Now serving<\/span>/);
+  assert.match(DIRECTORY, /<span>Next number<\/span>/);
+  assert.match(DIRECTORY, /<span>Spots left<\/span>/);
+  assert.match(DIRECTORY, /remainingAppointments/);
+  assert.match(DIRECTORY, /Allocated per session/);
+  assert.match(DIRECTORY, /07:00–11:00 or 13:00–15:00 · 5 min per patient/);
+  assert.match(DIRECTORY, /Next session/);
+});
+
+test("status badges and attending labels follow the hospital queues", () => {
+  assert.match(DIRECTORY, /if \(!doctor\.available\) return \["Unavailable", "red"\]/);
+  assert.match(DIRECTORY, /sessionStatus === "IN_PROGRESS"\) return \["Attending now", "green"\]/);
+  assert.match(DIRECTORY, /sessionStatus === "OPEN"\) return \["Accepting bookings", "blue"\]/);
+  assert.match(DIRECTORY, /sessionStatus === "SCHEDULED"\) return \["Scheduled today", "blue"\]/);
+  assert.match(DIRECTORY, /return \["Available", "green"\]/);
+  assert.match(DIRECTORY, /"Not attending right now"/);
+  assert.match(DIRECTORY, /`\$\{mode\} · in consultation`/);
+  assert.match(DIRECTORY, /`\$\{mode\} · ready for patients`/);
+  assert.match(DIRECTORY, /`\$\{mode\} · scheduled`/);
+});
+
+test("filters match the legacy name, specialisation, availability, and type controls", () => {
+  assert.match(DIRECTORY, /Doctor name/);
+  assert.match(DIRECTORY, /placeholder="e\.g\. Perera"/);
+  assert.match(DIRECTORY, /All specialisations/);
+  assert.match(DIRECTORY, /All doctors/);
+  assert.match(DIRECTORY, /Available now/);
+  assert.match(DIRECTORY, /Unavailable/);
+  assert.match(DIRECTORY, /All types/);
+  assert.match(DIRECTORY, /<option value="ONLINE">Online<\/option>/);
+  assert.match(DIRECTORY, /<option value="PHYSICAL">Physical<\/option>/);
+  assert.match(DIRECTORY, /Search doctors/);
+  assert.match(DIRECTORY, /appliedFilters\.doctor/);
+  assert.match(DIRECTORY, /appliedFilters\.specialisationId/);
+  assert.match(DIRECTORY, /appliedFilters\.availability/);
+  assert.match(DIRECTORY, /appliedFilters\.consultationType/);
+  assert.doesNotMatch(DIRECTORY, /type="date"/);
+  assert.doesNotMatch(DIRECTORY, /type="time"/);
+  assert.doesNotMatch(DIRECTORY, /session-availability|availability search/i);
+});
+
+test("the directory paginates twenty doctors per page", () => {
+  assert.match(DIRECTORY, /const PAGE_SIZE = 20;/);
   assert.match(
-    DOCTOR_SEARCH,
-    /if \(appliedFilters\.availability === "UNAVAILABLE"\) \{\s*return !hasBookableSession;\s*\}\s*return true;/
+    DIRECTORY,
+    /filteredDoctors\.slice\([\s\S]*?\(currentPage - 1\) \* PAGE_SIZE,[\s\S]*?currentPage \* PAGE_SIZE/
   );
-  assert.match(DOCTOR_SEARCH, /No bookable sessions match this date, time, and consultation type/);
-  assert.match(DOCTOR_SEARCH, /doctor\?\.available === true/);
-  assert.match(DOCTOR_SEARCH, /if \(appliedFilters\.availability === "AVAILABLE"\)/);
-  assert.match(
-    DOCTOR_SEARCH,
-    /<header className="guest-doctor-card__header">[\s\S]*?<h3>\{doctor\.fullName\}<\/h3>/
-  );
-  assert.match(DOCTOR_SEARCH, /className="guest-doctor-card__body"/);
-  assert.match(DOCTOR_SEARCH, /guest-doctor-card__avatar/);
-  assert.match(CSS, /\.guest-doctor-card__header\s*\{[\s\S]*?background: linear-gradient/);
-  assert.match(CSS, /\.guest-doctor-card:hover/);
+  assert.match(DIRECTORY, /Page \{currentPage\} of \{totalPages\}/);
+  assert.match(DIRECTORY, /aria-current=\{pageNumber === currentPage \? "page" : undefined\}/);
+  assert.match(DIRECTORY, /Previous/);
+  assert.match(DIRECTORY, /Next/);
+  assert.match(DIRECTORY, /Loaded \$\{filteredDoctors\.length\}/);
+  assert.match(DIRECTORY, /No data — No doctors match these filters/);
+  assert.match(DIRECTORY, /No data — No doctors are published yet/);
+});
+
+test("the legacy directory styles are scoped and the browse form spans five columns", () => {
+  assert.match(CSS, /\.hospital-directory__welcome\s*\{[\s\S]*?linear-gradient\(115deg/);
   assert.match(
     CSS,
-    /\.guest-doctor-grid\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/
+    /\.hospital-directory__welcome-action\s*\{[\s\S]*?min-height: 3\.25rem/
   );
   assert.match(
     CSS,
-    /@media \(max-width: 620px\) \{[\s\S]*?\.guest-doctor-grid\s*\{\s*grid-template-columns: minmax\(0, 1fr\);/
+    /@media \(min-width: 1024px\) \{[\s\S]*?\.hospital-directory__filters\s*\{[\s\S]*?grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/
   );
-});
-
-test("doctor cards show upcoming availability from real sessions and use a wider workspace", () => {
-  assert.match(DOCTOR_SEARCH, /const bookableSessions = upcoming\.filter/);
-  assert.match(DOCTOR_SEARCH, /Available session times/);
-  assert.match(DOCTOR_SEARCH, /formatSessionDate\(session\.sessionDate\)/);
-  assert.match(DOCTOR_SEARCH, /formatTime\(session\.startTime\)/);
-  assert.match(DOCTOR_SEARCH, /formatTime\(session\.endTime\)/);
-  assert.match(DOCTOR_SEARCH, /bookableSessions\.slice\(0, 3\)/);
-  assert.match(DOCTOR_SEARCH, /isBookable\(session, doctor\)/);
-  assert.match(DOCTOR_SEARCH, /<dt>Upcoming sessions<\/dt>/);
-  assert.match(DOCTOR_SEARCH, /<dt>Location<\/dt>/);
-  assert.match(DOCTOR_SEARCH, /<dt>Appointments left<\/dt>/);
-  assert.match(DOCTOR_SEARCH, /<dt>Next matching session<\/dt>/);
-  assert.match(DOCTOR_SEARCH, /session\.remainingAppointments \?\? 0/);
-  assert.match(DOCTOR_SEARCH, /item\.doctorId/);
-  assert.match(DOCTOR_SEARCH, /item\.consultationFee/);
-  assert.match(DOCTOR_SEARCH, /item\.roomNumber/);
-  const workspaceCss = readFileSync(
-    new URL("../src/components/common/workspace.module.css", import.meta.url),
-    "utf8"
+  assert.match(
+    CSS,
+    /@media \(min-width: 768px\) \{[\s\S]*?\.hospital-directory__grid\s*\{[\s\S]*?repeat\(2, minmax\(0, 1fr\)\)/
   );
-  assert.match(workspaceCss, /\.patientContent\s*\{[^}]*width: min\(1500px, 100%\)/);
-});
-
-test("doctor search queries public sessions with the backend date and type contract", () => {
-  assert.match(DOCTOR_SEARCH, /sessions\?\$\{query\}/);
-  assert.match(DOCTOR_SEARCH, /query\.set\("consultationType", typeFilter\)/);
-  assert.match(DOCTOR_SEARCH, /overlapsSelectedSlot\(session, timeSlotFilter\)/);
-  assert.doesNotMatch(DOCTOR_SEARCH, /sessions\/available-doctors\?\$\{query\}/);
-  assert.match(DOCTOR_SEARCH, /sessionStart < slotStart \+ 30 && sessionEnd > slotStart/);
-  assert.match(DOCTOR_SEARCH, /isValidDateKey\(searchDate\)/);
-  assert.match(DOCTOR_SEARCH, /cause\.status === 401 \|\| cause\.status === 403/);
-  assert.match(DOCTOR_SEARCH, /cause\.status >= 500/);
-  assert.match(DOCTOR_SEARCH, /cause\.status === 400 \|\| cause\.status === 422/);
-  assert.match(DOCTOR_SEARCH, /A network error prevented the availability check/);
-  assert.match(DOCTOR_SEARCH, /The hospital returned an invalid availability response/);
-  assert.match(DOCTOR_SEARCH, /No bookable sessions match this date, time, and consultation type/);
-  assert.match(DOCTOR_SEARCH, /doctor\?\.available === true/);
-});
-
-test("preferred-slot booking is gated to login and checks the requested doctor", () => {
-  assert.match(DOCTOR_SEARCH, /fetch\("\/api\/auth\/me"/);
-  assert.match(DOCTOR_SEARCH, /dashboardByRole\[viewerRole\]/);
-  assert.match(DOCTOR_SEARCH, /\/login\?returnTo=%2Fappointments/);
-  assert.match(DOCTOR_SEARCH, /href=\{welcomeHref\}/);
-  assert.match(DOCTOR_SEARCH, /isBookable\(session, doctor\)/);
-  assert.match(DOCTOR_SEARCH, /availableDoctorIds\?\.includes\(doctor\.id\)/);
-  assert.match(DOCTOR_SEARCH, /preferredSlotHref/);
-  assert.match(DOCTOR_SEARCH, /Choose a time/);
-  assert.match(DOCTOR_SEARCH, /"UNAVAILABLE"/);
-  assert.match(DOCTOR_SEARCH, /"SELECT DATE AND TIME"/);
-  assert.match(CSS, /\.guest-welcome__action \{[\s\S]*?border: 1px solid #fff/);
+  assert.match(
+    CSS,
+    /@media \(min-width: 1280px\) \{[\s\S]*?\.hospital-directory__grid\s*\{[\s\S]*?repeat\(3, minmax\(0, 1fr\)\)/
+  );
+  assert.match(CSS, /\.hospital-directory__badge--blue/);
+  assert.match(CSS, /\.hospital-directory__badge--green/);
+  assert.match(CSS, /\.hospital-directory__badge--red/);
 });
 
 test("the branded footer is shared by public and signed-in workspaces", () => {
