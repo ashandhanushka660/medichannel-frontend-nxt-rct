@@ -87,27 +87,60 @@ export default function Pagination({
 
   if (onChange) {
     if (resolvedTotalPages <= 1) return null;
+    const currentPage = Math.min(Math.max(page, 1), resolvedTotalPages);
+    const firstItem = totalElements > 0
+      ? (currentPage - 1) * pageSize + 1
+      : null;
+    const lastItem = totalElements > 0
+      ? Math.min(currentPage * pageSize, totalElements)
+      : null;
     return (
       <nav
         className="pagination"
-        aria-label="Pagination"
+        aria-label={`${label} pagination`}
       >
         <button
           type="button"
           className="secondary-button pagination__button"
-          disabled={page <= 1}
-          onClick={() => onChange(Math.max(1, page - 1))}
+          disabled={currentPage <= 1}
+          onClick={() => onChange(Math.max(1, currentPage - 1))}
         >
           Previous
         </button>
-        <span className="pagination__status">
-          Page {page} of {resolvedTotalPages}
-        </span>
+        {firstItem !== null && lastItem !== null && (
+          <span className="pagination__status">
+            Showing {firstItem}–{lastItem} of {totalElements}
+          </span>
+        )}
+        <div className="pagination__pages">
+          {pageTokens(currentPage - 1, resolvedTotalPages).map((token) =>
+            typeof token === "number" ? (
+              <button
+                key={token}
+                type="button"
+                className={`pagination__number${
+                  token + 1 === currentPage ? " is-current" : ""
+                }`}
+                aria-current={token + 1 === currentPage ? "page" : undefined}
+                aria-label={`Go to page ${token + 1}`}
+                onClick={() => onChange(token + 1)}
+              >
+                {token + 1}
+              </button>
+            ) : (
+              <span key={token} className="pagination__ellipsis" aria-hidden="true">
+                …
+              </span>
+            )
+          )}
+        </div>
         <button
           type="button"
           className="secondary-button pagination__button"
-          disabled={page >= resolvedTotalPages}
-          onClick={() => onChange(Math.min(resolvedTotalPages, page + 1))}
+          disabled={currentPage >= resolvedTotalPages}
+          onClick={() =>
+            onChange(Math.min(resolvedTotalPages, currentPage + 1))
+          }
         >
           Next
         </button>

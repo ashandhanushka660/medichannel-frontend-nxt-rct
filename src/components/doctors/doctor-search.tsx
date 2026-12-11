@@ -240,6 +240,7 @@ export default function DoctorSearch() {
   const [timeSlotFilter, setTimeSlotFilter] = useState("09:00");
   const [availabilityFilter, setAvailabilityFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("PHYSICAL");
+  const [selectedAvailableDoctorId, setSelectedAvailableDoctorId] = useState("");
   const [appliedFilters, setAppliedFilters] = useState<SearchFilters>({
     doctor: "",
     specialisation: "",
@@ -522,6 +523,7 @@ export default function DoctorSearch() {
 
   function invalidateAvailabilitySearch() {
     setAvailableDoctorIds(null);
+    setSelectedAvailableDoctorId("");
   }
 
   async function applySearch() {
@@ -551,6 +553,7 @@ export default function DoctorSearch() {
         Array<{ doctorId: string }>
       >(`sessions/available-doctors?${query}`);
       setAvailableDoctorIds(results.map((doctor) => doctor.doctorId));
+      setSelectedAvailableDoctorId("");
     } catch (cause) {
       setAvailableDoctorIds([]);
       setError(
@@ -571,6 +574,7 @@ export default function DoctorSearch() {
     setAvailabilityFilter("");
     setTypeFilter("PHYSICAL");
     setAvailableDoctorIds(null);
+    setSelectedAvailableDoctorId("");
     setAppliedFilters({
       doctor: "",
       specialisation: "",
@@ -753,6 +757,13 @@ export default function DoctorSearch() {
         </p>
       )}
 
+      {availableDoctorIds !== null && availableDoctorIds.length > 0 && (
+        <p className="guest-doctor-search__result-summary" role="status">
+          <strong>{availableDoctorIds.length} doctors</strong> match this
+          availability check. Select one doctor below to continue.
+        </p>
+      )}
+
       {!loading &&
         !error &&
         availableDoctorIds !== null &&
@@ -783,8 +794,22 @@ export default function DoctorSearch() {
         )}
         <div className="guest-doctor-grid">
           {doctorPage.pageItems.map((doctor) => {
-            const upcoming = doctorSessions.get(doctor.id);
-            const nextSession = upcoming?.[0];
+            const upcoming = doctorSessions.get(doctor.id) ?? [];
+            const bookableSessions = upcoming.filter((session) =>
+              isBookable(session, doctor)
+            );
+            const nextSession = bookableSessions[0];
+            const appointmentsLeft = bookableSessions.reduce(
+              (total, session) => total + (session.remainingAppointments ?? 0),
+              0
+            );
+            const nextSessionLocation = nextSession
+              ? nextSession.consultationType === "ONLINE"
+                ? "Online"
+                : nextSession.roomNumber
+                  ? `Room ${nextSession.roomNumber}`
+                  : "Location not provided"
+              : "—";
             const hasBookableSession =
               availableDoctorIds?.includes(doctor.id) ?? false;
             const sessionStatus = !doctor.available
@@ -843,47 +868,92 @@ export default function DoctorSearch() {
                     </div>
                     <div>
                       <dt>Upcoming sessions</dt>
-                      <dd>{upcoming?.length ?? 0}</dd>
+                      <dd>{bookableSessions.length}</dd>
                     </div>
                     <div>
                       <dt>Location</dt>
-                      <dd>
-                        {!nextSession
-                          ? "Not scheduled"
-                          : nextSession.consultationType === "ONLINE"
-                            ? "Online"
-                            : nextSession.roomNumber ?? "Room not assigned"}
-                      </dd>
+                      <dd>{nextSessionLocation}</dd>
                     </div>
                     <div>
                       <dt>Appointments left</dt>
-                      <dd>{nextSession?.remainingAppointments ?? "—"}</dd>
+                      <dd>{appointmentsLeft}</dd>
                     </div>
                     <div>
                       <dt>Next matching session</dt>
                       <dd>
                         {nextSession
                           ? `${formatSessionDate(nextSession.sessionDate)} · ${formatTime(nextSession.startTime)}`
-                          : "No open session"}
+                          : "No bookable session"}
                       </dd>
                     </div>
                   </dl>
-                  {hasBookableSession || availableDoctorIds === null ? (
+                  {bookableSessions.length > 0 && (
+                    <div className="guest-doctor-card__availability">
+                      <h4>Available session times</h4>
+                      <ul>
+                        {bookableSessions.slice(0, 3).map((session) => (
+                          <li key={session.sessionId}>
+                            <span>
+                              {formatSessionDate(session.sessionDate)}
+                            </span>
+                            <strong>
+                              {formatTime(session.startTime)}
+                              {session.endTime
+                                ? `–${formatTime(session.endTime)}`
+                                : ""}
+                            </strong>
+                            <span>
+                              {session.consultationType === "ONLINE"
+                                ? "Online"
+                                : session.roomNumber
+                                  ? `Room ${session.roomNumber}`
+                                  : "In person"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {bookableSessions.length > 3 && (
+                        <p>
+                          +{bookableSessions.length - 3} more upcoming sessions
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {!nextSession && availableDoctorIds === null && (
+                    <p className="guest-doctor-card__no-session">
+                      No upcoming sessions published. You can still check
+                      another date.
+                    </p>
+                  )}
+                  {availableDoctorIds === null ? (
                     <Link
                       className="guest-doctor-card__action"
-                      href={
-                        isGuest
-                          ? `/login?returnTo=${encodeURIComponent(bookingHref)}`
-                          : bookingHref
-                      }
+                      href={isGuest
+                        ? `/login?returnTo=${encodeURIComponent(bookingHref)}`
+                        : bookingHref}
                     >
-                      {availableDoctorIds === null
-                        ? "Choose a time"
-                        : "Book this time"}
+                      Choose a time
                     </Link>
+                  ) : hasBookableSession ? (
+                    <label className="guest-doctor-card__select">
+                      <input
+                        type="radio"
+                        name="available-doctor"
+                        value={doctor.id}
+                        checked={selectedAvailableDoctorId === doctor.id}
+                        onChange={() =>
+                          setSelectedAvailableDoctorId(doctor.id)
+                        }
+                      />
+                      <span>
+                        {selectedAvailableDoctorId === doctor.id
+                          ? "Selected doctor"
+                          : "Select this doctor"}
+                      </span>
+                    </label>
                   ) : (
-                    <span className="guest-doctor-card__action guest-doctor-card__action--muted">
-                      Not available at selected time
+                    <span className="guest-doctor-card__unavailable">
+                      Not available for this time
                     </span>
                   )}
                 </div>
@@ -891,8 +961,41 @@ export default function DoctorSearch() {
             );
           })}
         </div>
+        {availableDoctorIds !== null && (
+          <div className="guest-doctor-list__selection">
+            <p>
+              {selectedAvailableDoctorId
+                ? `Doctor selected: ${doctorById.get(selectedAvailableDoctorId)?.fullName ?? "Selected doctor"}`
+                : "Choose an available doctor to continue."}
+            </p>
+            {selectedAvailableDoctorId && (
+              <Link
+                className="guest-doctor-list__continue"
+                href={isGuest
+                  ? `/login?returnTo=${encodeURIComponent(
+                      `/appointments?${new URLSearchParams({
+                        date: appliedFilters.date || today,
+                        startTime: appliedFilters.timeSlot,
+                        consultationType: appliedFilters.consultationType,
+                        doctorId: selectedAvailableDoctorId,
+                      })}`
+                    )}`
+                  : `/appointments?${new URLSearchParams({
+                      date: appliedFilters.date || today,
+                      startTime: appliedFilters.timeSlot,
+                      consultationType: appliedFilters.consultationType,
+                      doctorId: selectedAvailableDoctorId,
+                    })}`}
+              >
+                Continue with selected doctor
+              </Link>
+            )}
+          </div>
+        )}
         <Pagination
           page={doctorPage.page}
+          pageSize={doctorPage.pageSize}
+          totalElements={doctorPage.total}
           totalPages={doctorPage.totalPages}
           onChange={doctorPage.setPage}
         />

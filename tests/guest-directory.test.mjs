@@ -63,6 +63,26 @@ test("doctor profiles remain visible when no one is bookable for a selected slot
   );
 });
 
+test("doctor cards show upcoming availability from real sessions and use a wider workspace", () => {
+  assert.match(DOCTOR_SEARCH, /const bookableSessions = upcoming\.filter/);
+  assert.match(DOCTOR_SEARCH, /Available session times/);
+  assert.match(DOCTOR_SEARCH, /formatSessionDate\(session\.sessionDate\)/);
+  assert.match(DOCTOR_SEARCH, /formatTime\(session\.startTime\)/);
+  assert.match(DOCTOR_SEARCH, /formatTime\(session\.endTime\)/);
+  assert.match(DOCTOR_SEARCH, /bookableSessions\.slice\(0, 3\)/);
+  assert.match(DOCTOR_SEARCH, /isBookable\(session, doctor\)/);
+  assert.match(DOCTOR_SEARCH, /<dt>Upcoming sessions<\/dt>/);
+  assert.match(DOCTOR_SEARCH, /<dt>Location<\/dt>/);
+  assert.match(DOCTOR_SEARCH, /<dt>Appointments left<\/dt>/);
+  assert.match(DOCTOR_SEARCH, /<dt>Next matching session<\/dt>/);
+  assert.match(DOCTOR_SEARCH, /session\.remainingAppointments \?\? 0/);
+  const workspaceCss = readFileSync(
+    new URL("../src/components/common/workspace.module.css", import.meta.url),
+    "utf8"
+  );
+  assert.match(workspaceCss, /\.patientContent\s*\{[^}]*width: min\(1500px, 100%\)/);
+});
+
 test("preferred-slot booking is gated to login and checks the requested doctor", () => {
   assert.match(DOCTOR_SEARCH, /fetch\("\/api\/auth\/me"/);
   assert.match(DOCTOR_SEARCH, /dashboardByRole\[viewerRole\]/);
