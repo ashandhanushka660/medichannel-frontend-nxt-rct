@@ -34,6 +34,14 @@ test("guest doctor directory checks exact time availability across the roster", 
   assert.match(DOCTOR_SEARCH, /length: 11[\s\S]*length: 3/);
   assert.doesNotMatch(DOCTOR_SEARCH, /guest-session-results/);
   assert.doesNotMatch(DOCTOR_SEARCH, /Search sessions/);
+  assert.match(
+    CSS,
+    /\.guest-doctor-search__actions\s*\{[^}]*justify-content: space-between/
+  );
+  assert.match(
+    CSS,
+    /@media \(max-width: 620px\) \{[\s\S]*?\.guest-doctor-search__actions\s*\{[^}]*justify-content: flex-start/
+  );
 });
 
 test("doctor profiles remain visible when no one is bookable for a selected slot", () => {

@@ -119,6 +119,17 @@ test("manager reports use the date-range report API and render database results"
   assert.match(REPORTS, /Doctor ratings/);
   assert.match(REPORTS, /No-show rate/);
   assert.match(REPORTS, /The start date must be on or before the end date/);
+  assert.match(REPORTS, /reports\.module\.css/);
+  assert.match(REPORTS, /className=\{styles\.metrics\}/);
+  assert.match(REPORTS, /className=\{styles\.rangeForm\}/);
+});
+
+test("manager doctor directory has summary cards and a responsive styled roster", () => {
+  assert.match(DOCTORS, /doctors\.module\.css/);
+  assert.match(DOCTORS, /Total doctors/);
+  assert.match(DOCTORS, /Specialisations/);
+  assert.match(DOCTORS, /className=\{styles\.doctorTable\}/);
+  assert.match(DOCTORS, /styles\.availability/);
 });
 
 test("manager reception supports live appointments, payments, arrival, and walk-ins", () => {
