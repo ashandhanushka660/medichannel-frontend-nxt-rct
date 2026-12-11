@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
 import Workspace from "@/components/common/workspace";
 import { apiRequest } from "@/lib/api";
+import styles from "./doctors.module.css";
 
 type Doctor = {
   doctorId: string;
@@ -301,46 +302,58 @@ export default function ManagerDoctors() {
       title="Manage Doctors"
       description="Maintain doctor profiles, specialisations, and physical consultation rooms, including each doctor's public biography."
     >
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm text-slate-500">
+      <div className={styles.page}>
+        <div className={styles.toolbar}>
+          <div className={styles.helper}>
             Doctor accounts are created by an administrator; managers maintain their professional profiles and availability.
           </div>
-          <button type="button" className="secondary-button" onClick={reload}>
+          <button type="button" className={`secondary-button ${styles.refresh}`} onClick={reload}>
             Refresh management data
           </button>
         </div>
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+          <p role="alert" className={styles.error}>
             {error}
           </p>
         )}
         {success && (
-          <p role="status" className="rounded-lg bg-green-50 p-4 text-sm text-green-800">
+          <p role="status" className={styles.success}>
             {success}
           </p>
         )}
         {loading && (
-          <p className="card text-slate-500">
+          <div className={styles.loading}>
             <LoadingIndicator label="Loading doctor and facility data..." />
-          </p>
+          </div>
         )}
 
         {!loading && !error && (
           <>
-            <section className="card">
-              <h2 className="text-lg font-bold">Doctor profiles</h2>
+            <section className={styles.section}>
+              <div className={styles.sectionHeading}>
+                <div>
+                  <span className={styles.eyebrow}>Clinical team</span>
+                  <h2>Doctor profiles</h2>
+                </div>
+                <span className={styles.sectionCount}>{doctors.length} profiles</span>
+              </div>
+              <div className={styles.summaryGrid}>
+                <div><span>Total doctors</span><strong>{doctors.length}</strong></div>
+                <div><span>Available</span><strong>{doctors.filter((doctor) => doctor.available).length}</strong></div>
+                <div><span>Specialisations</span><strong>{specialisations.length}</strong></div>
+                <div><span>Consultation rooms</span><strong>{rooms.length}</strong></div>
+              </div>
               <DataStatus
                 count={doctors.length}
                 noun="doctors"
-                className="mt-3 text-sm text-slate-500"
+                className={styles.dataStatus}
                 emptyMessage="No doctor profiles were returned by the API."
               />
               {doctors.length > 0 && (
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                <div className={styles.tableWrap}>
+                  <table className={styles.doctorTable}>
                     <thead>
-                      <tr className="border-b text-xs uppercase text-slate-500">
+                      <tr>
                         <th className="py-2 pr-3">Doctor</th>
                         <th className="py-2 pr-3">SLMC registration</th>
                         <th className="py-2 pr-3">Specialisation</th>
@@ -351,27 +364,40 @@ export default function ManagerDoctors() {
                     </thead>
                     <tbody>
                       {doctors.map((doctor) => (
-                        <tr className="border-b last:border-0" key={doctor.doctorId}>
-                          <td className="py-3 pr-3 font-semibold">
-                            Dr. {doctor.firstName} {doctor.lastName}
+                        <tr key={doctor.doctorId}>
+                          <td className={styles.doctorName}>
+                            <span className={styles.avatar} aria-hidden="true">
+                              {[doctor.firstName, doctor.lastName]
+                                .filter(Boolean)
+                                .map((name) => name[0])
+                                .join("")
+                                .toUpperCase()}
+                            </span>
+                            <span>
+                              <strong>Dr. {doctor.firstName} {doctor.lastName}</strong>
                             {doctor.biography && (
-                              <span className="block max-w-sm truncate text-xs font-normal text-slate-500" title={doctor.biography}>
+                              <span className={styles.biography} title={doctor.biography}>
                                 {doctor.biography}
                               </span>
                             )}
+                            </span>
                           </td>
-                          <td className="py-3 pr-3">{doctor.registrationNumber || "Unavailable via profile API"}</td>
-                          <td className="py-3 pr-3">{doctor.specialisation}</td>
-                          <td className="py-3 pr-3">LKR {Number(doctor.consultationFee).toFixed(2)}</td>
-                          <td className="py-3 pr-3">{doctor.available ? "Available" : "Unavailable"}</td>
-                          <td className="py-3">
-                            <div className="flex flex-wrap gap-2">
-                              <button type="button" className="secondary-button px-2 py-1 text-xs" disabled={!doctor.fullProfile} title={!doctor.fullProfile ? "The API only exposes this unavailable doctor's public directory details." : undefined} onClick={() => editDoctor(doctor)}>
+                          <td>{doctor.registrationNumber || "Unavailable via profile API"}</td>
+                          <td><span className={styles.specialisation}>{doctor.specialisation}</span></td>
+                          <td className={styles.fee}>LKR {Number(doctor.consultationFee).toFixed(2)}</td>
+                          <td>
+                            <span className={`${styles.availability} ${doctor.available ? styles.available : styles.unavailable}`}>
+                              <i aria-hidden="true" />{doctor.available ? "Available" : "Unavailable"}
+                            </span>
+                          </td>
+                          <td>
+                            <div className={styles.actions}>
+                              <button type="button" className={`secondary-button ${styles.actionButton}`} disabled={!doctor.fullProfile} title={!doctor.fullProfile ? "The API only exposes this unavailable doctor's public directory details." : undefined} onClick={() => editDoctor(doctor)}>
                                 Edit profile
                               </button>
                               <button
                                 type="button"
-                                className="secondary-button px-2 py-1 text-xs"
+                                className={`secondary-button ${styles.actionButton}`}
                                 disabled={actionKey === `doctor-${doctor.doctorId}`}
                                 onClick={() => void toggleDoctorAvailability(doctor)}
                               >
@@ -388,8 +414,10 @@ export default function ManagerDoctors() {
             </section>
 
             {selectedDoctorId && (
-              <section className="card">
-                <h2 className="text-lg font-bold">Update doctor profile</h2>
+              <section className={`${styles.section} ${styles.editor}`}>
+                <div className={styles.sectionHeading}>
+                  <div><span className={styles.eyebrow}>Profile settings</span><h2>Update doctor profile</h2></div>
+                </div>
                 <form onSubmit={saveDoctor} className="mt-4 grid gap-4 md:grid-cols-2">
                   <label className="text-sm font-medium">
                     First name
@@ -439,8 +467,8 @@ export default function ManagerDoctors() {
             )}
 
             <section className="grid gap-6 xl:grid-cols-2">
-              <div className="card">
-                <h2 className="text-lg font-bold">Specialisations</h2>
+              <div className={styles.section}>
+                <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>Clinical taxonomy</span><h2>Specialisations</h2></div></div>
                 <p className="mt-1 text-xs text-slate-500">
                   The current list endpoint returns active specialisations only; deactivation is not exposed here because inactive items cannot be reloaded for reactivation.
                 </p>
@@ -476,8 +504,8 @@ export default function ManagerDoctors() {
                 </ul>
               </div>
 
-              <div className="card">
-                <h2 className="text-lg font-bold">Consultation rooms</h2>
+              <div className={styles.section}>
+                <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>Facilities</span><h2>Consultation rooms</h2></div></div>
                 <form onSubmit={saveRoom} className="mt-4 grid gap-3 sm:grid-cols-2">
                   <label className="text-sm font-medium">
                     Room number

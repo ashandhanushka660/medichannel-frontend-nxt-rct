@@ -5,6 +5,7 @@ import StatCard from "@/components/common/stat-card";
 import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
 import Workspace from "@/components/common/workspace";
 import { apiRequest } from "@/lib/api";
+import styles from "./reports.module.css";
 
 type ReportOverview = {
   from: string;
@@ -150,85 +151,99 @@ export default function ManagerReports() {
       title="Reports"
       description="Review appointment, revenue, capacity, and doctor performance for a selected period."
     >
-      <div className="space-y-6">
-        <form onSubmit={applyRange} className="card flex flex-wrap items-end gap-3">
-          <label className="grid gap-1 text-xs font-semibold uppercase text-slate-500">
-            From
+      <div className={styles.page}>
+        <form onSubmit={applyRange} className={styles.rangeForm}>
+          <div className={styles.rangeIntro}>
+            <span className={styles.eyebrow}>Reporting period</span>
+            <strong>Choose a date range</strong>
+            <span>Review hospital performance for the selected dates.</span>
+          </div>
+          <label className={styles.dateField}>
+            <span>From</span>
             <input
               type="date"
               value={from}
               onChange={(event) => setFrom(event.target.value)}
               required
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+              className={styles.dateInput}
             />
           </label>
-          <label className="grid gap-1 text-xs font-semibold uppercase text-slate-500">
-            To
+          <label className={styles.dateField}>
+            <span>To</span>
             <input
               type="date"
               value={to}
               onChange={(event) => setTo(event.target.value)}
               required
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+              className={styles.dateInput}
             />
           </label>
-          <button type="submit" className="primary-button" disabled={loading}>
+          <button type="submit" className={`primary-button ${styles.applyButton}`} disabled={loading}>
             {loading ? "Loading…" : "Apply date range"}
           </button>
         </form>
 
         {loading && (
-          <p className="card text-slate-500">
+          <div className={styles.state}>
             <LoadingIndicator label="Loading hospital reports..." />
-          </p>
+          </div>
         )}
         {error && (
-          <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">
+          <p role="alert" className={styles.error}>
             {error}
           </p>
         )}
 
         {!loading && !error && report && (
           <>
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <StatCard title="Appointments" value={formatNumber(report.totalAppointments)} />
+            <section className={styles.metrics} aria-label="Report summary">
+              <StatCard title="Appointments" value={formatNumber(report.totalAppointments)} className={styles.metricCard} />
               <StatCard
                 title="Physical / online"
                 value={`${formatNumber(report.physicalAppointments)} / ${formatNumber(report.onlineAppointments)}`}
+                className={styles.metricCard}
               />
-              <StatCard title="No-show rate" value={formatPercent(report.noShowRate)} />
-              <StatCard title="Revenue" value={formatMoney(report.revenueLkr)} />
-              <StatCard title="Completed" value={formatNumber(report.completedAppointments)} />
-              <StatCard title="Cancelled" value={formatNumber(report.cancelledAppointments)} />
-              <StatCard title="Unpaid amount" value={formatMoney(report.unpaidAmountLkr)} />
-              <StatCard title="Session occupancy" value={formatPercent(report.occupancyRate)} />
+              <StatCard title="No-show rate" value={formatPercent(report.noShowRate)} className={styles.metricCard} />
+              <StatCard title="Revenue" value={formatMoney(report.revenueLkr)} className={`${styles.metricCard} ${styles.metricHighlight}`} />
+              <StatCard title="Completed" value={formatNumber(report.completedAppointments)} className={styles.metricCard} />
+              <StatCard title="Cancelled" value={formatNumber(report.cancelledAppointments)} className={styles.metricCard} />
+              <StatCard title="Unpaid amount" value={formatMoney(report.unpaidAmountLkr)} className={styles.metricCard} />
+              <StatCard title="Session occupancy" value={formatPercent(report.occupancyRate)} className={styles.metricCard} />
             </section>
 
-            <section className="card">
-              <h2 className="text-lg font-bold">Appointments per day</h2>
-              <p className="mt-1 text-xs text-slate-500">
+            <section className={styles.panel}>
+              <div className={styles.panelHeading}>
+                <div>
+                  <span className={styles.eyebrow}>Daily activity</span>
+                  <h2>Appointments per day</h2>
+                  <p>
                 {report.from} – {report.to}
-              </p>
+                  </p>
+                </div>
+                <span className={styles.panelBadge}>
+                  {report.appointmentsPerDay.length} days
+                </span>
+              </div>
               <DataStatus
                 count={report.appointmentsPerDay.length}
                 noun="days"
-                className="mt-4 text-sm text-slate-500"
+                className={styles.dataStatus}
                 emptyMessage="No appointment activity in this date range."
               />
               {report.appointmentsPerDay.length > 0 && (
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                <div className={styles.tableWrap}>
+                  <table className={styles.table}>
                     <thead>
-                      <tr className="border-b text-xs uppercase text-slate-500">
+                      <tr>
                         <th className="py-2 pr-4">Date</th>
                         <th className="py-2 text-right">Appointments</th>
                       </tr>
                     </thead>
                     <tbody>
                       {report.appointmentsPerDay.map((day) => (
-                        <tr className="border-b last:border-0" key={day.date}>
-                          <td className="py-3 pr-4">{day.date}</td>
-                          <td className="py-3 text-right">{formatNumber(day.appointments)}</td>
+                        <tr key={day.date}>
+                          <td>{day.date}</td>
+                          <td className={styles.numeric}>{formatNumber(day.appointments)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -237,20 +252,23 @@ export default function ManagerReports() {
               )}
             </section>
 
-            <section className="grid gap-6 xl:grid-cols-2">
-              <div className="card">
-                <h2 className="text-lg font-bold">Top doctors by appointments</h2>
+            <section className={styles.detailGrid}>
+              <div className={styles.panel}>
+                <div className={styles.panelHeading}>
+                  <div><span className={styles.eyebrow}>Doctor performance</span><h2>Top doctors by appointments</h2></div>
+                  <span className={styles.panelBadge}>{report.topDoctors.length} doctors</span>
+                </div>
                 <DataStatus
                   count={report.topDoctors.length}
                   noun="doctors"
-                  className="mt-4 text-sm text-slate-500"
+                  className={styles.dataStatus}
                   emptyMessage="No doctor performance data is available for this period."
                 />
                 {report.topDoctors.length > 0 && (
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-left text-sm">
+                  <div className={styles.tableWrap}>
+                    <table className={styles.table}>
                       <thead>
-                        <tr className="border-b text-xs uppercase text-slate-500">
+                        <tr>
                           <th className="py-2 pr-3">Doctor</th>
                           <th className="py-2 pr-3 text-right">Appointments</th>
                           <th className="py-2 text-right">Revenue</th>
@@ -258,10 +276,10 @@ export default function ManagerReports() {
                       </thead>
                       <tbody>
                         {report.topDoctors.map((doctor) => (
-                          <tr className="border-b last:border-0" key={doctor.doctorId}>
-                            <td className="py-3 pr-3">Dr. {doctor.doctorName}</td>
-                            <td className="py-3 pr-3 text-right">{formatNumber(doctor.appointments)}</td>
-                            <td className="py-3 text-right">{formatMoney(doctor.revenueLkr)}</td>
+                          <tr key={doctor.doctorId}>
+                            <td>Dr. {doctor.doctorName}</td>
+                            <td className={styles.numeric}>{formatNumber(doctor.appointments)}</td>
+                            <td className={styles.numeric}>{formatMoney(doctor.revenueLkr)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -270,28 +288,27 @@ export default function ManagerReports() {
                 )}
               </div>
 
-              <div className="card">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-lg font-bold">Doctor ratings</h2>
-                  <p className="text-sm text-slate-500">
+              <div className={styles.panel}>
+                <div className={styles.panelHeading}>
+                  <div><span className={styles.eyebrow}>Patient feedback</span><h2>Doctor ratings</h2></div>
+                  <p className={styles.weightedRating}>
                     Weighted average: {averageRating == null ? "—" : `${averageRating.toFixed(2)} / 5`}
                   </p>
                 </div>
                 <DataStatus
                   count={report.doctorRatings.length}
                   noun="doctors"
-                  className="mt-4 text-sm text-slate-500"
+                  className={styles.dataStatus}
                   emptyMessage="No doctor ratings are available for this period."
                 />
                 {report.doctorRatings.length > 0 && (
-                  <ul className="mt-3 divide-y">
-                    {report.doctorRatings.map((doctor) => (
-                      <li
-                        key={doctor.doctorId}
-                        className="flex flex-wrap justify-between gap-2 py-3 text-sm"
-                      >
-                        <span>Dr. {doctor.doctorName}</span>
-                        <span className="text-slate-600">
+                    <ul className={styles.ratingList}>
+                      {report.doctorRatings.map((doctor) => (
+                        <li
+                          key={doctor.doctorId}
+                        >
+                          <span>Dr. {doctor.doctorName}</span>
+                          <span className={styles.ratingValue}>
                           {doctor.averageRating.toFixed(2)} / 5 · {formatNumber(doctor.reviewCount)} reviews
                         </span>
                       </li>
