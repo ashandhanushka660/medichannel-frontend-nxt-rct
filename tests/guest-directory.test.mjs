@@ -71,6 +71,11 @@ test("doctor cards show upcoming availability from real sessions and use a wider
   assert.match(DOCTOR_SEARCH, /formatTime\(session\.endTime\)/);
   assert.match(DOCTOR_SEARCH, /bookableSessions\.slice\(0, 3\)/);
   assert.match(DOCTOR_SEARCH, /isBookable\(session, doctor\)/);
+  assert.match(DOCTOR_SEARCH, /<dt>Upcoming sessions<\/dt>/);
+  assert.match(DOCTOR_SEARCH, /<dt>Location<\/dt>/);
+  assert.match(DOCTOR_SEARCH, /<dt>Appointments left<\/dt>/);
+  assert.match(DOCTOR_SEARCH, /<dt>Next matching session<\/dt>/);
+  assert.match(DOCTOR_SEARCH, /session\.remainingAppointments \?\? 0/);
   const workspaceCss = readFileSync(
     new URL("../src/components/common/workspace.module.css", import.meta.url),
     "utf8"

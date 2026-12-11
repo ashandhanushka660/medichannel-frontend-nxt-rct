@@ -799,6 +799,17 @@ export default function DoctorSearch() {
               isBookable(session, doctor)
             );
             const nextSession = bookableSessions[0];
+            const appointmentsLeft = bookableSessions.reduce(
+              (total, session) => total + (session.remainingAppointments ?? 0),
+              0
+            );
+            const nextSessionLocation = nextSession
+              ? nextSession.consultationType === "ONLINE"
+                ? "Online"
+                : nextSession.roomNumber
+                  ? `Room ${nextSession.roomNumber}`
+                  : "Location not provided"
+              : "—";
             const hasBookableSession =
               availableDoctorIds?.includes(doctor.id) ?? false;
             const sessionStatus = !doctor.available
@@ -854,6 +865,26 @@ export default function DoctorSearch() {
                     <div>
                       <dt>Consultation fee</dt>
                       <dd>{formatMoney(doctor.feeLkr)}</dd>
+                    </div>
+                    <div>
+                      <dt>Upcoming sessions</dt>
+                      <dd>{bookableSessions.length}</dd>
+                    </div>
+                    <div>
+                      <dt>Location</dt>
+                      <dd>{nextSessionLocation}</dd>
+                    </div>
+                    <div>
+                      <dt>Appointments left</dt>
+                      <dd>{appointmentsLeft}</dd>
+                    </div>
+                    <div>
+                      <dt>Next matching session</dt>
+                      <dd>
+                        {nextSession
+                          ? `${formatSessionDate(nextSession.sessionDate)} · ${formatTime(nextSession.startTime)}`
+                          : "No bookable session"}
+                      </dd>
                     </div>
                   </dl>
                   {bookableSessions.length > 0 && (
