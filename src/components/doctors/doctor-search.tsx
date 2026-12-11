@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, ApiError } from "@/lib/api";
 import Pagination, { usePagination } from "@/components/common/pagination";
 import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
 import { hasSessionHint } from "@/lib/session-cookie";
@@ -219,15 +219,57 @@ function isBookable(session: Session, doctor: Doctor | undefined) {
     session.status === "OPEN" &&
     session.remainingAppointments !== null &&
     session.remainingAppointments > 0 &&
-    doctor?.available !== false &&
+    doctor?.available === true &&
     bookingClosesAt(session)?.closed === false
   );
+}
+
+function overlapsSelectedSlot(session: Session, startTime: string) {
+  const [startHour, startMinute] = startTime.split(":").map(Number);
+  const slotStart = startHour * 60 + startMinute;
+  const [sessionStartHour, sessionStartMinute] = session.startTime
+    .slice(0, 5)
+    .split(":")
+    .map(Number);
+  const [sessionEndHour, sessionEndMinute] = session.endTime
+    .slice(0, 5)
+    .split(":")
+    .map(Number);
+  const sessionStart = sessionStartHour * 60 + sessionStartMinute;
+  const sessionEnd = sessionEndHour * 60 + sessionEndMinute;
+  return sessionStart < slotStart + 30 && sessionEnd > slotStart;
+}
+
+function availabilityErrorMessage(cause: unknown) {
+  if (cause instanceof ApiError) {
+    if (cause.status === 401 || cause.status === 403) {
+      return "You are not authorized to check availability. Please sign in and try again.";
+    }
+    if (cause.status === 400 || cause.status === 422) {
+      return "The selected date, time, or consultation type is invalid. Check your selections and try again.";
+    }
+    if (cause.status >= 500) {
+      return "The hospital service is temporarily unavailable. Please try again shortly.";
+    }
+    return `Availability could not be checked (HTTP ${cause.status}). Please try again.`;
+  }
+  if (cause instanceof TypeError) {
+    return "A network error prevented the availability check. Check your connection and try again.";
+  }
+  return "The hospital returned an invalid availability response. Please try again later.";
+}
+
+function isValidDateKey(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 export default function DoctorSearch() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [specialisations, setSpecialisations] = useState<string[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [searchedSessions, setSearchedSessions] = useState<Session[] | null>(null);
   const [availableDoctorIds, setAvailableDoctorIds] = useState<string[] | null>(
     null
   );
@@ -405,16 +447,24 @@ export default function DoctorSearch() {
       });
   }, [appliedFilters, doctorById, sessions, today]);
 
+  const matchingSelectedSlotSessions = useMemo(
+    () =>
+      matchingFutureSessions.filter((session) =>
+        overlapsSelectedSlot(session, appliedFilters.timeSlot)
+      ),
+    [appliedFilters.timeSlot, matchingFutureSessions]
+  );
+
   const bookableDoctorIds = useMemo(() => {
     const ids = new Set<string>();
-    for (const session of matchingFutureSessions) {
+    for (const session of matchingSelectedSlotSessions) {
       const doctor = doctorById.get(session.doctorId);
       if (doctor && isBookable(session, doctor)) {
         ids.add(doctor.id);
       }
     }
     return ids;
-  }, [doctorById, matchingFutureSessions]);
+  }, [doctorById, matchingSelectedSlotSessions]);
 
   const filteredDoctors = useMemo(() => {
     if (!today) return [];
@@ -449,14 +499,18 @@ export default function DoctorSearch() {
 
   const doctorSessions = useMemo(() => {
     const map = new Map<string, Session[]>();
-    for (const session of matchingFutureSessions) {
+    const sourceSessions =
+      availableDoctorIds === null
+        ? matchingFutureSessions
+        : searchedSessions ?? [];
+    for (const session of sourceSessions) {
       const key = session.doctorId;
       const list = map.get(key) ?? [];
       list.push(session);
       map.set(key, list);
     }
     return map;
-  }, [matchingFutureSessions]);
+  }, [availableDoctorIds, matchingFutureSessions, searchedSessions]);
   const isGuest =
     viewerRole === "GUEST" ||
     viewerRole === "UNKNOWN" ||
@@ -528,6 +582,16 @@ export default function DoctorSearch() {
 
   async function applySearch() {
     const searchDate = dateFilter || today;
+    if (
+      !isValidDateKey(searchDate) ||
+      searchDate < today ||
+      !SLOT_TIMES.includes(timeSlotFilter)
+    ) {
+      setError("Choose a valid date today or later and a listed appointment time.");
+      setAvailableDoctorIds([]);
+      setSearchedSessions([]);
+      return;
+    }
     const filters = {
       doctor: doctorFilter,
       specialisation: specialisationFilter,
@@ -542,25 +606,42 @@ export default function DoctorSearch() {
     try {
       const query = new URLSearchParams({
         date: searchDate,
-        startTime: timeSlotFilter,
-        consultationType: typeFilter,
       });
+      if (typeFilter) query.set("consultationType", typeFilter);
       const specialisationId = doctors.find(
         (doctor) => doctor.specialisation === specialisationFilter
       )?.specialisationId;
       if (specialisationId) query.set("specialisationId", specialisationId);
-      const results = await apiRequest<
-        Array<{ doctorId: string }>
-      >(`sessions/available-doctors?${query}`);
-      setAvailableDoctorIds(results.map((doctor) => doctor.doctorId));
+      const result = parseSessions(
+        await apiRequest<unknown>(`sessions?${query}`)
+      );
+      const doctorNameQuery = doctorFilter.trim().toLocaleLowerCase();
+      const matching = result
+        .filter((session) =>
+          overlapsSelectedSlot(session, timeSlotFilter)
+        )
+        .filter((session) => {
+          const doctor = doctorById.get(session.doctorId);
+          return (
+            !doctorNameQuery ||
+            doctor?.fullName.toLocaleLowerCase().includes(doctorNameQuery)
+          );
+        });
+      setSearchedSessions(matching);
+      setAvailableDoctorIds(
+        [...new Set(
+          matching
+            .filter((session) =>
+              isBookable(session, doctorById.get(session.doctorId))
+            )
+            .map((session) => session.doctorId)
+        )]
+      );
       setSelectedAvailableDoctorId("");
     } catch (cause) {
       setAvailableDoctorIds([]);
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Unable to check availability for the selected time."
-      );
+      setSearchedSessions([]);
+      setError(availabilityErrorMessage(cause));
     } finally {
       setRefreshing(false);
     }
@@ -574,6 +655,7 @@ export default function DoctorSearch() {
     setAvailabilityFilter("");
     setTypeFilter("PHYSICAL");
     setAvailableDoctorIds(null);
+    setSearchedSessions(null);
     setSelectedAvailableDoctorId("");
     setAppliedFilters({
       doctor: "",
@@ -647,6 +729,7 @@ export default function DoctorSearch() {
               onChange={(event) => {
                 setDoctorFilter(event.target.value);
                 invalidateAvailabilitySearch();
+                setSearchedSessions(null);
               }}
             />
           </label>
@@ -659,6 +742,7 @@ export default function DoctorSearch() {
               onChange={(event) => {
                 setSpecialisationFilter(event.target.value);
                 invalidateAvailabilitySearch();
+                setSearchedSessions(null);
               }}
             >
               <option value="">All specialisations</option>
@@ -680,6 +764,7 @@ export default function DoctorSearch() {
               onChange={(event) => {
                 setDateFilter(event.target.value);
                 invalidateAvailabilitySearch();
+                setSearchedSessions(null);
               }}
             />
           </label>
@@ -692,6 +777,7 @@ export default function DoctorSearch() {
               onChange={(event) => {
                 setTimeSlotFilter(event.target.value);
                 invalidateAvailabilitySearch();
+                setSearchedSessions(null);
               }}
             >
               {SLOT_TIMES.map((time) => (
@@ -723,6 +809,7 @@ export default function DoctorSearch() {
               onChange={(event) => {
                 setTypeFilter(event.target.value);
                 invalidateAvailabilitySearch();
+                setSearchedSessions(null);
               }}
             >
               <option value="">All types</option>
@@ -769,9 +856,8 @@ export default function DoctorSearch() {
         availableDoctorIds !== null &&
         availableDoctorIds.length === 0 && (
           <p className="guest-doctor-search__notice" role="status">
-            No doctors are bookable for this date, time, and consultation type.
-            Try another time or mode. All published doctor profiles remain
-            visible.
+            No bookable sessions match this date, time, and consultation type.
+            Try another time or mode. Matching doctor profiles remain visible.
           </p>
         )}
 
