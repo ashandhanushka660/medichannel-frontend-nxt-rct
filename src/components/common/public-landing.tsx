@@ -27,15 +27,9 @@ export default function PublicLanding() {
                 <Link className="landing-primary-action" href="/doctors">
                   Find a doctor <span aria-hidden="true">→</span>
                 </Link>
-                <button
-                  className="login-button"
-                  onClick={(e) => {
-  e.preventDefault();
-  if(!window.location.pathname.includes('/login')) window.location.href='/login';
-}}
-                >
+                <Link className="login-button" href="/login">
                   Log in to book
-                </button>
+                </Link>
               </div>
               <p className="landing-register-prompt">
                 New here? <Link href="/register">Create a free account</Link> —

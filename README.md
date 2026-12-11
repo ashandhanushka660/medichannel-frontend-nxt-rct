@@ -20,7 +20,7 @@ The repository contains a Next.js frontend and a Spring Boot backend. The backen
 
 **Current production:** Vercel frontend, Heroku Spring Boot backend and Supabase PostgreSQL.
 
-- Frontend: `https://medichannel-f-p3z5.vercel.app/`
+- Frontend: `https://medichannel-frontend-react.vercel.app/`
 - API: `https://evening-plains-20028-0ce7ee55df0f.herokuapp.com/`
 - Backend repository: [`medichannel-backend`](https://github.com/wcm24b126-hue/medichannel-backend)
 - Database: Supabase PostgreSQL, Flyway version `29`
@@ -67,14 +67,14 @@ Deploy in this order: Supabase database, Heroku backend, then the Vercel fronten
    - `DB_URL` to `jdbc:postgresql://aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require`
    - `DB_USERNAME` (`postgres.<project-ref>`) and `DB_PASSWORD` to the Supabase credentials
    - `JWT_SECRET`, `ENCRYPTION_KEY`, `HMAC_SECRET` to independent Base64-encoded 32+ byte keys. `ENCRYPTION_KEY` must stay stable once patient data exists.
-   - `APP_FRONTEND_ORIGIN` to the exact frontend origin (for example `https://medichannel-f-p3z5.vercel.app`), with no wildcard
+   - `APP_FRONTEND_ORIGIN` to the exact frontend production origin `https://medichannel-frontend-react.vercel.app`, with no wildcard
    - `APP_ADMIN_EMAIL` and `APP_ADMIN_PASSWORD` for the first administrator bootstrap (password: 8+ characters with a letter, a number and a symbol)
    - Leave `APP_DEMO_SEED` unset or `false` in production
    - `SPRING_PROFILES_ACTIVE=prod`
    Deploy with `git push heroku main`; Heroku reads `system.properties` for Java 21 and the `Procfile` for the web command. Wait for `/actuator/health` to report `UP`, then copy the `https://<app>-<hash>.herokuapp.com` origin.
-3. **Vercel (frontend):** Create a Next.js project for the `ashandhanushka660/medichannel-frontend-nxt-rct` repository. Set the Vercel Node.js version to 24 and configure `API_URL` (Production and, if needed, Preview) as a server-side environment variable. GitHub Actions owns deployments: disable Vercel's automatic Git deployments to prevent duplicate builds. Add `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` as GitHub Actions secrets, then set the repository variable `VERCEL_DEPLOY_ENABLED=true` to enable the production deployment job. It runs only for `main`, after lint, tests, and build pass. Set the backend's `APP_FRONTEND_ORIGIN` to the exact Vercel production origin after the first deployment.
+3. **Vercel (frontend):** The production project `medichannel-frontend-react` is linked to `ashandhanushka660/medichannel-frontend-nxt-rct`, branch `main`. Keep the Vercel Node.js version on 24 and configure `API_URL` (Production and, if needed, Preview) as a server-side environment variable. Choose exactly one deployment owner: either Vercel Git integration or the GitHub Actions deploy job. If using GitHub Actions, disable Vercel's automatic Git deployments and configure `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, plus `VERCEL_DEPLOY_ENABLED=true`; otherwise leave the gated Actions deploy disabled. Set the backend's `APP_FRONTEND_ORIGIN` to the exact Vercel production origin.
 4. **Netlify (alternative):** Import this repository. Netlify reads the root `netlify.toml`, runs `npm run lint && npm run build`, publishes `.next`, and applies `@netlify/plugin-nextjs` on Node 24. Set the same server-side `API_URL` variable.
-5. **Verify:** Confirm the Render service reports healthy, open the Vercel (or Netlify) site, and check that login, the doctor catalogue, and the wake endpoint work. The CSP is generated at build time from `API_URL`, so set `API_URL` before the first deploy and rebuild after changing it.
+5. **Verify:** Confirm the Heroku `/actuator/health` endpoint reports healthy, open the Vercel site, and check that login, the doctor catalogue, and the wake endpoint work. The CSP is generated at build time from `API_URL`, so set `API_URL` before the first deploy and rebuild after changing it.
 
 #### Version and deployment notes
 
@@ -86,15 +86,15 @@ Deploy in this order: Supabase database, Heroku backend, then the Vercel fronten
 - Protect `main` and require the `CI / validate` check before merging.
 - The `/api/backend/*` routes are server-side, so `API_URL` never reaches the browser.
 - The WebSocket origin is derived from `API_URL` at build time. If you change the backend URL, redeploy the frontend so the CSP `connect-src` entries are regenerated.
-- Preview deployments share the Production `API_URL` unless you add a Preview-scoped value. Render only accepts one `APP_FRONTEND_ORIGIN`, so use the stable production domain for two-user testing.
+- Preview deployments share the Production `API_URL` unless you add a Preview-scoped value. Configure backend CORS and WebSocket origins for only the exact domains that must be allowed.
 
 Keep backend credentials and `API_URL` in the relevant provider settings; keep the Vercel deployment token in GitHub Actions secrets. Never commit credentials or place them in `NEXT_PUBLIC_*` variables. For local frontend development, copy `.env.example` to `.env.local` and point `API_URL` at your local or deployed backend. Do not commit local `.env` files.
 
-### Render cold starts and frontend caching
+### Backend health checks and frontend caching
 
-The frontend probes the same-origin `/api/backend/wake` route when the app loads, when a hidden tab becomes visible again, after a back-forward-cache restore, and when connectivity returns. The route checks Render's health endpoint so a sleeping service can start; it does not keep Render awake, and a cold start may take time. Authenticated appointment history and queue data are fetched from the backend and are not cached. The app HTML and its browser script may be stored but must be revalidated before reuse.
+The frontend probes the same-origin `/api/backend/wake` route when the app loads, when a hidden tab becomes visible again, after a back-forward-cache restore, and when connectivity returns. The route checks the configured backend health endpoint. Authenticated appointment history and queue data are fetched from the backend and are not cached. The app HTML and its browser script may be stored but must be revalidated before reuse.
 
-A scheduled GitHub Actions workflow (`.github/workflows/keep-backend-awake.yml`) pings the Render health endpoint every 10 minutes so the free instance is less likely to reach its ~15-minute idle sleep. GitHub may delay scheduled runs, so treat this as a best-effort keep-alive rather than a guarantee.
+A scheduled GitHub Actions workflow (`.github/workflows/keep-backend-awake.yml`) pings the production Heroku health endpoint every 10 minutes as a best-effort availability check. GitHub may delay scheduled runs; this is not a guarantee of service availability.
 
 ### Frontend behavior and security
 

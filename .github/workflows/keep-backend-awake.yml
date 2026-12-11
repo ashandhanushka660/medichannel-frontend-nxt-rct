@@ -2,8 +2,8 @@ name: Keep backend awake
 
 on:
   schedule:
-    # Render's free plan sleeps after ~15 minutes without traffic. A 10-minute
-    # ping keeps the service warm; GitHub may delay scheduled runs under load.
+    # The production API is hosted on Heroku. GitHub may delay scheduled runs,
+    # so this best-effort health check is not a service-availability guarantee.
     - cron: "*/10 * * * *"
   workflow_dispatch:
 
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   ping:
-    name: Ping Render health endpoint
+    name: Ping Heroku production health endpoint
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
@@ -23,12 +23,12 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             if curl --fail --silent --show-error --max-time 60 \
-              https://medichannel-backend.onrender.com/actuator/health >/dev/null; then
-              echo "Backend is awake."
+              https://evening-plains-20028-0ce7ee55df0f.herokuapp.com/actuator/health >/dev/null; then
+              echo "Production backend is healthy."
               exit 0
             fi
             echo "Attempt ${attempt} failed; retrying in 20 seconds."
             sleep 20
           done
-          echo "Backend did not respond after three attempts." >&2
+          echo "Production backend did not respond after three attempts." >&2
           exit 1
