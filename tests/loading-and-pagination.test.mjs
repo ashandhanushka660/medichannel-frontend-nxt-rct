@@ -29,6 +29,15 @@ test("Next.js loading and empty states use the shared spinner and status", () =>
   assert.match(AUDIT, /<DataStatus[\s\S]*count=\{logs\.length\}/);
 });
 
+test("public notices use the responsive announcement card layout", () => {
+  assert.match(NOTICES, /notices\.module\.css/);
+  assert.match(NOTICES, /className=\{styles\.heading\}/);
+  assert.match(NOTICES, /className=\{styles\.notice\}/);
+  assert.match(NOTICES, /className=\{styles\.noticeMeta\}/);
+  assert.match(NOTICES, /Hospital announcement/);
+  assert.match(NOTICES, /Published by/);
+});
+
 test("Next.js root route fallback remains in-page and no global request wheel", () => {
   const ROUTE = read("src/app/loading.tsx");
   const LAYOUT = read("src/app/layout.tsx");
