@@ -4296,6 +4296,7 @@ a {
 
   .guest-doctor-search__actions {
     grid-template-columns: minmax(0, 1fr);
+    justify-content: flex-start;
     gap: 0.65rem;
     min-height: 0;
     padding: 0.65rem;
