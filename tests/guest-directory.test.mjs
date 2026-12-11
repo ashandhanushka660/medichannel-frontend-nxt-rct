@@ -29,6 +29,9 @@ test("guest doctor directory checks exact time availability across the roster", 
   assert.match(DOCTOR_SEARCH, /startTime: timeSlotFilter/);
   assert.match(DOCTOR_SEARCH, /availableDoctorIds/);
   assert.match(DOCTOR_SEARCH, /SLOT_TIMES\.map/);
+  assert.match(DOCTOR_SEARCH, /useState\("09:00"\)/);
+  assert.doesNotMatch(DOCTOR_SEARCH, /TIME_SLOT_OPTIONS|time-slot-selector-banner/);
+  assert.match(DOCTOR_SEARCH, /length: 11[\s\S]*length: 3/);
   assert.doesNotMatch(DOCTOR_SEARCH, /guest-session-results/);
   assert.doesNotMatch(DOCTOR_SEARCH, /Search sessions/);
 });
