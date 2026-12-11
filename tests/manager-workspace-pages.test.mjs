@@ -148,7 +148,8 @@ test("manager doctor workspace edits profiles, availability, specialisations, an
   assert.match(DOCTORS, /specialisations\/\$\{editingSpecialisationId\}/);
   assert.match(DOCTORS, /current list endpoint returns active specialisations only/);
   assert.match(DOCTORS, /rooms\/\$\{room\.id\}\/\$\{room\.active \? "deactivate" : "activate"\}/);
-  assert.match(DOCTORS, /consultationFee: Number\(doctorForm\.consultationFee\)/);
+  assert.match(DOCTORS, /consultationFee: fee,/);
+  assert.match(DOCTORS, /Number\.isFinite\(fee\)/);
   assert.match(DOCTORS, /biography: doctorForm\.biography\.trim\(\) \|\| null/);
   assert.match(DOCTORS, /Public biography/);
 });

@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { rejectCrossOriginMutation } from "@/lib/request-security";
 import { getBackendUrl } from "@/lib/backend-url";
 import { setAuthCookie } from "@/lib/auth-cookie";
+import {
+  isValidNic,
+  isValidPhone,
+  normalizeNic,
+  normalizePhone,
+} from "@/lib/validation";
 
 type BackendError = { message?: string };
 
@@ -102,10 +108,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const nic = typeof input.nic === "string" ? input.nic.trim().toUpperCase() : "";
-    if (nic && !/^(?:\d{9}[VX]|\d{12})$/.test(nic)) {
+    const nic = typeof input.nic === "string" ? normalizeNic(input.nic) : "";
+    if (nic && !isValidNic(nic)) {
       return NextResponse.json(
-        { message: "Enter a valid Sri Lankan NIC number." },
+        {
+          message:
+            "Enter a valid Sri Lankan NIC number: 9 digits followed by V or X, or 12 digits.",
+        },
+        { status: 400 }
+      );
+    }
+    const phone =
+      typeof input.phone === "string" ? normalizePhone(input.phone) : "";
+    if (phone && !isValidPhone(phone)) {
+      return NextResponse.json(
+        {
+          message: "Enter a valid mobile number in the 07XXXXXXXX format.",
+        },
         { status: 400 }
       );
     }
@@ -166,7 +185,7 @@ export async function POST(request: NextRequest) {
     const profile = {
       firstName,
       lastName,
-      phone: input.phone,
+      phone: phone || undefined,
       nic: nic || undefined,
       dateOfBirth: input.dateOfBirth,
       gender: input.gender,

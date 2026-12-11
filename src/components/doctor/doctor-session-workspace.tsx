@@ -468,8 +468,8 @@ export default function DoctorSessionWorkspace() {
                     disabled={busyId === session.sessionId}
                     onClick={() => {
                       const value = Number(delayMinutes[session.sessionId] ?? "15");
-                      if (!Number.isInteger(value) || value < 0) {
-                        setPageError("Enter a valid non-negative delay in minutes.");
+                      if (!Number.isInteger(value) || value < 0 || value > 480) {
+                        setPageError("Enter a delay in whole minutes between 0 and 480.");
                         return;
                       }
                       void runSessionAction(

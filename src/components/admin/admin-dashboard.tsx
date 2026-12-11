@@ -6,6 +6,7 @@ import styles from "@/components/admin/admin-ui.module.css";
 import { Spinner } from "@/components/common/loading-indicator";
 import Workspace from "@/components/common/workspace";
 import { apiRequest } from "@/lib/api";
+import { SLMC_HINT, isValidSlmc, normalizeSlmc } from "@/lib/validation";
 
 type AdminStats = {
   totalDoctors: number;
@@ -221,19 +222,30 @@ export default function AdminDashboardContent() {
       return;
     }
     if (
-      role === "DOCTOR" &&
-      (!/[A-Za-z]/.test(password) ||
-        !/\d/.test(password) ||
-        !/[^A-Za-z0-9]/.test(password))
+      !/[A-Za-z]/.test(password) ||
+      !/\d/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password)
     ) {
       setFormError(
-        "Doctor passwords must include a letter, a number, and a symbol."
+        "Passwords must include at least one letter, one number and one symbol."
       );
       return;
     }
     if (role === "DOCTOR" && !specialisationId) {
       setFormError("Select a specialisation before creating the doctor.");
       return;
+    }
+    const registration = normalizeSlmc(registrationNumber);
+    if (role === "DOCTOR" && !isValidSlmc(registration)) {
+      setFormError(`Enter the SLMC registration number. ${SLMC_HINT}`);
+      return;
+    }
+    if (role === "DOCTOR") {
+      const fee = Number(consultationFee);
+      if (!Number.isFinite(fee) || fee < 0) {
+        setFormError("Consultation fee must be a number of 0 or more.");
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -249,7 +261,7 @@ export default function AdminDashboardContent() {
             email: email.trim(),
             firstName: firstName.trim(),
             lastName: lastName.trim(),
-            registrationNumber: registrationNumber.trim(),
+            registrationNumber: registration,
             qualification: qualification.trim() || null,
             specialisationId,
             consultationFee: Number(consultationFee),
@@ -436,10 +448,15 @@ export default function AdminDashboardContent() {
                     Registration number (SLMC)
                     <input
                       required
-                      maxLength={100}
+                      maxLength={10}
+                      placeholder="SLMC-12345"
+                      aria-describedby="admin-slmc-hint"
                       value={registrationNumber}
                       onChange={(event) => setRegistrationNumber(event.target.value)}
                     />
+                    <span id="admin-slmc-hint" className={styles.fieldHint}>
+                      {SLMC_HINT}
+                    </span>
                   </label>
                   <label className={styles.fieldLabel}>
                     Qualifications

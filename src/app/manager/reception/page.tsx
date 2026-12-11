@@ -399,6 +399,8 @@ export default function ReceptionPage() {
               <input
                 required
                 type="tel"
+                inputMode="tel"
+                maxLength={10}
                 pattern="07[0-9]{8}"
                 title="Use the local 07XXXXXXXX format."
                 value={phone}

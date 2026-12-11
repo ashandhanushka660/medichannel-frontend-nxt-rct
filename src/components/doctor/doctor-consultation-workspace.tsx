@@ -342,8 +342,8 @@ export default function DoctorConsultationWorkspace() {
 
   async function delayQueue(appointment: DoctorAppointment) {
     const minutes = Number(delayMinutes[appointment.appointmentId] ?? "5");
-    if (!Number.isInteger(minutes) || minutes < 0) {
-      setPageError("Enter a valid non-negative delay in minutes.");
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 480) {
+      setPageError("Enter a delay in whole minutes between 0 and 480.");
       return;
     }
     setBusyId(appointment.appointmentId);

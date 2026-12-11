@@ -7,6 +7,14 @@ import {
   Spinner,
 } from "@/components/common/loading-indicator";
 import { ApiError, apiRequest } from "@/lib/api";
+import {
+  NIC_HINT,
+  PHONE_HINT,
+  isValidNic,
+  isValidPhone,
+  normalizeNic,
+  normalizePhone,
+} from "@/lib/validation";
 
 type PatientProfile = {
   patientId: string;
@@ -28,6 +36,13 @@ type ProfileForm = {
   gender: string;
   address: string;
 };
+
+function genderValue(value: string | null) {
+  const normalized = (value ?? "").toUpperCase();
+  return normalized === "MALE" || normalized === "FEMALE" || normalized === "OTHER"
+    ? normalized
+    : "";
+}
 
 const emptyForm: ProfileForm = {
   firstName: "",
@@ -59,7 +74,7 @@ export default function ProfilePage() {
           phone: profile.phone ?? "",
           nic: profile.nic ?? "",
           dateOfBirth: profile.dateOfBirth ?? "",
-          gender: profile.gender ?? "",
+          gender: genderValue(profile.gender),
           address: profile.address ?? "",
         });
       })
@@ -93,16 +108,26 @@ export default function ProfilePage() {
     setError("");
     setMessage("");
 
-    const nic = form.nic.trim().toUpperCase();
-    if (nic && !/^(?:\d{9}[VX]|\d{12})$/.test(nic)) {
-      setError("Enter a valid Sri Lankan NIC number.");
+    const nic = normalizeNic(form.nic);
+    const phone = normalizePhone(form.phone);
+
+    if (nic && !isValidNic(nic)) {
+      setError(`Enter a valid Sri Lankan NIC number. ${NIC_HINT}`);
+      return;
+    }
+    if (phone && !isValidPhone(phone)) {
+      setError(`Enter a valid mobile number. ${PHONE_HINT}`);
+      return;
+    }
+    if (form.address.trim().length > 500) {
+      setError("Address must not exceed 500 characters.");
       return;
     }
 
     const body = {
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
-      phone: form.phone.trim() || null,
+      phone: phone || null,
       nic: nic || null,
       dateOfBirth: form.dateOfBirth || null,
       gender: form.gender || null,
@@ -162,11 +187,28 @@ export default function ProfilePage() {
             </label>
             <label className="text-sm font-medium">
               Phone number
-              <input className="field" name="phone" type="tel" value={form.phone} onChange={update} />
+              <input
+                className="field"
+                name="phone"
+                type="tel"
+                inputMode="tel"
+                maxLength={10}
+                placeholder="07XXXXXXXX"
+                value={form.phone}
+                onChange={update}
+              />
             </label>
             <label className="text-sm font-medium">
               Sri Lankan NIC
-              <input className="field" name="nic" value={form.nic} onChange={update} maxLength={20} />
+              <input
+                className="field"
+                name="nic"
+                inputMode="text"
+                maxLength={12}
+                placeholder="199912345678 or 991234567V"
+                value={form.nic}
+                onChange={update}
+              />
             </label>
             <label className="text-sm font-medium">
               Date of birth
@@ -176,9 +218,9 @@ export default function ProfilePage() {
               Gender
               <select className="field" name="gender" value={form.gender} onChange={update}>
                 <option value="">Choose</option>
-                <option>Female</option>
-                <option>Male</option>
-                <option>Other</option>
+                <option value="FEMALE">Female</option>
+                <option value="MALE">Male</option>
+                <option value="OTHER">Other</option>
               </select>
             </label>
             <label className="text-sm font-medium sm:col-span-2">
