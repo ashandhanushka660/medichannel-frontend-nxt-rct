@@ -2915,8 +2915,8 @@ a {
 
 .consultation-room {
   display: grid;
-  width: min(100%, 1400px);
-  gap: 1.25rem;
+  width: min(100%, 1500px);
+  gap: 1.5rem;
   margin-inline: auto;
 }
 
@@ -2952,7 +2952,7 @@ a {
 .consultation-room__search-count {
   margin: 0;
   color: var(--slate);
-  font-size: 0.78rem;
+  font-size: 0.9rem;
 }
 
 @media (max-width: 640px) {
@@ -2965,8 +2965,8 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem 1.5rem;
+  gap: 1.25rem;
+  padding: 1.5rem 1.75rem;
   border-color: #142c38;
   background: #142c38;
   color: #fff;
@@ -2981,14 +2981,15 @@ a {
 .consultation-room__details h1 {
   margin: 0;
   color: #fff;
-  font-size: 1.35rem;
+  font-size: clamp(1.55rem, 2vw, 1.85rem);
   font-weight: 750;
   line-height: 1.3;
 }
 
 .consultation-room__details p {
-  margin: 0.45rem 0 0;
+  margin: 0.55rem 0 0;
   color: #d7e3e9;
+  font-size: 1rem;
   line-height: 1.6;
 }
 
@@ -3000,13 +3001,13 @@ a {
 }
 
 .consultation-room__refresh {
-  min-height: 2.25rem;
+  min-height: 2.8rem;
   border: 1px solid #dce3e8;
   border-radius: 0.55rem;
   background: #fff;
-  padding: 0 0.8rem;
+  padding: 0 1rem;
   color: #243946;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   font-weight: 650;
 }
 
@@ -3018,9 +3019,9 @@ a {
 .consultation-room__status {
   border-radius: 999px;
   background: #e8f4ff;
-  padding: 0.3rem 0.55rem;
+  padding: 0.4rem 0.7rem;
   color: #19589a;
-  font-size: 0.62rem;
+  font-size: 0.72rem;
   font-weight: 800;
   line-height: 1.2;
   text-transform: uppercase;
@@ -3028,19 +3029,25 @@ a {
 }
 
 .consultation-room__picker {
-  padding: 1rem;
+  padding: 1.25rem 1.4rem;
+}
+
+.consultation-room__picker .consultation-room__search-label {
+  font-size: 1rem;
 }
 
 .consultation-room__picker-row .field {
   width: 100%;
+  min-height: 3.1rem;
+  font-size: 0.95rem;
 }
 
 .consultation-room__queue {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-  padding: 0.8rem 1rem;
+  gap: 1.25rem;
+  padding: 1rem 1.25rem;
 }
 
 .consultation-room__queue-serving,
@@ -3057,22 +3064,22 @@ a {
 
 .consultation-room__queue-label {
   color: #334155;
-  font-size: 0.7rem;
+  font-size: 0.85rem;
   font-weight: 700;
   text-transform: uppercase;
 }
 
 .consultation-room__queue-ball {
   display: inline-grid;
-  width: 2rem;
-  height: 2rem;
+  width: 2.4rem;
+  height: 2.4rem;
   flex: none;
   place-items: center;
   border: 1px solid #dce3e8;
   border-radius: 50%;
   background: #fff;
   color: #475569;
-  font-size: 0.72rem;
+  font-size: 0.85rem;
   font-weight: 700;
 }
 
@@ -3114,7 +3121,7 @@ a {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(22rem, 0.95fr);
   align-items: stretch;
-  gap: 1.5rem;
+  gap: 1.75rem;
 }
 
 .consultation-room__chat,
@@ -3126,23 +3133,25 @@ a {
 
 .consultation-room__chat,
 .consultation-room__summary {
-  min-height: 25rem;
+  min-height: 31rem;
 }
 
 .consultation-panel__header {
-  padding: 1rem 1.25rem;
+  padding: 1.25rem 1.5rem;
 }
 
 .consultation-panel__header h2 {
   margin: 0;
   color: #143747;
+  font-size: 1.2rem;
+  line-height: 1.35;
 }
 
 .consultation-panel__header p {
   margin: 0.35rem 0 0;
   color: #395967;
-  font-size: 0.8rem;
-  line-height: 1.6;
+  font-size: 0.9rem;
+  line-height: 1.65;
 }
 
 .consultation-panel__header--chat {
@@ -3156,47 +3165,56 @@ a {
 .consultation-panel__header--chat h2 {
   flex: none;
   color: #143747;
-  font-size: 0.95rem;
+  font-size: 1.2rem;
 }
 
 .consultation-room__connection {
   margin: 0;
   color: #143747;
-  font-size: 0.68rem;
+  font-size: 0.78rem;
   text-align: right;
 }
 
 .consultation-room__messages {
-  min-height: 12.5rem;
-  max-height: 20rem;
+  min-height: 17rem;
+  max-height: 26rem;
+}
+
+.consultation-room__messages > article {
+  padding: 0.9rem 1rem;
+}
+
+.consultation-room__messages .text-xs {
+  font-size: 0.78rem;
 }
 
 .consultation-room__composer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 0.55rem;
+  gap: 0.7rem;
 }
 
 .consultation-room__composer label {
   min-width: 0;
   color: #334155;
-  font-size: 0.68rem;
+  font-size: 0.82rem;
   font-weight: 600;
 }
 
 .consultation-room__composer .field {
-  height: 2.5rem;
-  min-height: 2.5rem;
-  padding: 0.55rem 0.75rem;
+  height: 3rem;
+  min-height: 3rem;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.9rem;
 }
 
 .consultation-room__send {
-  min-height: 2.5rem;
+  min-height: 3rem;
   border-color: #e8734a;
   background: #e8734a;
-  padding: 0 1rem;
-  font-size: 0.78rem;
+  padding: 0 1.15rem;
+  font-size: 0.9rem;
 }
 
 .consultation-room__send:hover:not(:disabled) {
@@ -3210,9 +3228,9 @@ a {
   border: 1px solid #b6e2fc;
   border-radius: 0.45rem;
   background: #eff9ff;
-  padding: 0.6rem 0.75rem;
+  padding: 0.75rem 0.9rem;
   color: #33566d;
-  font-size: 0.68rem;
+  font-size: 0.78rem;
 }
 
 .consultation-room__typing,
@@ -3257,17 +3275,18 @@ a {
 .consultation-room__chat .text-sm,
 .consultation-room__summary .text-sm,
 .consultation-feedback .text-sm {
+  font-size: 0.95rem;
   line-height: 1.6;
 }
 
 .consultation-feedback__body {
-  padding: 1.25rem;
+  padding: 1.5rem;
 }
 
 .consultation-room__summary-body {
   display: grid;
-  gap: 0.8rem;
-  padding: 1rem;
+  gap: 1rem;
+  padding: 1.25rem;
 }
 
 .consultation-room__summary-body > :only-child {
@@ -3276,7 +3295,10 @@ a {
 
 .consultation-room__print-button {
   width: 100%;
+  min-height: 3rem;
   justify-content: flex-start;
+  padding: 0 1rem;
+  font-size: 0.9rem;
   text-align: left;
 }
 
@@ -3292,7 +3314,7 @@ a {
 
   .consultation-room__chat,
   .consultation-room__summary {
-    min-height: 21rem;
+    min-height: 26rem;
   }
 }
 
@@ -3300,7 +3322,7 @@ a {
   .consultation-room__details {
     align-items: flex-start;
     flex-direction: column;
-    padding: 1rem;
+    padding: 1.25rem;
   }
 
   .consultation-room__details-actions {

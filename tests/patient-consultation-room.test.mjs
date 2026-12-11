@@ -14,6 +14,10 @@ const PAGE = readFileSync(
   new URL("../src/app/consultation/page.tsx", import.meta.url),
   "utf8"
 );
+const CSS = readFileSync(
+  new URL("../src/app/globals.css", import.meta.url),
+  "utf8"
+);
 
 test("the consultation room lists the patient's active and recent appointments", () => {
   assert.match(ROOM, /appointments\/me\/active/);
@@ -40,4 +44,12 @@ test("the consultation room keeps chat, printable summary, and completed-only fe
   assert.match(ROOM, /appointments\/\$\{appointment\.appointmentId\}\/review/);
   assert.match(CHAT, /Private chat/);
   assert.match(CHAT, /The doctor can complete the consultation at any time/);
+});
+
+test("patient consultation panels, chat, and controls are sized for readability", () => {
+  assert.match(CSS, /\.consultation-room\s*\{[^}]*width: min\(100%, 1500px\)/);
+  assert.match(CSS, /\.consultation-room__chat,\s*\.consultation-room__summary\s*\{[^}]*min-height: 31rem/);
+  assert.match(CSS, /\.consultation-room__messages\s*\{[^}]*min-height: 17rem/);
+  assert.match(CSS, /\.consultation-room__composer \.field\s*\{[^}]*min-height: 3rem/);
+  assert.match(CSS, /@media \(max-width: 900px\) \{[\s\S]*?\.consultation-room__chat,\s*\.consultation-room__summary\s*\{[^}]*min-height: 26rem/);
 });
