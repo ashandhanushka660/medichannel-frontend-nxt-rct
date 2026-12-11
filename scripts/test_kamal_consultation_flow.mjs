@@ -20,7 +20,7 @@
  * 18. Public doctor review summary verification
  */
 import { Client } from "@stomp/stompjs";
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
 const API_BASE = "http://localhost:8080/api/v1";
@@ -337,8 +337,18 @@ async function main() {
 
   // Sec Test 1: Verify clinical reason is encrypted at rest in PostgreSQL
   try {
-    const rawSql = execSync(
-      `docker exec medichannel-v4-test psql -U postgres -d medichannel_demo -t -A -c "SELECT reason_encrypted FROM appointments WHERE id = '${appointmentId}';"`,
+    const rawSql = execFileSync(
+      "docker",
+      [
+        "exec",
+        "medichannel-v4-test",
+        "psql",
+        "-U", "postgres",
+        "-d", "medichannel_demo",
+        "-t", "-A",
+        "-v", `appointment_id=${appointmentId}`,
+        "-c", "SELECT reason_encrypted FROM appointments WHERE id = :'appointment_id';",
+      ],
       { encoding: "utf-8" }
     ).trim();
     const isEncrypted = !rawSql.includes("chest pressure") && (rawSql.startsWith("v1:") || rawSql.length > 30);
@@ -406,8 +416,18 @@ async function main() {
 
   // 21. Verify Diagnosis & Prescription are encrypted at rest in DB
   try {
-    const rawDiag = execSync(
-      `docker exec medichannel-v4-test psql -U postgres -d medichannel_demo -t -A -c "SELECT diagnosis_encrypted FROM consultation_summaries WHERE appointment_id = '${appointmentId}';"`,
+    const rawDiag = execFileSync(
+      "docker",
+      [
+        "exec",
+        "medichannel-v4-test",
+        "psql",
+        "-U", "postgres",
+        "-d", "medichannel_demo",
+        "-t", "-A",
+        "-v", `appointment_id=${appointmentId}`,
+        "-c", "SELECT diagnosis_encrypted FROM consultation_summaries WHERE appointment_id = :'appointment_id';",
+      ],
       { encoding: "utf-8" }
     ).trim();
     const isDiagEnc = !rawDiag.includes("angina") && (rawDiag.startsWith("v1:") || rawDiag.length > 30);
