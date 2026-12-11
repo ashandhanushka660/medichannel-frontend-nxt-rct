@@ -3834,6 +3834,53 @@ a {
   line-height: 1.5;
 }
 
+.guest-doctor-card__availability {
+  display: grid;
+  gap: 0.4rem;
+  border: 1px solid #dcecf1;
+  border-radius: 0.75rem;
+  background: #f5fafc;
+  padding: 0.65rem 0.75rem;
+}
+
+.guest-doctor-card__availability h4 {
+  margin: 0;
+  color: var(--brand-deep);
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.guest-doctor-card__availability ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guest-doctor-card__availability li {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) auto minmax(3.5rem, auto);
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  color: var(--slate);
+  font-size: 0.7rem;
+}
+
+.guest-doctor-card__availability li strong {
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.guest-doctor-card__availability > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.66rem;
+}
+
 .guest-doctor-card__select {
   display: flex;
   min-height: 2.8rem;

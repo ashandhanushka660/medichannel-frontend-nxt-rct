@@ -795,9 +795,10 @@ export default function DoctorSearch() {
         <div className="guest-doctor-grid">
           {doctorPage.pageItems.map((doctor) => {
             const upcoming = doctorSessions.get(doctor.id) ?? [];
-            const nextSession = upcoming.find((session) =>
+            const bookableSessions = upcoming.filter((session) =>
               isBookable(session, doctor)
             );
+            const nextSession = bookableSessions[0];
             const hasBookableSession =
               availableDoctorIds?.includes(doctor.id) ?? false;
             const sessionStatus = !doctor.available
@@ -854,28 +855,39 @@ export default function DoctorSearch() {
                       <dt>Consultation fee</dt>
                       <dd>{formatMoney(doctor.feeLkr)}</dd>
                     </div>
-                    {nextSession && (
-                      <>
-                        <div>
-                          <dt>Next available</dt>
-                          <dd>
-                            {formatSessionDate(nextSession.sessionDate)} ·{" "}
-                            {formatTime(nextSession.startTime)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Consultation</dt>
-                          <dd>
-                            {nextSession.consultationType === "ONLINE"
-                              ? "Online"
-                              : nextSession.roomNumber
-                                ? `Room ${nextSession.roomNumber}`
-                                : "In person"}
-                          </dd>
-                        </div>
-                      </>
-                    )}
                   </dl>
+                  {bookableSessions.length > 0 && (
+                    <div className="guest-doctor-card__availability">
+                      <h4>Available session times</h4>
+                      <ul>
+                        {bookableSessions.slice(0, 3).map((session) => (
+                          <li key={session.sessionId}>
+                            <span>
+                              {formatSessionDate(session.sessionDate)}
+                            </span>
+                            <strong>
+                              {formatTime(session.startTime)}
+                              {session.endTime
+                                ? `–${formatTime(session.endTime)}`
+                                : ""}
+                            </strong>
+                            <span>
+                              {session.consultationType === "ONLINE"
+                                ? "Online"
+                                : session.roomNumber
+                                  ? `Room ${session.roomNumber}`
+                                  : "In person"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {bookableSessions.length > 3 && (
+                        <p>
+                          +{bookableSessions.length - 3} more upcoming sessions
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {!nextSession && availableDoctorIds === null && (
                     <p className="guest-doctor-card__no-session">
                       No upcoming sessions published. You can still check
