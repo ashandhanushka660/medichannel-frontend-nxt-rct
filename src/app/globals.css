@@ -51,7 +51,7 @@ a {
 }
 
 .container-main {
-  width: min(1200px, 92%);
+  width: min(1600px, 94%);
   margin: 0 auto;
 }
 
@@ -1061,7 +1061,7 @@ a {
 }
 
 .workspace-topbar__main {
-  width: min(1440px, 100%);
+  width: min(1600px, 100%);
   min-height: 4.1rem;
   display: flex;
   flex-wrap: wrap;
@@ -1138,7 +1138,7 @@ a {
 }
 
 .workspace-nav {
-  width: min(1440px, 100%);
+  width: min(1600px, 100%);
   min-height: 3.2rem;
   display: flex;
   align-items: stretch;
@@ -1176,11 +1176,11 @@ a {
 }
 
 .workspace-main {
-  width: min(1440px, 100%);
+  width: min(1600px, 100%);
   min-width: 0;
   flex: 1;
   margin: 0 auto;
-  padding: clamp(1rem, 3vw, 2rem);
+  padding: clamp(1rem, 2vw, 2rem);
   background:
     radial-gradient(700px 260px at 10% 0%, rgba(191, 227, 242, 0.35), transparent 70%),
     radial-gradient(520px 220px at 90% 0%, rgba(252, 233, 224, 0.45), transparent 72%);
@@ -2915,8 +2915,8 @@ a {
 
 .consultation-room {
   display: grid;
-  width: min(100%, 900px);
-  gap: 1rem;
+  width: min(100%, 1400px);
+  gap: 1.25rem;
   margin-inline: auto;
 }
 
@@ -3112,9 +3112,9 @@ a {
 
 .consultation-room__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.75fr) minmax(19rem, 0.9fr);
-  align-items: start;
-  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1.65fr) minmax(22rem, 0.95fr);
+  align-items: stretch;
+  gap: 1.5rem;
 }
 
 .consultation-room__chat,
@@ -3122,6 +3122,11 @@ a {
 .consultation-feedback {
   overflow: hidden;
   padding: 0;
+}
+
+.consultation-room__chat,
+.consultation-room__summary {
+  min-height: 25rem;
 }
 
 .consultation-panel__header {
@@ -3283,6 +3288,11 @@ a {
 @media (max-width: 900px) {
   .consultation-room__grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .consultation-room__chat,
+  .consultation-room__summary {
+    min-height: 21rem;
   }
 }
 
@@ -3512,8 +3522,8 @@ a {
 
 .guest-doctor-search__filters {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.9rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
   padding: clamp(1rem, 2vw, 1.4rem);
 }
 
@@ -3531,19 +3541,21 @@ a {
   color: var(--ink);
 }
 
+.guest-doctor-search__actions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+
 .guest-doctor-search__submit,
 .guest-doctor-search__reset {
-  min-height: 2.7rem;
-  grid-column: span 2;
-  justify-self: stretch;
-}
-
-.guest-doctor-search__submit {
-  grid-column: span 3;
+  min-height: 2.8rem;
+  min-width: 10rem;
 }
 
 .guest-doctor-search__reset {
-  grid-column: span 3;
   justify-content: center;
   cursor: pointer;
 }
@@ -3616,6 +3628,11 @@ a {
   display: grid;
   gap: 1rem;
   margin-top: 1.5rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, #fff, #f8fbfd);
+  box-shadow: 0 8px 24px rgb(26 77 102 / 5%);
 }
 
 .guest-doctor-list__heading {
@@ -4045,11 +4062,6 @@ a {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .guest-doctor-search__submit,
-  .guest-doctor-search__reset {
-    grid-column: span 2;
-  }
-
   .guest-session-list {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4106,9 +4118,13 @@ a {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .guest-doctor-search__actions {
+    flex-direction: column-reverse;
+  }
+
   .guest-doctor-search__submit,
   .guest-doctor-search__reset {
-    grid-column: auto;
+    width: 100%;
   }
 
   .guest-session-results__meta {

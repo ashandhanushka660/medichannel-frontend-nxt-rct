@@ -42,20 +42,14 @@ type SearchFilters = {
   consultationType: string;
 };
 
-const SLOT_TIMES = Array.from({ length: 48 }, (_, index) => {
-  const minutes = index * 30;
+const SLOT_TIMES = [
+  ...Array.from({ length: 11 }, (_, index) => 7 * 60 + index * 30),
+  ...Array.from({ length: 3 }, (_, index) => 13 * 60 + 30 + index * 30),
+].map((minutes) => {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(
     minutes % 60
   ).padStart(2, "0")}`;
 });
-
-// Time slot selector banner options
-const TIME_SLOT_OPTIONS = [
-  { value: "7-12:30", label: "7-12:30", selected: true },
-  { value: "12:30-4", label: "12:30-4" },
-  { value: "7-4", label: "7-4" },
-  { value: "", label: "Not available", unavailable: true },
-];
 
 type ViewerRole =
   | "CUSTOMER"
@@ -243,7 +237,7 @@ export default function DoctorSearch() {
   const [doctorFilter, setDoctorFilter] = useState("");
   const [specialisationFilter, setSpecialisationFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
-  const [timeSlotFilter, setTimeSlotFilter] = useState("7-12:30");
+  const [timeSlotFilter, setTimeSlotFilter] = useState("09:00");
   const [availabilityFilter, setAvailabilityFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("PHYSICAL");
   const [appliedFilters, setAppliedFilters] = useState<SearchFilters>({
@@ -716,12 +710,6 @@ export default function DoctorSearch() {
             </select>
           </label>
 
-          <div className="time-slot-selector">
-            <div className="time-slot-option selected" onClick={() => setTimeSlotFilter('7-12:30')}>7-12:30</div>
-            <div className="time-slot-option" onClick={() => setTimeSlotFilter('12:30-4')}>12:30-4</div>
-            <div className="time-slot-option" onClick={() => setTimeSlotFilter('7-4')}>7-4</div>
-            <div className="time-slot-option unavailable" onClick={() => setTimeSlotFilter('')}>Not available</div>
-          </div>
           <label>
             Consultation type
             <select
@@ -738,38 +726,24 @@ export default function DoctorSearch() {
               <option value="ONLINE">Online</option>
             </select>
           </label>
-          <div className="time-slot-selector-banner">
-            {TIME_SLOT_OPTIONS.map(({ value, label, unavailable }) => {
-              const slotClass =
-                timeSlotFilter === value ? "selected" :
-                (unavailable && timeSlotFilter === "") ? "unavailable" : "";
-              return (
-                <div
-                  key={value}
-                  className={`time-slot-option ${slotClass}`.trim()}
-                  onClick={() => setTimeSlotFilter(value)}
-                >
-                  {label}
-                </div>
-              );
-            })}
+          <div className="guest-doctor-search__actions">
+            <button
+              className="secondary-button guest-doctor-search__reset"
+              type="button"
+              onClick={clearSearch}
+              disabled={loading || refreshing}
+            >
+              Clear filters
+            </button>
+            <button
+              className="primary-button guest-doctor-search__submit"
+              type="button"
+              onClick={() => void applySearch()}
+              disabled={loading || refreshing}
+            >
+              {refreshing ? "Searching…" : "Search doctors"}
+            </button>
           </div>
-          <button
-            className="primary-button guest-doctor-search__submit"
-            type="button"
-            onClick={() => void applySearch()}
-            disabled={loading || refreshing}
-          >
-            {refreshing ? "Searching…" : "Search doctors"}
-          </button>
-          <button
-            className="secondary-button guest-doctor-search__reset"
-            type="button"
-            onClick={clearSearch}
-            disabled={loading || refreshing}
-          >
-            Clear filters
-          </button>
         </div>
       </section>
 
