@@ -39,6 +39,13 @@ const emptyForm: ProfileForm = {
   address: "",
 };
 
+function normalizeGenderValue(gender: string | null | undefined) {
+  const normalized = (gender ?? "").trim().toUpperCase();
+  return normalized === "FEMALE" || normalized === "MALE" || normalized === "OTHER"
+    ? normalized
+    : "";
+}
+
 export default function ProfilePage() {
   const [form, setForm] = useState(emptyForm);
   const [hasProfile, setHasProfile] = useState(false);
@@ -59,7 +66,7 @@ export default function ProfilePage() {
           phone: profile.phone ?? "",
           nic: profile.nic ?? "",
           dateOfBirth: profile.dateOfBirth ?? "",
-          gender: profile.gender ?? "",
+          gender: normalizeGenderValue(profile.gender),
           address: profile.address ?? "",
         });
       })
@@ -176,9 +183,9 @@ export default function ProfilePage() {
               Gender
               <select className="field" name="gender" value={form.gender} onChange={update}>
                 <option value="">Choose</option>
-                <option>Female</option>
-                <option>Male</option>
-                <option>Other</option>
+                <option value="FEMALE">Female</option>
+                <option value="MALE">Male</option>
+                <option value="OTHER">Other</option>
               </select>
             </label>
             <label className="text-sm font-medium sm:col-span-2">
