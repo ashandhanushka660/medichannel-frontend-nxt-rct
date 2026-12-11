@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { apiRequest } from "@/lib/api";
 import { hasSessionHint } from "@/lib/session-cookie";
@@ -91,7 +92,7 @@ function isConsultationType(value: unknown): value is ConsultationType {
 
 function parseDirectory(value: unknown): DirectoryDoctor[] {
   if (!Array.isArray(value)) {
-    throw new Error("The hospital returned an invalid doctor directory.");
+    throw new TypeError("The hospital returned an invalid doctor directory.");
   }
 
   const rows = value.filter(isRecord);
@@ -145,7 +146,7 @@ function parseDirectory(value: unknown): DirectoryDoctor[] {
 
 function parseSpecialisations(value: unknown): Specialisation[] {
   if (!Array.isArray(value)) {
-    throw new Error("The hospital returned invalid specialisation data.");
+    throw new TypeError("The hospital returned invalid specialisation data.");
   }
 
   const byId = new Map<string, Specialisation>();
@@ -210,11 +211,11 @@ function DirectoryCard({
   doctor,
   isGuest,
   isCustomer,
-}: {
+}: Readonly<{
   doctor: DirectoryDoctor;
   isGuest: boolean;
   isCustomer: boolean;
-}) {
+}>) {
   const [badgeLabel, badgeTone] = availabilityOf(doctor);
   const appointmentHref = `/appointments?doctorId=${encodeURIComponent(
     doctor.doctorId
@@ -226,6 +227,26 @@ function DirectoryCard({
           doctor.endTime
         )}`
       : "";
+
+  let actions: ReactNode = null;
+  if (isCustomer) {
+    actions = (
+      <Link className="hospital-directory__book" href={appointmentHref}>
+        Book a session
+      </Link>
+    );
+  } else if (isGuest) {
+    actions = (
+      <>
+        <Link className="hospital-directory__login" href={loginHref}>
+          Log in to book
+        </Link>
+        <Link className="hospital-directory__register" href="/register">
+          Register
+        </Link>
+      </>
+    );
+  }
 
   return (
     <article className="hospital-directory__card">
@@ -279,22 +300,7 @@ function DirectoryCard({
         </div>
       </div>
 
-      <div className="hospital-directory__card-actions">
-        {isCustomer ? (
-          <Link className="hospital-directory__book" href={appointmentHref}>
-            Book a session
-          </Link>
-        ) : isGuest ? (
-          <>
-            <Link className="hospital-directory__login" href={loginHref}>
-              Log in to book
-            </Link>
-            <Link className="hospital-directory__register" href="/register">
-              Register
-            </Link>
-          </>
-        ) : null}
-      </div>
+      <div className="hospital-directory__card-actions">{actions}</div>
     </article>
   );
 }
@@ -319,7 +325,7 @@ export default function DoctorDirectory() {
     // Guests have no session hint. Treat them as guests without calling the
     // API, which would otherwise return 401 on every public visit.
     if (!hasSessionHint()) {
-      Promise.resolve().then(() => {
+      void Promise.resolve().then(() => {
         if (active) setViewerRole("GUEST");
       });
       return () => {
@@ -538,7 +544,7 @@ export default function DoctorDirectory() {
         aria-labelledby="directory-heading"
       >
         <p className="hospital-directory__eyebrow">
-          <span aria-hidden="true" />
+          <span aria-hidden="true" />{" "}
           Lanka Care Hospital · public directory
         </p>
         <h1 id="directory-heading">Hospital doctors</h1>
@@ -576,7 +582,7 @@ export default function DoctorDirectory() {
           </div>
         </div>
         <label>
-          Doctor name
+          <span>Doctor name</span>
           <input
             type="search"
             placeholder="e.g. Perera"
@@ -590,7 +596,7 @@ export default function DoctorDirectory() {
           />
         </label>
         <label>
-          Specialisation
+          <span>Specialisation</span>
           <select
             value={draftFilters.specialisationId}
             onChange={(event) =>
@@ -609,7 +615,7 @@ export default function DoctorDirectory() {
           </select>
         </label>
         <label>
-          Availability
+          <span>Availability</span>
           <select
             value={draftFilters.availability}
             onChange={(event) =>
@@ -625,7 +631,7 @@ export default function DoctorDirectory() {
           </select>
         </label>
         <label>
-          Consultation type
+          <span>Consultation type</span>
           <select
             value={draftFilters.consultationType}
             onChange={(event) =>
