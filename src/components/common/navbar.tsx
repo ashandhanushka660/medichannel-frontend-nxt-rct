@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { hasSessionHint } from "@/lib/session-cookie";
 
 type SessionUser = {
@@ -18,6 +18,7 @@ const dashboardByRole: Record<SessionUser["role"], string> = {
 
 export default function Navbar() {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [sessionError, setSessionError] = useState("");
 
@@ -112,8 +113,12 @@ export default function Navbar() {
         </div>
       </div>
       <nav className="site-nav" aria-label="Pages">
-        <Link href="/doctors">Hospital doctors</Link>
-        <Link href="/notices">Notices</Link>
+        <Link href="/doctors" aria-current={pathname === "/doctors" ? "page" : undefined}>
+          Hospital doctors
+        </Link>
+        <Link href="/notices" aria-current={pathname === "/notices" ? "page" : undefined}>
+          Notices
+        </Link>
       </nav>
       {sessionError && <p className="site-header__error" role="alert">{sessionError}</p>}
     </header>

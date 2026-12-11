@@ -8,7 +8,7 @@ const read = (path) =>
 const NOTICES = read("src/app/notices/page.tsx");
 const AUDIT = read("src/app/admin/audit-logs/page.tsx");
 const APPOINTMENTS = read("src/app/appointments/page.tsx");
-const DOCTORS = read("src/components/doctors/doctor-search.tsx");
+const DOCTORS = read("src/components/doctors/doctor-directory.tsx");
 const SPINNER = read("src/components/common/loading-indicator.tsx");
 const CSS = read("src/app/globals.css");
 
@@ -16,7 +16,7 @@ test("Next.js list pages keep their configured page sizes", () => {
   assert.match(NOTICES, /const PAGE_SIZE = 25;/);
   assert.match(AUDIT, /const PAGE_SIZE = 25;/);
   assert.match(APPOINTMENTS, /const APPOINTMENT_PAGE_SIZE = 10;/);
-  assert.match(DOCTORS, /usePagination\(filteredDoctors, 12\)/);
+  assert.match(DOCTORS, /const PAGE_SIZE = 20;/);
 });
 
 test("Next.js loading and empty states use the shared spinner and status", () => {
@@ -24,8 +24,8 @@ test("Next.js loading and empty states use the shared spinner and status", () =>
   assert.match(CSS, /@keyframes mc-spin/);
   assert.match(NOTICES, /<LoadingIndicator label="Loading notices\.\.\." \/>/);
   assert.match(NOTICES, /<DataStatus[\s\S]*count=\{notices\.length\}/);
-  assert.match(DOCTORS, /"Loading doctors…"/);
-  assert.match(DOCTORS, /Unable to load hospital doctors and sessions\./);
+  assert.match(DOCTORS, /"Loading hospital doctors…"/);
+  assert.match(DOCTORS, /Unable to load the hospital doctor directory right now\./);
   assert.match(AUDIT, /<DataStatus[\s\S]*count=\{logs\.length\}/);
 });
 

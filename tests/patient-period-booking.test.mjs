@@ -9,7 +9,7 @@ const BOOKING_CONFIRMATION = read(
   "../src/components/appointments/booking-confirmation.tsx"
 );
 const API = read("../src/lib/api.ts");
-const DOCTORS = read("../src/components/doctors/doctor-search.tsx");
+const DOCTORS = read("../src/components/doctors/doctor-directory.tsx");
 const WORKSPACE = read("../src/components/common/workspace.tsx");
 const LOGIN = read("../src/app/login/page.tsx");
 const SCHEDULE = read("../src/lib/clinic-schedule.ts");
@@ -71,10 +71,9 @@ test("clinic periods and duty hours match the number-issuing schedule", () => {
 });
 
 test("doctor cards carry their selection into the appointment search", () => {
-  assert.match(DOCTORS, /Select this doctor/);
-  assert.match(DOCTORS, /Continue with selected doctor/);
-  assert.match(DOCTORS, /type="radio"/);
-  assert.match(DOCTORS, /doctorId: doctor\.id/);
+  assert.match(DOCTORS, /Book a session/);
+  assert.match(DOCTORS, /\/appointments\?doctorId=\$\{encodeURIComponent\(/);
+  assert.match(DOCTORS, /doctor\.doctorId/);
   assert.match(APPOINTMENTS, /searchParams\.get\("doctorId"\)/);
   assert.match(APPOINTMENTS, /setSelectedDoctorId\(requestedDoctorId\)/);
 });
