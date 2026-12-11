@@ -26,7 +26,9 @@ test("booking confirmation lets patients revise and recheck the selected slot", 
   assert.match(APPOINTMENTS, /async function checkBookingAvailability\(\)/);
   assert.match(APPOINTMENTS, /sessions\/available-doctors\?\$\{criteriaKey\}/);
   assert.match(APPOINTMENTS, /This doctor is not available for the updated date and time slot/);
-  assert.match(APPOINTMENTS, /Add appointment/);
+  assert.match(APPOINTMENTS, /Selected/);
+  assert.match(APPOINTMENTS, /availabilityDoctorCard/);
+  assert.match(APPOINTMENTS, /type="radio"/);
   assert.match(APPOINTMENTS, /appointments\/preferred-slot/);
 });
 

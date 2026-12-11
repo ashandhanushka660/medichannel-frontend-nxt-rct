@@ -12,10 +12,10 @@ const DOCTORS = read("src/components/doctors/doctor-search.tsx");
 const SPINNER = read("src/components/common/loading-indicator.tsx");
 const CSS = read("src/app/globals.css");
 
-test("Next.js lists request 25 records per page", () => {
+test("Next.js list pages keep their configured page sizes", () => {
   assert.match(NOTICES, /const PAGE_SIZE = 25;/);
   assert.match(AUDIT, /const PAGE_SIZE = 25;/);
-  assert.match(APPOINTMENTS, /const APPOINTMENT_PAGE_SIZE = 25;/);
+  assert.match(APPOINTMENTS, /const APPOINTMENT_PAGE_SIZE = 10;/);
   assert.match(DOCTORS, /usePagination\(filteredDoctors, 12\)/);
 });
 

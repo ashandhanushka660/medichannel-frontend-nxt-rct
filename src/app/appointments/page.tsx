@@ -78,7 +78,7 @@ type QueueRequestState = {
   loading: boolean;
 };
 
-const APPOINTMENT_PAGE_SIZE = 25;
+const APPOINTMENT_PAGE_SIZE = 10;
 const CANCELLATION_CUTOFF_HOURS = 3;
 
 function requestErrorMessage(cause: unknown, fallback: string) {
@@ -1072,17 +1072,23 @@ function AppointmentsContent() {
                 </p>
               )}
               {availableDoctors.length > 0 && (
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid content-start gap-3 md:grid-cols-2">
+                  <div className={styles.availabilityResultsHeading}>
+                    <div>
+                      <h3>Available doctors</h3>
+                      <p>Select a doctor to review and confirm your booking.</p>
+                    </div>
+                    <span>{filteredAvailableDoctors.length} matches</span>
+                  </div>
                   {filteredAvailableDoctors.map((doctor) => (
-                    <article
+                    <label
                       key={doctor.doctorId}
-                    className={`rounded-xl border p-4 transition ${
+                      className={`${styles.availabilityDoctorCard} ${
                         selectedDoctorId === doctor.doctorId
-                          ? "border-blue-600 bg-blue-50 ring-2 ring-blue-100"
-                        : "border-slate-200"
+                          ? styles.availabilityDoctorCardSelected
+                          : ""
                       }`}
                     >
-                    <div className="flex items-start gap-3">
                       <input
                         type="radio"
                         name="available-doctor"
@@ -1095,39 +1101,34 @@ function AppointmentsContent() {
                           setBookingError("");
                           setReason("");
                         }}
-                        className="mt-1"
+                        className={styles.availabilityDoctorRadio}
                       />
-                        <span className="min-w-0 flex-1">
-                          <strong className="block">
+                      <span className={styles.availabilityDoctorInfo}>
+                        <span className={styles.availabilityDoctorName}>
+                          <strong>
                             Dr. {doctor.firstName} {doctor.lastName}
                           </strong>
-                          <span className="block text-sm text-slate-600">
-                            {doctor.specialisation}
-                          </span>
-                          <span className="mt-2 block text-sm font-semibold text-blue-800">
-                            {doctor.consultationFee === null
-                              ? "Fee not published"
-                              : `LKR ${doctor.consultationFee.toLocaleString()}`}
-                          </span>
+                          {selectedDoctorId === doctor.doctorId && (
+                            <span className={styles.availabilitySelectedTag}>
+                              Selected
+                            </span>
+                          )}
                         </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="secondary-button mt-4 w-full"
-                        aria-pressed={selectedDoctorId === doctor.doctorId}
-                        disabled={!resultsMatchCriteria}
-                        onClick={() => {
-                          setSelectedDoctorId(doctor.doctorId);
-                          setAvailabilityVerified(true);
-                          setBookingError("");
-                          setReason("");
-                        }}
-                      >
+                        <span className={styles.availabilityDoctorSpecialisation}>
+                            {doctor.specialisation}
+                        </span>
+                        <span className={styles.availabilityDoctorFee}>
+                          {doctor.consultationFee === null
+                            ? "Fee not published"
+                            : `LKR ${doctor.consultationFee.toLocaleString()}`}
+                        </span>
+                      </span>
+                      <span className={styles.availabilityDoctorAction}>
                         {selectedDoctorId === doctor.doctorId
-                          ? "Added to booking"
-                          : "Add appointment"}
-                      </button>
-                    </article>
+                          ? "Selected"
+                          : "Choose"}
+                      </span>
+                    </label>
                   ))}
                   {filteredAvailableDoctors.length === 0 && (
                     <p className="text-sm text-slate-600" role="status">
@@ -1247,32 +1248,19 @@ function AppointmentsContent() {
                     {formatSessionDateTime(appointment)} ·{" "}
                     {appointment.consultationType === "ONLINE"
                       ? "Online"
-                      : "Physical"}
+                      : appointment.roomNumber
+                        ? `Room ${appointment.roomNumber}`
+                        : "Physical"}
                   </p>
                 </div>
                 <div className={styles.appointmentSummary}>
-                  <span className={styles.appointmentId}>
-                    {appointment.appointmentId}
-                  </span>
                   <strong>Queue #{appointment.appointmentNumber}</strong>
-                  <span>
-                    LKR{" "}
-                    {appointment.consultationFeeLkr.toLocaleString("en-LK", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
+                  <span className={styles.appointmentStatus}>
+                    {appointment.status.replaceAll("_", " ")}
                   </span>
                 </div>
               </div>
               <div className={styles.appointmentBadges}>
-                <span className={styles.appointmentStatus}>
-                  {appointment.status.replaceAll("_", " ")}
-                </span>
-                <span className={styles.consultationBadge}>
-                  {appointment.consultationType === "ONLINE"
-                    ? "Online"
-                    : "Physical"}
-                </span>
                 <span
                   className={`${styles.paymentBadge} ${
                     appointment.paymentStatus === "PENDING"
@@ -1287,29 +1275,6 @@ function AppointmentsContent() {
                     Awaiting doctor acceptance
                   </span>
                 )}
-              </div>
-              <div className={styles.appointmentDetails}>
-                <div>
-                  <span>Allocated slot</span>
-                  <strong>
-                    {formatSessionDateTime(appointment)}
-                    {appointment.roomNumber
-                      ? ` · Room ${appointment.roomNumber}`
-                      : ""}
-                  </strong>
-                </div>
-                <div>
-                  <span>Consultation type</span>
-                  <strong>
-                    {appointment.consultationType === "ONLINE"
-                      ? "Online consultation"
-                      : "Physical consultation"}
-                  </strong>
-                </div>
-                <div>
-                  <span>Booking reference</span>
-                  <strong>{appointment.bookingReference}</strong>
-                </div>
               </div>
               <div className={styles.appointmentActions}>
                 {appointment.paymentStatus === "PENDING" &&
@@ -1408,35 +1373,44 @@ function AppointmentsContent() {
         )}
         {!loading && !pageError && (
           <DataStatus
-            count={historyAppointments.length}
-            noun={historyAppointments.length === 1 ? "closed appointment" : "closed appointments"}
+            count={historyTotalElements}
+            noun={historyTotalElements === 1 ? "closed appointment" : "closed appointments"}
             className="text-sm text-slate-500"
             emptyMessage="No closed appointment history was returned for your account."
           />
         )}
-        <div className="grid gap-4">
+        <div className={styles.historyList}>
           {historyAppointments.map((appointment) => (
-            <article className="card" key={appointment.appointmentId}>
-              <div className="flex flex-wrap justify-between gap-3">
+            <article className={styles.historyCard} key={appointment.appointmentId}>
+              <div className={styles.historyIdentity}>
                 <div>
-                  <h3 className="font-bold">{appointment.doctorName}</h3>
-                  <p className="text-sm text-blue-700">{appointment.specialisation}</p>
-                  <p className="mt-2 text-sm text-slate-600">
-                    {appointment.sessionDate} at {appointment.sessionStartTime}
-                    {appointment.roomNumber ? ` · Room ${appointment.roomNumber}` : " · Online"}
-                  </p>
+                  <h3>{appointment.doctorName}</h3>
+                  <p>{appointment.specialisation}</p>
                 </div>
-                <div className="text-sm">
-                  <p>Ref: {appointment.bookingReference}</p>
-                  <p>Appointment no. {appointment.appointmentNumber}</p>
-                  <p>Status: {appointment.status}</p>
-                  <p>Payment: {appointment.paymentStatus}</p>
+                <div className={styles.historyVisit}>
+                  <time dateTime={`${appointment.sessionDate}T${appointment.sessionStartTime}`}>
+                    {formatSessionDateTime(appointment)}
+                  </time>
+                  <span className={styles.historyStatus}>
+                    {appointment.status.replaceAll("_", " ")}
+                  </span>
                 </div>
               </div>
-              <div className="mt-4 flex flex-wrap gap-3">
+              <div className={styles.historyMeta}>
+                <span>Queue #{appointment.appointmentNumber}</span>
+                <span>
+                  {appointment.consultationType === "ONLINE"
+                    ? "Online"
+                    : appointment.roomNumber
+                      ? `Room ${appointment.roomNumber}`
+                      : "Physical"}
+                </span>
+                <span>Payment {appointment.paymentStatus.replaceAll("_", " ").toLowerCase()}</span>
+              </div>
+              <div className={styles.historyActions}>
                 {appointment.status === "COMPLETED" && (
                   <a
-                    className="text-sm font-semibold text-blue-700 underline"
+                    className={styles.historyLink}
                     href={`/consultation?appointmentId=${encodeURIComponent(
                       appointment.appointmentId
                     )}`}
@@ -1449,29 +1423,14 @@ function AppointmentsContent() {
           ))}
         </div>
         {!loading && historyTotalElements > 0 && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 text-xs">
-            <span className="text-slate-500">
-              History page {page + 1} of {totalPages} ({historyTotalElements} total)
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={page <= 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={page + 1 >= totalPages}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-              </button>
-            </div>
-          </div>
+          <Pagination
+            page={page + 1}
+            pageSize={APPOINTMENT_PAGE_SIZE}
+            totalElements={historyTotalElements}
+            totalPages={totalPages}
+            onChange={(nextPage) => setPage(nextPage - 1)}
+            label="closed appointments"
+          />
         )}
         <p className="mt-4 text-sm text-slate-500">
           Your live queue number, now-serving update and notifications appear in
