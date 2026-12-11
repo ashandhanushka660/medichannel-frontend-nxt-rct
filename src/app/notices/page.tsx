@@ -7,6 +7,7 @@ import Pagination, {
 } from "@/components/common/pagination";
 import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
 import { apiRequest } from "@/lib/api";
+import styles from "./notices.module.css";
 
 type Notice = {
   id: string;
@@ -67,21 +68,22 @@ export default function NoticesPage() {
 
   return (
     <PublicLayout>
-      <div className="mx-auto max-w-4xl">
-        <h1 className="page-title">Hospital Notices</h1>
-        <p className="mb-7 mt-2 text-sm text-slate-500">
-          Published announcements from Lanka Care Hospital.
-        </p>
+      <div className={styles.page}>
+        <header className={styles.heading}>
+          <span className={styles.eyebrow}>Hospital updates</span>
+          <h1>Hospital notices</h1>
+          <p>Published announcements and important updates from Lanka Care Hospital.</p>
+        </header>
 
         {loading && (
-          <p className="card text-slate-500">
+          <div className={styles.state}>
             <LoadingIndicator label="Loading notices..." />
-          </p>
+          </div>
         )}
         {error && (
           <p
             role="alert"
-            className="rounded-lg bg-red-50 p-4 text-sm text-red-700"
+            className={styles.error}
           >
             {error}
           </p>
@@ -90,27 +92,34 @@ export default function NoticesPage() {
           <DataStatus
             count={notices.length}
             noun={notices.length === 1 ? "notice" : "notices"}
-            className="card text-slate-500"
+            className={styles.count}
             emptyMessage="No published notices are available right now."
           />
         )}
 
-        <div className="grid gap-4">
+        <section className={styles.list} aria-label="Published hospital notices">
           {notices.map((notice) => (
-            <article className="card" key={notice.id}>
-              <h2 className="text-lg font-bold">{notice.title}</h2>
-              <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">
-                {notice.body}
-              </p>
-              <p className="mt-4 text-xs text-slate-500">
-                {notice.publishedAt
-                  ? `Published ${formatDate(notice.publishedAt)}`
-                  : "Publication date not available"}
-                {notice.createdByName ? ` · ${notice.createdByName}` : ""}
-              </p>
+            <article className={styles.notice} key={notice.id}>
+              <div className={styles.noticeMeta}>
+                <span className={styles.noticeType}>Hospital announcement</span>
+                <time
+                  dateTime={notice.publishedAt ?? undefined}
+                  className={styles.published}
+                >
+                  {notice.publishedAt
+                    ? `Published ${formatDate(notice.publishedAt)}`
+                    : "Publication date not available"}
+                </time>
+              </div>
+              <h2>{notice.title}</h2>
+              {notice.body && <p className={styles.body}>{notice.body}</p>}
+              <footer className={styles.footer}>
+                <span className={styles.bylineLabel}>Published by</span>
+                <span>{notice.createdByName || "Hospital administration"}</span>
+              </footer>
             </article>
           ))}
-        </div>
+        </section>
 
         {!error && (
           <Pagination
