@@ -328,6 +328,29 @@ export default function ManagerSessions() {
       setError("Select an active consultation room for a physical session.");
       return;
     }
+    const maxAppointments = Number(sessionForm.maxAppointments);
+    if (
+      !Number.isInteger(maxAppointments) ||
+      maxAppointments < 1 ||
+      maxAppointments > 60
+    ) {
+      setError("Maximum patients must be a whole number between 1 and 60.");
+      return;
+    }
+    const minutesPerPatient = Number(sessionForm.minutesPerPatient);
+    if (
+      !Number.isInteger(minutesPerPatient) ||
+      minutesPerPatient < 5 ||
+      minutesPerPatient > 30
+    ) {
+      setError("Minutes per patient must be a whole number between 5 and 30.");
+      return;
+    }
+    const feeLkr = Number(sessionForm.feeLkr);
+    if (!Number.isFinite(feeLkr) || feeLkr < 0) {
+      setError("The consultation fee must be a number of 0 or more.");
+      return;
+    }
 
     setActionId("session");
     setError("");
@@ -339,9 +362,9 @@ export default function ManagerSessions() {
       startTime: sessionForm.startTime,
       endTime: sessionForm.endTime,
       consultationType: sessionForm.consultationType,
-      maxAppointments: Number(sessionForm.maxAppointments),
-      minutesPerPatient: Number(sessionForm.minutesPerPatient),
-      feeLkr: Number(sessionForm.feeLkr),
+      maxAppointments,
+      minutesPerPatient,
+      feeLkr,
     };
     try {
       await apiRequest(
@@ -388,8 +411,8 @@ export default function ManagerSessions() {
 
   async function saveDelay(sessionId: string) {
     const minutes = Number(delayMinutes[sessionId] ?? "0");
-    if (!Number.isInteger(minutes) || minutes < 0) {
-      setError("Delay must be a non-negative number of whole minutes.");
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 480) {
+      setError("Delay must be a whole number of minutes between 0 and 480.");
       return;
     }
     setActionId(sessionId);
@@ -708,6 +731,7 @@ export default function ManagerSessions() {
                               aria-label={`Delay minutes for ${session.doctorName ?? "session"}`}
                               type="number"
                               min="0"
+                              max="480"
                               step="1"
                               value={delayMinutes[session.sessionId || session.id || ""] ?? String(session.delayMinutes ?? 0)}
                               onChange={(event) => setDelayMinutes({

@@ -13,6 +13,7 @@ import Workspace, {
 import Pagination, { usePagination } from "@/components/common/pagination";
 import { LoadingIndicator } from "@/components/common/loading-indicator";
 import { AdminMessage, AdminPanel } from "@/components/admin/admin-ui";
+import { SLMC_HINT, isValidSlmc, normalizeSlmc } from "@/lib/validation";
 import styles from "@/components/admin/admin-ui.module.css";
 import { apiRequest } from "@/lib/api";
 
@@ -307,12 +308,20 @@ export default function AdminUsers() {
         if (!dialog.user.doctorId) {
           throw new Error("This doctor account has no clinical profile to edit.");
         }
+        const registration = normalizeSlmc(editRegistrationNumber);
+        if (!isValidSlmc(registration)) {
+          throw new Error(`Enter the SLMC registration number. ${SLMC_HINT}`);
+        }
+        const fee = Number(editConsultationFee);
+        if (!Number.isFinite(fee) || fee < 0) {
+          throw new Error("Consultation fee must be a number of 0 or more.");
+        }
         await apiRequest(`doctors/${encodeURIComponent(dialog.user.doctorId)}`, {
           method: "PUT",
           body: JSON.stringify({
             firstName: editFirstName.trim(),
             lastName: editLastName.trim(),
-            registrationNumber: editRegistrationNumber.trim(),
+            registrationNumber: registration,
             qualification: editQualification.trim() || null,
             specialisationId: editSpecialisationId,
             consultationFee: Number(editConsultationFee),
@@ -654,6 +663,9 @@ export default function AdminUsers() {
                       Registration number
                       <input
                         required
+                        maxLength={10}
+                        placeholder="SLMC-12345"
+                        title={SLMC_HINT}
                         value={editRegistrationNumber}
                         onChange={(event) =>
                           setEditRegistrationNumber(event.target.value)
@@ -704,6 +716,7 @@ export default function AdminUsers() {
                     <input
                       required
                       type="email"
+                      maxLength={254}
                       value={editEmail}
                       onChange={(event) => setEditEmail(event.target.value)}
                     />

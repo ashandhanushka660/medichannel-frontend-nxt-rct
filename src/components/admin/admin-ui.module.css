@@ -112,6 +112,14 @@
   outline-offset: 1px;
 }
 
+.fieldHint {
+  display: block;
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+}
+
 .formWide {
   grid-column: 1 / -1;
 }

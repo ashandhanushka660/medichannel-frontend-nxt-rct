@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
 import Workspace from "@/components/common/workspace";
 import { apiRequest } from "@/lib/api";
+import { SLMC_HINT, isValidSlmc, normalizeSlmc } from "@/lib/validation";
 import styles from "./doctors.module.css";
 
 type Doctor = {
@@ -166,17 +167,31 @@ export default function ManagerDoctors() {
     if (!selectedDoctorId) return;
     setActionKey("doctor");
     clearFeedback();
+
+    const registration = normalizeSlmc(doctorForm.registrationNumber);
+    if (!isValidSlmc(registration)) {
+      setError(`Enter the SLMC registration number. ${SLMC_HINT}`);
+      setActionKey("");
+      return;
+    }
+    const fee = Number(doctorForm.consultationFee);
+    if (!Number.isFinite(fee) || fee < 0) {
+      setError("Consultation fee must be a number of 0 or more.");
+      setActionKey("");
+      return;
+    }
+
     try {
       await apiRequest(`doctors/${selectedDoctorId}`, {
         method: "PUT",
         body: JSON.stringify({
           firstName: doctorForm.firstName.trim(),
           lastName: doctorForm.lastName.trim(),
-          registrationNumber: doctorForm.registrationNumber.trim(),
+          registrationNumber: registration,
           qualification: doctorForm.qualification.trim() || null,
           biography: doctorForm.biography.trim() || null,
           specialisationId: doctorForm.specialisationId,
-          consultationFee: Number(doctorForm.consultationFee),
+          consultationFee: fee,
         }),
       });
       setSuccess("Doctor profile updated.");
@@ -429,7 +444,15 @@ export default function ManagerDoctors() {
                   </label>
                   <label className="text-sm font-medium">
                     SLMC registration number
-                    <input required maxLength={100} value={doctorForm.registrationNumber} onChange={(event) => setDoctorForm({ ...doctorForm, registrationNumber: event.target.value })} className="field mt-1" />
+                    <input
+                      required
+                      maxLength={10}
+                      placeholder="SLMC-12345"
+                      title={SLMC_HINT}
+                      value={doctorForm.registrationNumber}
+                      onChange={(event) => setDoctorForm({ ...doctorForm, registrationNumber: event.target.value })}
+                      className="field mt-1"
+                    />
                   </label>
                   <label className="text-sm font-medium">
                     Qualification

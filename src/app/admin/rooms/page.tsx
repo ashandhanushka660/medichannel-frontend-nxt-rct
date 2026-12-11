@@ -101,6 +101,11 @@ export default function AdminRoomsPage() {
     event.preventDefault();
     setError("");
     setSuccess("");
+    const capacityValue = Number(capacity);
+    if (!Number.isInteger(capacityValue) || capacityValue < 1 || capacityValue > 100) {
+      setError("Room capacity must be a whole number between 1 and 100.");
+      return;
+    }
     setSubmitting(true);
     try {
       const created = await apiRequest<{ roomNumber?: string }>("rooms", {
@@ -110,7 +115,7 @@ export default function AdminRoomsPage() {
           name: name.trim(),
           location: location.trim() || null,
           roomType,
-          capacity: Number(capacity),
+          capacity: capacityValue,
         }),
       });
       setSuccess(
