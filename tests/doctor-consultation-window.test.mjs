@@ -108,6 +108,8 @@ test("the clinical summary form publishes notes to the patient", () => {
   assert.ok(DOCTOR_WINDOW.includes("Cancel"));
   assert.ok(DOCTOR_WINDOW.includes("Print summary &amp; prescription"));
   assert.ok(CSS.includes(".consultation-summary-form"));
+  assert.ok(CSS.includes(".consultation-summary-editor__head"));
+  assert.ok(CSS.includes("max-width: 100%"));
 });
 
 test("the new window styles and chat role styles are present in the stylesheet", () => {
