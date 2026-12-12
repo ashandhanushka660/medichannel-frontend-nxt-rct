@@ -1299,6 +1299,7 @@ export default function DoctorConsultationWorkspace() {
                     <button
                       type="button"
                       className="primary-button"
+                      disabled={!canWriteSummary}
                       onClick={() =>
                         document
                           .getElementById("summary-diagnosis")
@@ -1314,15 +1315,24 @@ export default function DoctorConsultationWorkspace() {
                       <button
                         type="button"
                         className="primary-button"
+                        disabled={!canWriteSummary}
                         onClick={() =>
                           document
                             .getElementById("summary-diagnosis")
                             ?.focus({ preventScroll: false })
                         }
                       >
-                        Write summary
+                        {canWriteSummary ? "Write summary" : "Start consultation first"}
                       </button>
                     </div>
+                    {!canWriteSummary && (
+                      <p className="text-sm text-slate-600" role="status">
+                        The clinical summary unlocks when you start the
+                        consultation. Use <strong>Start consultation</strong> on
+                        the patient&apos;s appointment (or pick an in-progress
+                        visit) to enable these fields.
+                      </p>
+                    )}
                     <form
                       onSubmit={publishSummary}
                       className="consultation-summary-form"

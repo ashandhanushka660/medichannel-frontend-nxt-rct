@@ -79,14 +79,22 @@ function requestErrorMessage(cause: unknown, fallback: string) {
   return cause instanceof Error ? cause.message : fallback;
 }
 
-function sortConsultations(appointments: PatientAppointment[]) {
+function consultationPriority(appointment: PatientAppointment) {
+  if (appointment.status === "IN_CONSULTATION") {
+    // A live online consultation is the one with an open chat room, so it is
+    // always the most useful thing to show first.
+    return appointment.consultationType === "ONLINE" ? 0 : 1;
+  }
+  if (appointment.status === "COMPLETED") return 2;
   const priority: Record<string, number> = {
-    IN_CONSULTATION: 0,
-    ARRIVED: 1,
-    CHECKED_IN: 2,
-    BOOKED: 3,
-    COMPLETED: 4,
+    ARRIVED: 3,
+    CHECKED_IN: 4,
+    BOOKED: 5,
   };
+  return priority[appointment.status] ?? 9;
+}
+
+function sortConsultations(appointments: PatientAppointment[]) {
   return appointments
     .filter((appointment) =>
       ["IN_CONSULTATION", "ARRIVED", "CHECKED_IN", "BOOKED", "COMPLETED"].includes(
@@ -95,7 +103,7 @@ function sortConsultations(appointments: PatientAppointment[]) {
     )
     .sort((left, right) => {
       const byStatus =
-        (priority[left.status] ?? 9) - (priority[right.status] ?? 9);
+        consultationPriority(left) - consultationPriority(right);
       if (byStatus) return byStatus;
       const byDate = left.sessionDate.localeCompare(right.sessionDate);
       if (byDate) return left.status === "COMPLETED" ? -byDate : byDate;
@@ -229,7 +237,13 @@ function PatientConsultationRoomContent({
           rows.find(
             (row) => row.appointmentId === requestedAppointmentId
           ) ??
+          rows.find(
+            (row) =>
+              row.status === "IN_CONSULTATION" &&
+              row.consultationType === "ONLINE"
+          ) ??
           rows.find((row) => row.status === "IN_CONSULTATION") ??
+          rows.find((row) => row.status === "COMPLETED") ??
           rows[0] ??
           null;
 
@@ -695,7 +709,7 @@ function PatientConsultationRoomContent({
                   </div>
                   <p className="text-sm text-slate-600">
                     {appointment.consultationType !== "ONLINE"
-                      ? "Private chat is available for online consultations."
+                      ? "Private chat is available for online consultations. Select an online visit from the list above."
                       : appointment.status === "COMPLETED"
                         ? "No chat transcript is available for this consultation."
                         : "The private chat will open when the doctor starts your consultation."}
@@ -760,7 +774,7 @@ function PatientConsultationRoomContent({
                       {summaryMessage ||
                         (isCompleted
                           ? "Your doctor has not published the summary yet."
-                          : "The clinical summary and prescription will be available here after your consultation.")}
+                          : "The clinical summary and prescription will be available here after your consultation. Select a completed visit from the list above to read a published record.")}
                     </p>
                   )}
                   <button
@@ -788,8 +802,11 @@ function PatientConsultationRoomContent({
               <div className="consultation-feedback__body">
                 {!isCompleted ? (
                   <p className="text-sm text-slate-600">
-                    Your doctor will complete the consultation and publish the
-                    clinical record before feedback is available.
+                    Feedback opens once the doctor completes your visit and
+                    publishes the clinical record. Completed visits appear in
+                    the &ldquo;Your consultations&rdquo; list above &mdash;
+                    select one to read its summary and leave your rating and
+                    comment.
                   </p>
                 ) : review ? (
                   <div className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-900">
