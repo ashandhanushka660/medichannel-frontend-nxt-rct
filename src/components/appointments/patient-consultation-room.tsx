@@ -164,6 +164,10 @@ function statusLabel(status: string) {
   return status.replaceAll("_", " ");
 }
 
+function consultationTypeLabel(type: "PHYSICAL" | "ONLINE") {
+  return type === "ONLINE" ? "Online" : "Physical";
+}
+
 export default function PatientConsultationRoom() {
   const searchParams = useSearchParams();
   const appointmentId = searchParams.get("appointmentId") ?? "";
@@ -391,6 +395,49 @@ function PatientConsultationRoomContent({
     }
   }
 
+  // Until the consultation reaches a terminal state the doctor may start,
+  // complete or publish the summary at any moment, so keep the patient's view
+  // in step with the server without forcing them to press Refresh.
+  useEffect(() => {
+    if (!appointment) return;
+    if (["COMPLETED", "CANCELLED", "NO_SHOW"].includes(appointment.status)) {
+      return;
+    }
+    const appointmentId = appointment.appointmentId;
+    const timer = window.setInterval(() => {
+      void apiRequest<PatientAppointment>(
+        `appointments/${encodeURIComponent(appointmentId)}`
+      )
+        .then(async (refreshed) => {
+          setAppointment(refreshed);
+          setAppointments((current) =>
+            sortConsultations(
+              current.map((item) =>
+                item.appointmentId === refreshed.appointmentId
+                  ? refreshed
+                  : item
+              )
+            )
+          );
+          const record = await loadCompletedRecord(refreshed);
+          setSummary(record.summary);
+          setReview(record.review);
+          setSummaryMessage(record.summaryMessage);
+          setError(record.error);
+          setFeedbackError(record.feedbackError);
+          if (record.review) {
+            setRating(String(record.review.rating));
+            setComment(record.review.comment ?? "");
+          }
+          setQueueRefreshVersion((version) => version + 1);
+        })
+        .catch(() => {
+          // Keep the last known state; the user can still press Refresh.
+        });
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [appointment?.appointmentId, appointment?.status]);
+
   async function submitFeedback(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!appointment || appointment.status !== "COMPLETED") return;
@@ -443,6 +490,12 @@ function PatientConsultationRoomContent({
   const onlineRoomIsOpen =
     appointment?.consultationType === "ONLINE" &&
     ["IN_CONSULTATION", "COMPLETED"].includes(appointment.status);
+  const liveConsultation =
+    appointments.find(
+      (item) =>
+        item.status === "IN_CONSULTATION" &&
+        item.appointmentId !== appointment?.appointmentId
+    ) ?? null;
 
   return (
     <Workspace
@@ -505,7 +558,7 @@ function PatientConsultationRoomContent({
                 searchPlaceholder="Search your consultations…"
                 options={appointments.map((item) => ({
                   value: item.appointmentId,
-                  label: `${item.bookingReference} · Dr. ${item.doctorName} · ${item.sessionDate} · ${statusLabel(item.status)}`,
+                  label: `${item.bookingReference} · Dr. ${item.doctorName} · ${item.sessionDate} · ${consultationTypeLabel(item.consultationType)} · ${statusLabel(item.status)}`,
                 }))}
               />
               {appointment && (
@@ -518,6 +571,26 @@ function PatientConsultationRoomContent({
             </div>
           )}
         </section>
+
+        {liveConsultation && (
+          <p
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-900"
+          >
+            <span>
+              A consultation with Dr. {liveConsultation.doctorName} is happening
+              right now. Its private chat and live queue are in that
+              consultation, not the one currently selected.
+            </span>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => chooseAppointment(liveConsultation.appointmentId)}
+            >
+              Open live consultation
+            </button>
+          </p>
+        )}
 
         {error && (
           <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
