@@ -57,6 +57,10 @@ type DoctorReviewsResponse = {
   reviews: PatientFeedback[];
 };
 
+type RescheduledSession = {
+  sessionDate: string;
+};
+
 type SummaryForm = {
   symptoms: string;
   diagnosis: string;
@@ -74,6 +78,15 @@ const EMPTY_SUMMARY: SummaryForm = {
   followUpInstructions: "",
   followUpDate: "",
 };
+
+function clinicTodayISO() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
 
 function requestErrorMessage(cause: unknown, fallback: string) {
   if (cause instanceof ApiError) {
@@ -165,13 +178,9 @@ export default function DoctorConsultationWorkspace() {
   const [activeAppointments, setActiveAppointments] = useState<
     DoctorAppointment[]
   >([]);
-  const [historyAppointments, setHistoryAppointments] = useState<
-    DoctorAppointment[]
-  >([]);
   const [selectedAppointment, setSelectedAppointment] =
     useState<DoctorAppointment | null>(null);
-  const [notesDate, setNotesDate] = useState("");
-  const [notesSessionId, setNotesSessionId] = useState("");
+  const [rescheduleDate, setRescheduleDate] = useState("");
   const [summary, setSummary] = useState<ConsultationSummary | null>(null);
   const [summaryForm, setSummaryForm] = useState<SummaryForm>(EMPTY_SUMMARY);
   const [decliningId, setDecliningId] = useState<string | null>(null);
@@ -183,6 +192,7 @@ export default function DoctorConsultationWorkspace() {
   const [loading, setLoading] = useState(true);
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [savingSummary, setSavingSummary] = useState(false);
+  const [savingReschedule, setSavingReschedule] = useState(false);
   const [pageError, setPageError] = useState("");
   const [summaryError, setSummaryError] = useState("");
   const [summaryMessage, setSummaryMessage] = useState("");
@@ -213,7 +223,6 @@ export default function DoctorConsultationWorkspace() {
       history: DoctorAppointment[];
     }) => {
       setActiveAppointments(result.active);
-      setHistoryAppointments(result.history);
     },
     []
   );
@@ -341,8 +350,7 @@ export default function DoctorConsultationWorkspace() {
 
   async function selectAppointment(appointment: DoctorAppointment) {
     setSelectedAppointment(appointment);
-    setNotesDate(appointment.sessionDate);
-    setNotesSessionId(appointment.sessionId);
+    setRescheduleDate(appointment.sessionDate);
     setSummary(null);
     setSummaryForm(EMPTY_SUMMARY);
     setSummaryError("");
@@ -497,6 +505,46 @@ export default function DoctorConsultationWorkspace() {
     }
   }
 
+  async function rescheduleConsultation() {
+    if (!selectedAppointment) return;
+    if (!rescheduleDate) {
+      setPageError("Choose a rescheduling date.");
+      return;
+    }
+    setSavingReschedule(true);
+    setPageError("");
+    setMessage("");
+    try {
+      const saved = await apiRequest<RescheduledSession>(
+        `sessions/${selectedAppointment.sessionId}/reschedule`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ sessionDate: rescheduleDate }),
+        }
+      );
+      const updatedAppointment = {
+        ...selectedAppointment,
+        sessionDate: saved.sessionDate,
+      };
+      setActiveAppointments((current) =>
+        current.map((appointment) =>
+          appointment.sessionId === selectedAppointment.sessionId
+            ? { ...appointment, sessionDate: saved.sessionDate }
+            : appointment
+        )
+      );
+      setSelectedAppointment(updatedAppointment);
+      setRescheduleDate(saved.sessionDate);
+      setMessage(`Consultation rescheduled to ${saved.sessionDate}.`);
+    } catch (cause) {
+      setPageError(
+        requestErrorMessage(cause, "Unable to reschedule this consultation.")
+      );
+    } finally {
+      setSavingReschedule(false);
+    }
+  }
+
   async function cancelAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!cancelingId) return;
@@ -537,7 +585,9 @@ export default function DoctorConsultationWorkspace() {
       );
       const started = { ...appointment, ...updated };
       void selectAppointment(started);
-      document.getElementById("notes")?.scrollIntoView({ behavior: "smooth" });
+      document
+        .getElementById("consultation-window")
+        ?.scrollIntoView({ behavior: "smooth" });
       setMessage("Consultation started. Complete the clinical summary before publishing it.");
       await reloadAppointments();
     } catch (cause) {
@@ -608,11 +658,6 @@ export default function DoctorConsultationWorkspace() {
     value: SummaryForm[K]
   ) {
     setSummaryForm((current) => ({ ...current, [key]: value }));
-  }
-
-  function openAppointmentNotes(appointment: DoctorAppointment) {
-    void selectAppointment(appointment);
-    document.getElementById("notes")?.scrollIntoView({ behavior: "smooth" });
   }
 
   function renderAppointment(appointment: DoctorAppointment, history = false) {
@@ -868,7 +913,12 @@ export default function DoctorConsultationWorkspace() {
             <button
               className="secondary-button"
               type="button"
-              onClick={() => openAppointmentNotes(appointment)}
+              onClick={() => {
+                void selectAppointment(appointment);
+                document
+                  .getElementById("consultation-window")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
             >
               Open consultation workspace
             </button>
@@ -887,29 +937,6 @@ export default function DoctorConsultationWorkspace() {
     );
   }
 
-  const allAppointments = [...activeAppointments, ...historyAppointments];
-  const noteDates = Array.from(
-    new Set(allAppointments.map((appointment) => appointment.sessionDate))
-  ).sort((left, right) => right.localeCompare(left));
-  const effectiveNotesDate =
-    notesDate && noteDates.includes(notesDate) ? notesDate : noteDates[0] ?? "";
-  const noteSessionOptions = Array.from(
-    new Map(
-      allAppointments
-        .filter((appointment) => appointment.sessionDate === effectiveNotesDate)
-        .map((appointment) => [appointment.sessionId, appointment] as const)
-    ).values()
-  ).sort((left, right) => left.startTime.localeCompare(right.startTime));
-  const effectiveNotesSessionId = noteSessionOptions.some(
-    (appointment) => appointment.sessionId === notesSessionId
-  )
-    ? notesSessionId
-    : noteSessionOptions[0]?.sessionId ?? "";
-  const notePatients = allAppointments.filter(
-    (appointment) =>
-      appointment.sessionDate === effectiveNotesDate &&
-      appointment.sessionId === effectiveNotesSessionId
-  );
   const canWriteSummary =
     selectedAppointment !== null &&
     ["IN_CONSULTATION", "COMPLETED"].includes(selectedAppointment.status);
@@ -1053,12 +1080,51 @@ export default function DoctorConsultationWorkspace() {
                 }}
                 placeholder="Select a consultation"
                 searchPlaceholder="Search appointments…"
-                options={activeAppointments.map((appointment) => ({
-                  value: appointment.appointmentId,
-                  label: `${appointment.bookingReference} · ${appointment.patientName} · ${appointment.sessionDate} · ${formatStatus(appointment)}`,
-                }))}
-              />
+               options={activeAppointments.map((appointment) => ({
+                 value: appointment.appointmentId,
+                 label: `${appointment.bookingReference} · ${appointment.patientName} · ${appointment.sessionDate} · ${formatStatus(appointment)}`,
+               }))}
+             />
             </div>
+
+            {selectedAppointment && (
+              <section
+                className="consultation-window__reschedule"
+                aria-label="Reschedule consultation"
+              >
+                <div>
+                  <h3>Reschedule consultation</h3>
+                  <p>
+                    Move this consultation session and its queue to a new date.
+                  </p>
+                </div>
+                <div className="consultation-window__reschedule-controls">
+                  <label>
+                    Rescheduling date
+                    <input
+                      className="field"
+                      type="date"
+                      min={clinicTodayISO()}
+                      value={rescheduleDate}
+                      onChange={(event) => setRescheduleDate(event.target.value)}
+                      disabled={savingReschedule}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => void rescheduleConsultation()}
+                    disabled={
+                      savingReschedule ||
+                      !rescheduleDate ||
+                      rescheduleDate === selectedAppointment.sessionDate
+                    }
+                  >
+                    {savingReschedule ? "Rescheduling…" : "Save new date"}
+                  </button>
+                </div>
+              </section>
+            )}
 
             {consultationNotice && !noticeDismissed && (
               <div className="consultation-window__notice" role="alert">
@@ -1078,12 +1144,14 @@ export default function DoctorConsultationWorkspace() {
                 {selectedAppointment &&
                 selectedAppointment.consultationType === "ONLINE" &&
                 selectedAppointment.status === "IN_CONSULTATION" ? (
-                  <ConsultationChat
-                    appointmentId={selectedAppointment.appointmentId}
-                    status={selectedAppointment.status}
-                    viewerRole="DOCTOR"
-                    variant="room"
-                  />
+                  <div id="consultation-chat">
+                    <ConsultationChat
+                      appointmentId={selectedAppointment.appointmentId}
+                      status={selectedAppointment.status}
+                      viewerRole="DOCTOR"
+                      variant="room"
+                    />
+                  </div>
                 ) : selectedAppointment ? (
                   <section
                     className="consultation-room__chat card"
@@ -1179,7 +1247,11 @@ export default function DoctorConsultationWorkspace() {
                   </p>
                 </div>
                 <div className="consultation-room__summary-body">
-                  {summary ? (
+                  {loadingSummary ? (
+                    <p className="text-sm text-slate-600">
+                      Loading the saved clinical record…
+                    </p>
+                  ) : summary ? (
                     <div className="grid gap-3">
                       <SummaryField label="Symptoms" value={summary.symptoms} />
                       <SummaryField
@@ -1256,6 +1328,19 @@ export default function DoctorConsultationWorkspace() {
                       className="consultation-summary-form"
                     >
                         <label>
+                          Symptoms
+                          <textarea
+                            className="field mt-1 min-h-20"
+                            maxLength={2000}
+                            placeholder="Patient symptoms…"
+                            value={summaryForm.symptoms}
+                            onChange={(event) =>
+                              updateSummaryField("symptoms", event.target.value)
+                            }
+                            disabled={!canWriteSummary}
+                          />
+                        </label>
+                        <label>
                           Diagnosis summary *
                           <textarea
                             id="summary-diagnosis"
@@ -1274,6 +1359,22 @@ export default function DoctorConsultationWorkspace() {
                           />
                         </label>
                         <label>
+                          Clinical notes and treatment
+                          <textarea
+                            className="field mt-1 min-h-20"
+                            maxLength={4000}
+                            placeholder="Clinical notes and treatment…"
+                            value={summaryForm.treatmentNotes}
+                            onChange={(event) =>
+                              updateSummaryField(
+                                "treatmentNotes",
+                                event.target.value
+                              )
+                            }
+                            disabled={!canWriteSummary}
+                          />
+                        </label>
+                        <label>
                           Advice and prescription
                           <textarea
                             className="field mt-1 min-h-20"
@@ -1283,6 +1384,21 @@ export default function DoctorConsultationWorkspace() {
                             onChange={(event) =>
                               updateSummaryField(
                                 "prescription",
+                                event.target.value
+                              )
+                            }
+                            disabled={!canWriteSummary}
+                          />
+                        </label>
+                        <label>
+                          Recommended follow-up date
+                          <input
+                            className="field"
+                            type="date"
+                            value={summaryForm.followUpDate}
+                            onChange={(event) =>
+                              updateSummaryField(
+                                "followUpDate",
                                 event.target.value
                               )
                             }
@@ -1448,306 +1564,6 @@ export default function DoctorConsultationWorkspace() {
           </div>
         </section>
 
-        <section id="notes" className="doctor-notes-layout">
-          <div className="doctor-notes">
-            <header className="doctor-records__header doctor-notes__header">
-              <div>
-                <h2>
-                  {selectedAppointment
-                    ? `Consultation notes · ${selectedAppointment.patientName}`
-                    : "Consultation notes"}
-                </h2>
-                <p>
-                  {selectedAppointment
-                    ? `${selectedAppointment.sessionDate} · Appointment #${selectedAppointment.appointmentNumber} · ${selectedAppointment.status.replaceAll("_", " ")}`
-                    : "Select a date, session, and patient to write or review notes."}
-                </p>
-              </div>
-              {selectedAppointment &&
-                selectedAppointment.consultationType === "ONLINE" &&
-                canWriteSummary && (
-                  <a
-                    className="secondary-button doctor-records__action"
-                    href="#consultation-chat"
-                  >
-                    Open Live Chat
-                  </a>
-                )}
-            </header>
-
-            <div className="doctor-notes__selectors">
-              <label>
-                <span>1. Select date</span>
-                <SearchableSelect
-                  value={effectiveNotesDate}
-                  onChange={(nextDate) => {
-                    setNotesDate(nextDate);
-                    setNotesSessionId("");
-                    setSelectedAppointment(null);
-                    setSummary(null);
-                    setSummaryForm(EMPTY_SUMMARY);
-                  }}
-                  placeholder={
-                    noteDates.length === 0 ? "No dates available" : undefined
-                  }
-                  searchPlaceholder="Search dates…"
-                  options={noteDates.map((date) => ({
-                    value: date,
-                    label: date,
-                  }))}
-                />
-              </label>
-              <label>
-                <span>2. Session number</span>
-                <SearchableSelect
-                  value={effectiveNotesSessionId}
-                  onChange={(nextSessionId) => {
-                    setNotesSessionId(nextSessionId);
-                    setSelectedAppointment(null);
-                    setSummary(null);
-                    setSummaryForm(EMPTY_SUMMARY);
-                  }}
-                  disabled={noteSessionOptions.length === 0}
-                  placeholder={
-                    noteSessionOptions.length === 0
-                      ? "No sessions in this date"
-                      : undefined
-                  }
-                  searchPlaceholder="Search sessions…"
-                  options={noteSessionOptions.map((appointment, index) => ({
-                    value: appointment.sessionId,
-                    label: `Session ${index + 1} · ${appointment.startTime} · ${appointment.consultationType}`,
-                  }))}
-                />
-              </label>
-              <label>
-                <span>3. Patient name</span>
-                <SearchableSelect
-                  value={
-                    notePatients.some(
-                      (appointment) =>
-                        appointment.appointmentId ===
-                        selectedAppointment?.appointmentId
-                    )
-                      ? selectedAppointment?.appointmentId ?? ""
-                      : ""
-                  }
-                  onChange={(nextId) => {
-                    const appointment = notePatients.find(
-                      (item) => item.appointmentId === nextId
-                    );
-                    if (appointment) {
-                      openAppointmentNotes(appointment);
-                    } else {
-                      setSelectedAppointment(null);
-                      setSummary(null);
-                      setSummaryForm(EMPTY_SUMMARY);
-                    }
-                  }}
-                  disabled={notePatients.length === 0}
-                  placeholder={
-                    notePatients.length === 0
-                      ? "No patients in this session"
-                      : "Choose a patient"
-                  }
-                  searchPlaceholder="Search patients…"
-                  options={notePatients.map((appointment) => ({
-                    value: appointment.appointmentId,
-                    label: `#${appointment.appointmentNumber} · ${appointment.patientName}`,
-                  }))}
-                />
-              </label>
-            </div>
-
-            {loadingSummary ? (
-              <p className="workspace-empty">
-                Loading the saved clinical record…
-              </p>
-            ) : !selectedAppointment ? (
-              <p className="doctor-notes__notice">
-                Select a patient to write notes after the consultation or view
-                an existing clinical record.
-              </p>
-            ) : (
-              <form onSubmit={publishSummary} className="doctor-notes__form">
-                {selectedAppointment.consultationType === "ONLINE" &&
-                  canWriteSummary && (
-                    <div id="consultation-chat">
-                      <ConsultationChat
-                        appointmentId={selectedAppointment.appointmentId}
-                        status={selectedAppointment.status}
-                        viewerRole="DOCTOR"
-                      />
-                    </div>
-                  )}
-                {!canWriteSummary && (
-                  <p className="doctor-notes__notice">
-                    Clinical notes can be saved after this consultation has
-                    started.
-                  </p>
-                )}
-                <p className="doctor-notes__notice">
-                  This record is visible only to you and the patient after the
-                  consultation is completed. The backend enforces that access.
-                </p>
-                <label>
-                  Symptoms
-                  <textarea
-                    className="field min-h-20"
-                    maxLength={2000}
-                    value={summaryForm.symptoms}
-                    onChange={(event) =>
-                      updateSummaryField("symptoms", event.target.value)
-                    }
-                    disabled={!canWriteSummary}
-                  />
-                </label>
-                <label>
-                  Diagnosis summary <span>*</span>
-                  <textarea
-                    className="field min-h-24"
-                    maxLength={2000}
-                    value={summaryForm.diagnosis}
-                    onChange={(event) =>
-                      updateSummaryField("diagnosis", event.target.value)
-                    }
-                    required
-                    disabled={!canWriteSummary}
-                  />
-                </label>
-                <label>
-                  Clinical notes and treatment
-                  <textarea
-                    className="field min-h-24"
-                    maxLength={4000}
-                    value={summaryForm.treatmentNotes}
-                    onChange={(event) =>
-                      updateSummaryField("treatmentNotes", event.target.value)
-                    }
-                    disabled={!canWriteSummary}
-                  />
-                </label>
-                <label>
-                  Advice and prescription
-                  <textarea
-                    className="field min-h-24"
-                    maxLength={4000}
-                    value={summaryForm.prescription}
-                    onChange={(event) =>
-                      updateSummaryField("prescription", event.target.value)
-                    }
-                    disabled={!canWriteSummary}
-                  />
-                </label>
-                <div className="doctor-notes__follow-up">
-                  <label>
-                    Follow-up instructions
-                    <textarea
-                      className="field min-h-20"
-                      maxLength={2000}
-                      value={summaryForm.followUpInstructions}
-                      onChange={(event) =>
-                        updateSummaryField(
-                          "followUpInstructions",
-                          event.target.value
-                        )
-                      }
-                      disabled={!canWriteSummary}
-                    />
-                  </label>
-                  <label>
-                    Recommended follow-up date
-                    <input
-                      className="field"
-                      type="date"
-                      value={summaryForm.followUpDate}
-                      onChange={(event) =>
-                        updateSummaryField("followUpDate", event.target.value)
-                      }
-                      disabled={!canWriteSummary}
-                    />
-                  </label>
-                </div>
-                {summary && (
-                  <p className="text-xs text-slate-500">
-                    Published {new Date(summary.updatedAt).toLocaleString()}
-                  </p>
-                )}
-                {summaryError && (
-                  <p role="alert" className="workspace-inline-error">
-                    {summaryError}
-                  </p>
-                )}
-                {summaryMessage && (
-                  <p role="status" className="workspace-inline-success">
-                    {summaryMessage}
-                  </p>
-                )}
-                <div className="doctor-notes__actions">
-                  <button
-                    className="primary-button"
-                    type="submit"
-                    disabled={savingSummary || !canWriteSummary}
-                  >
-                    {savingSummary
-                      ? "Saving notes…"
-                      : summary
-                        ? "Update and save notes"
-                        : canWriteSummary
-                          ? "Complete consultation and save notes"
-                          : "Save notes"}
-                  </button>
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    onClick={() => {
-                      setSelectedAppointment(null);
-                      setSummary(null);
-                      setSummaryForm(EMPTY_SUMMARY);
-                    }}
-                  >
-                    Clear selection
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-
-          <aside className="doctor-notes__patient-panel">
-            <h2>Session patients</h2>
-            <p>Select the patient whose consultation record you want to open.</p>
-            <div className="doctor-notes__patient-list">
-              {notePatients.map((appointment) => (
-                <label
-                  className={`doctor-notes__patient-option${selectedAppointment?.appointmentId === appointment.appointmentId ? " is-selected" : ""}`}
-                  key={appointment.appointmentId}
-                >
-                  <input
-                    type="radio"
-                    name="doctor-notes-patient"
-                    checked={
-                      selectedAppointment?.appointmentId ===
-                      appointment.appointmentId
-                    }
-                    onChange={() => openAppointmentNotes(appointment)}
-                  />
-                  <span>
-                    <strong>
-                      #{appointment.appointmentNumber} · {appointment.patientName}
-                    </strong>
-                    <small>
-                      {appointment.status.replaceAll("_", " ")} ·{" "}
-                      {appointment.consultationType}
-                    </small>
-                  </span>
-                </label>
-              ))}
-              {notePatients.length === 0 && (
-                <p className="workspace-empty">No patients in this session.</p>
-              )}
-            </div>
-          </aside>
-        </section>
       </div>
     </Workspace>
   );

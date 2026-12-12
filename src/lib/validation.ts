@@ -14,9 +14,13 @@ export const NIC_HINT = "Use 9 digits followed by V or X, or the 12-digit number
 export const PHONE_PATTERN = /^07\d{8}$/;
 export const PHONE_HINT = "Use the 07XXXXXXXX mobile format.";
 
-/** SLMC registration numbers are issued as SLMC-##### (five digits). */
-export const SLMC_PATTERN = /^SLMC-\d{5}$/;
-export const SLMC_HINT = "Use the SLMC-12345 format.";
+/** Accept the historic five-digit and legacy eight-digit SLMC forms. */
+export const SLMC_PATTERN = /^SLMC-(?:\d{5}|\d{8})$/;
+export const SLMC_HINT = "Use the SLMC-12345 or SLMC-01112555 format.";
+
+/** Hospital room identifiers use R followed by two or three digits. */
+export const ROOM_PATTERN = /^R\d{2,3}$/;
+export const ROOM_HINT = "Use an R followed by 2 or 3 digits, such as R01 or R001.";
 
 /** BR-10: 8+ characters with a letter, a number and a symbol. */
 export const PASSWORD_MIN_LENGTH = 8;
@@ -41,9 +45,8 @@ export function isValidPhone(value: string): boolean {
 }
 
 /**
- * Accepts "SLMC-12345", "SLMC 12345", "slmc12345" or "12345" and returns
- * the canonical stored form. Anything that does not contain exactly five
- * digits becomes an invalid canonical value, which the pattern then rejects.
+ * Accepts an SLMC prefix with spaces or different casing, or digits alone,
+ * and returns the canonical stored form.
  */
 export function normalizeSlmc(value: string): string {
   const digits = value.replace(/[^0-9]/g, "");
@@ -52,6 +55,14 @@ export function normalizeSlmc(value: string): string {
 
 export function isValidSlmc(value: string): boolean {
   return SLMC_PATTERN.test(normalizeSlmc(value));
+}
+
+export function normalizeRoomNumber(value: string): string {
+  return value.trim().toUpperCase();
+}
+
+export function isValidRoomNumber(value: string): boolean {
+  return ROOM_PATTERN.test(normalizeRoomNumber(value));
 }
 
 export function passwordProblem(value: string): string | null {

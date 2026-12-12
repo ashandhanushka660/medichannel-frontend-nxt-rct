@@ -3355,6 +3355,17 @@ a {
 }
 
 @media (max-width: 600px) {
+  .consultation-window__reschedule,
+  .consultation-window__reschedule-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .consultation-window__reschedule-controls .field,
+  .consultation-window__reschedule-controls .primary-button {
+    width: 100%;
+  }
+
   .consultation-room__details {
     align-items: flex-start;
     flex-direction: column;
@@ -5040,6 +5051,53 @@ a {
 
 .consultation-window__selector select {
   max-width: 32rem;
+}
+
+.consultation-window__reschedule {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #d7e6ed;
+  border-radius: 0.65rem;
+  background: #f7fbfd;
+}
+
+.consultation-window__reschedule h3,
+.consultation-window__reschedule p {
+  margin: 0;
+}
+
+.consultation-window__reschedule h3 {
+  color: #143747;
+  font-size: 0.95rem;
+}
+
+.consultation-window__reschedule p {
+  margin-top: 0.25rem;
+  color: #52646f;
+  font-size: 0.8rem;
+}
+
+.consultation-window__reschedule-controls {
+  display: flex;
+  align-items: end;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.consultation-window__reschedule-controls label {
+  display: grid;
+  gap: 0.25rem;
+  color: #52646f;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.consultation-window__reschedule-controls .field {
+  min-width: 10.5rem;
+  margin: 0;
 }
 
 /* Chat message role distinction */

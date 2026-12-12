@@ -18,7 +18,10 @@ const MANAGER_SESSIONS = read("src/app/manager/sessions/page.tsx");
 test("BR-10 NIC, phone, password and SLMC rules live in one validator", () => {
   assert.match(VALIDATION, /NIC_PATTERN = \/\^\(\?:\\d\{9\}\[VX\]\|\\d\{12\}\)\$\//);
   assert.match(VALIDATION, /PHONE_PATTERN = \/\^07\\d\{8\}\$\//);
-  assert.match(VALIDATION, /SLMC_PATTERN = \/\^SLMC-\\d\{5\}\$\//);
+  assert.match(
+    VALIDATION,
+    /SLMC_PATTERN = \/\^SLMC-\(\?:\\d\{5\}\|\\d\{8\}\)\$\//
+  );
   assert.match(VALIDATION, /PASSWORD_MIN_LENGTH = 8/);
   assert.match(VALIDATION, /PASSWORD_MAX_LENGTH = 72/);
   assert.match(VALIDATION, /!\/\[A-Za-z\]\//);
@@ -63,7 +66,7 @@ test("staff doctor forms normalize and validate SLMC numbers", () => {
     assert.match(source, /isValidSlmc\(/);
     assert.match(source, /normalizeSlmc\(/);
     assert.match(source, /SLMC_HINT/);
-    assert.match(source, /maxLength=\{10\}/);
+    assert.match(source, /maxLength=\{13\}/);
     assert.doesNotMatch(source, /pattern="SLMC-/);
   }
 });

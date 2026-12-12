@@ -69,11 +69,12 @@ test("large dropdowns get a search field inside the dropdown panel", () => {
   assert.equal(SEARCHABLE.includes("<select"), false);
 });
 
-test("long notes dropdowns use the searchable select", () => {
-  assert.ok(DOCTOR_ROOM.includes("1. Select date"));
-  assert.ok(DOCTOR_ROOM.includes("searchPlaceholder=\"Search dates…\""));
-  assert.ok(DOCTOR_ROOM.includes("searchPlaceholder=\"Search sessions…\""));
-  assert.ok(DOCTOR_ROOM.includes("searchPlaceholder=\"Search patients…\""));
+test("the consultation window keeps note editing in the retained panel", () => {
+  assert.ok(DOCTOR_ROOM.includes("Doctor clinical summary"));
+  assert.ok(DOCTOR_ROOM.includes("Clinical notes and treatment"));
+  assert.ok(DOCTOR_ROOM.includes("Recommended follow-up date"));
+  assert.ok(DOCTOR_ROOM.includes("Rescheduling date"));
+  assert.equal(DOCTOR_ROOM.includes('id="notes"'), false);
   assert.equal(DOCTOR_ROOM.includes("<select"), false);
 });
 

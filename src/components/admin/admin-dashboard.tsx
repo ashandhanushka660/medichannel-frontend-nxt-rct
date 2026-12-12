@@ -449,7 +449,7 @@ export default function AdminDashboardContent() {
                     Registration number (SLMC)
                     <input
                       required
-                      maxLength={10}
+                      maxLength={13}
                       placeholder="SLMC-12345"
                       aria-describedby="admin-slmc-hint"
                       value={registrationNumber}

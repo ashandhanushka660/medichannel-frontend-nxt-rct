@@ -664,7 +664,7 @@ export default function AdminUsers() {
                       Registration number
                       <input
                         required
-                        maxLength={10}
+                        maxLength={13}
                         placeholder="SLMC-12345"
                         title={SLMC_HINT}
                         value={editRegistrationNumber}

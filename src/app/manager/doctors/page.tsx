@@ -5,7 +5,14 @@ import { DataStatus, LoadingIndicator } from "@/components/common/loading-indica
 import Workspace from "@/components/common/workspace";
 import SearchableSelect from "@/components/common/searchable-select";
 import { apiRequest } from "@/lib/api";
-import { SLMC_HINT, isValidSlmc, normalizeSlmc } from "@/lib/validation";
+import {
+  ROOM_HINT,
+  SLMC_HINT,
+  isValidRoomNumber,
+  isValidSlmc,
+  normalizeRoomNumber,
+  normalizeSlmc,
+} from "@/lib/validation";
 import styles from "./doctors.module.css";
 
 type Doctor = {
@@ -275,10 +282,14 @@ export default function ManagerDoctors() {
     setActionKey("room");
     clearFeedback();
     try {
+      const normalizedRoomNumber = normalizeRoomNumber(roomForm.roomNumber);
+      if (!isValidRoomNumber(normalizedRoomNumber)) {
+        throw new Error(`Enter a valid room number. ${ROOM_HINT}`);
+      }
       await apiRequest(editingRoomId ? `rooms/${editingRoomId}` : "rooms", {
         method: editingRoomId ? "PUT" : "POST",
         body: JSON.stringify({
-          roomNumber: roomForm.roomNumber.trim(),
+          roomNumber: normalizedRoomNumber,
           name: roomForm.name.trim(),
           location: roomForm.location.trim() || null,
           roomType: roomForm.roomType,
@@ -447,7 +458,7 @@ export default function ManagerDoctors() {
                     SLMC registration number
                     <input
                       required
-                      maxLength={10}
+                      maxLength={13}
                       placeholder="SLMC-12345"
                       title={SLMC_HINT}
                       value={doctorForm.registrationNumber}
@@ -534,7 +545,7 @@ export default function ManagerDoctors() {
                 <form onSubmit={saveRoom} className="mt-4 grid gap-3 sm:grid-cols-2">
                   <label className="text-sm font-medium">
                     Room number
-                    <input required maxLength={30} value={roomForm.roomNumber} onChange={(event) => setRoomForm({ ...roomForm, roomNumber: event.target.value })} className="field mt-1" />
+                    <input required maxLength={4} pattern="R[0-9]{2,3}" title={ROOM_HINT} value={roomForm.roomNumber} onChange={(event) => setRoomForm({ ...roomForm, roomNumber: event.target.value })} className="field mt-1" />
                   </label>
                   <label className="text-sm font-medium">
                     Room name

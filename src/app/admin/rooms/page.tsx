@@ -6,6 +6,11 @@ import { LoadingIndicator } from "@/components/common/loading-indicator";
 import { AdminMessage, AdminPanel } from "@/components/admin/admin-ui";
 import styles from "@/components/admin/admin-ui.module.css";
 import { apiRequest } from "@/lib/api";
+import {
+  ROOM_HINT,
+  isValidRoomNumber,
+  normalizeRoomNumber,
+} from "@/lib/validation";
 
 type RoomType = "CONSULTATION" | "PROCEDURE" | "OTHER";
 
@@ -101,6 +106,11 @@ export default function AdminRoomsPage() {
     event.preventDefault();
     setError("");
     setSuccess("");
+    const normalizedRoomNumber = normalizeRoomNumber(roomNumber);
+    if (!isValidRoomNumber(normalizedRoomNumber)) {
+      setError(`Enter a valid room number. ${ROOM_HINT}`);
+      return;
+    }
     const capacityValue = Number(capacity);
     if (!Number.isInteger(capacityValue) || capacityValue < 1 || capacityValue > 100) {
       setError("Room capacity must be a whole number between 1 and 100.");
@@ -111,7 +121,7 @@ export default function AdminRoomsPage() {
       const created = await apiRequest<{ roomNumber?: string }>("rooms", {
         method: "POST",
         body: JSON.stringify({
-          roomNumber: roomNumber.trim(),
+          roomNumber: normalizedRoomNumber,
           name: name.trim(),
           location: location.trim() || null,
           roomType,
@@ -119,7 +129,7 @@ export default function AdminRoomsPage() {
         }),
       });
       setSuccess(
-        `Room ${created.roomNumber || roomNumber.trim()} created successfully.`
+        `Room ${created.roomNumber || normalizedRoomNumber} created successfully.`
       );
       setRoomNumber("");
       setName("");
@@ -217,8 +227,9 @@ export default function AdminRoomsPage() {
                 Room number / ID
                 <input
                   required
-                  maxLength={30}
-                  placeholder="e.g. R204"
+                  maxLength={4}
+                  pattern="R[0-9]{2,3}"
+                  title={ROOM_HINT}
                   value={roomNumber}
                   onChange={(event) => setRoomNumber(event.target.value)}
                 />

@@ -25,6 +25,21 @@ test("the consultation window exposes the online consultation header with refres
   assert.ok(DOCTOR_WINDOW.includes("consultation-window__header"));
 });
 
+test("the consultation window contains one rescheduling control", () => {
+  assert.equal(
+    (DOCTOR_WINDOW.match(/id="consultation-window"/g) ?? []).length,
+    1
+  );
+  assert.equal(
+    (DOCTOR_WINDOW.match(/className="consultation-window"/g) ?? []).length,
+    1
+  );
+  assert.ok(DOCTOR_WINDOW.includes('aria-label="Reschedule consultation"'));
+  assert.ok(DOCTOR_WINDOW.includes("Rescheduling date"));
+  assert.ok(DOCTOR_WINDOW.includes("sessions/${selectedAppointment.sessionId}/reschedule"));
+  assert.ok(CSS.includes(".consultation-window__reschedule"));
+});
+
 test("the consultation selector lists the doctor's available consultations", () => {
   assert.ok(DOCTOR_WINDOW.includes('id="consultation-selector"'));
   assert.ok(DOCTOR_WINDOW.includes("Consultation selector"));
