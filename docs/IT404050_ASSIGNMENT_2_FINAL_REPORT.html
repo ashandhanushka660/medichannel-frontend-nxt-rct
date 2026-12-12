@@ -27,19 +27,19 @@ strong { color: #111827; }
 <strong>Assignment:</strong> Assignment 2 — MediChannel: Hospital Channelling and Appointment System<br />
 <strong>Brief issue date:</strong> 5 November 2026<br />
 <strong>Submission deadline:</strong> 5 December 2026<br />
-<strong>Report date:</strong> 26 November 2026  </p>
-<p><strong>Live frontend:</strong> <code>https://medichannel-f-p3z5.vercel.app/mediclinic-system.html#welcome</code><br />
+<strong>Report date:</strong> 12 December 2026</p>
+<p><strong>Live frontend:</strong> <code>https://medichannel-frontend-react.vercel.app/</code>
 <strong>Live API:</strong> <code>https://evening-plains-20028-0ce7ee55df0f.herokuapp.com/</code><br />
-<strong>Frontend repository:</strong> <code>https://github.com/wcm24b126-hue/medichannel-frontend</code><br />
-<strong>Backend repository:</strong> <code>https://github.com/wcm24b126-hue/medichannel-backend</code><br />
+<strong>Frontend repository:</strong> <code>https://github.com/wcm24b126-hue/medichannel-frontend-nxt-rct</code>
+<strong>Backend repository:</strong> <code>https://github.com/ashandhanushka660/medichannel-backend-react</code>
 <strong>Backup demo recording:</strong> <code>https://drive.google.com/drive/u/1/folders/1D7_RV90haVzTvYngc10b0ECImY1iPta7?dmr=1&amp;ec=wgc-drive-%5Bmodule%5D-goto</code></p>
 <div style="page-break-after: always;"></div>
 
 <h2 id="1-introduction-and-client-problem">1. Introduction and client problem</h2>
 <p>Lanka Care Hospital in Colombo has 40 visiting doctors across 15 specialisations and runs more than 120 channelling sessions each week. Before MediChannel, appointments were taken by telephone and recorded in a paper register. This created several repeated problems: patients called multiple times, appointment numbers were sometimes issued twice, patients waited without knowing which number the doctor was seeing, online consultations used personal messaging applications, cancelled sessions required staff to telephone every affected patient, and patient details were kept in spreadsheets with inadequate protection.</p>
-<p>MediChannel replaces that manual process with a secure, real-time web system. Patients can search doctors and sessions, book physical or online appointments, receive a queue number, follow the live queue, join a private online consultation, read their consultation summary, give feedback and manage their profile. Doctors can see their own sessions and patient lists, start a session, call the next patient, record consultation outcomes, chat securely and publish summaries. Managers can administer specialisations, rooms, doctors and sessions, run reception, record payments, publish notices, moderate feedback and view reports. Administrators can create staff accounts, manage account status, reset staff passwords and review an immutable audit log.</p>
-<p>The system is built only with the required stack: Next.js for the frontend, Spring Boot for the REST API and WebSockets, and PostgreSQL for the database. It is deployed on free hosting: Vercel for the frontend, Heroku for the Spring Boot service and Supabase for PostgreSQL. HTTPS and WSS are used in production. All personal and medical data is encrypted at rest with AES-256-GCM, lookup fields use HMAC-SHA256, passwords are stored only as bcrypt hashes, and JWTs are delivered through an HTTP-only Secure cookie handled by Next.js route handlers.</p>
-<p>This report documents the complete design, implementation, security evidence, real-time design, deployment, testing and reflection. It is written from the submitted repository state and from live verification evidence captured on 26 November 2026. No real patient data, passwords, tokens, password hashes or environment variable values are included.</p>
+<p>MediChannel replaces that manual process with a secure, real-time web system. Patients can search doctors and sessions, book physical or online appointments, receive a queue number, follow the live queue, join a private online consultation, read their consultation summary, give feedback and manage their profile. Doctors can see their own sessions and patient lists, start a session, call the next patient, record consultation outcomes, reschedule eligible sessions, chat securely and publish summaries. Managers can administer specialisations, rooms, doctors and sessions, run Reception, record payments, publish notices, moderate feedback and view reports. Administrators can create staff accounts, manage account status, reset staff passwords and review an immutable audit log.</p>
+<p>The system is built with Next.js and React for the frontend, Spring Boot for the REST API and WebSockets, and PostgreSQL for the database. The configured production stack is Vercel for the frontend, Heroku for the Spring Boot service and Supabase for PostgreSQL. HTTPS and WSS are used in production. All personal and medical data is encrypted at rest with AES-256-GCM, lookup fields use HMAC-SHA256, passwords are stored only as bcrypt hashes, and JWTs are delivered through an HTTP-only Secure cookie handled by Next.js route handlers.</p>
+<p>This report documents the current implementation snapshot dated 12 December 2026, including the validation, Reception and rescheduling corrections added after the earlier verification cycle. November live checks are labelled as historical evidence; current local test results are reported separately. No real patient data, passwords, tokens, password hashes or environment variable values are included.</p>
 <h2 id="2-team-and-work-plan">2. Team and work plan</h2>
 <h3 id="21-group-members">2.1 Group members</h3>
 <table>
@@ -215,7 +215,7 @@ strong { color: #111827; }
 </tr>
 </tbody>
 </table>
-<p>The group used feature branches and pull requests before merging into <code>main</code>. The frontend repository contains 100+ meaningful commits across multiple authors and the backend repository contains 60+ commits, with the most recent production frontend commit <code>00bfe0d</code> and backend commit <code>a555f11</code>. Secrets were never staged or committed.</p>
+<p>The group used feature branches and pull requests before merging into <code>main</code>. The current frontend snapshot is commit <code>7b9c353</code>; the backend snapshot is commit <code>ba16505</code>, containing the validation, Reception and rescheduling fixes documented below. Secrets were never staged or committed.</p>
 <h2 id="3-requirements-coverage">3. Requirements coverage</h2>
 <p>The implementation covers every major area of the brief.</p>
 <table>
@@ -240,7 +240,7 @@ strong { color: #111827; }
 <tr>
 <td>PostgreSQL</td>
 <td>Migrations, constraints, indexes, triggers, encrypted columns and fictional seed data</td>
-<td><code>DATABASE_ERD.md</code>, <code>schema.sql</code>, Flyway version 29 evidence</td>
+<td><code>DATABASE_ERD.md</code>, <code>schema.sql</code>, Flyway version 31</td>
 </tr>
 <tr>
 <td>Four roles</td>
@@ -265,7 +265,7 @@ strong { color: #111827; }
 <tr>
 <td>Free hosting</td>
 <td>Vercel, Heroku and Supabase</td>
-<td>Section 13, <code>LIVE_VERIFICATION_REPORT.md</code></td>
+<td>Section 13, deployment configuration and health endpoint</td>
 </tr>
 <tr>
 <td>Testing</td>
@@ -282,7 +282,7 @@ strong { color: #111827; }
 <h2 id="4-system-architecture">4. System architecture</h2>
 <p>The architecture separates the browser, frontend BFF, Spring Boot API, WebSocket layer and PostgreSQL database. The browser never receives the backend JWT. It receives only an HTTP-only Secure cookie created by the Next.js route handler. Server-side frontend routes proxy API calls to the backend and attach the bearer token.</p>
 <div style="font-family: monospace; font-size: 11pt; background: #f3f6f8; padding: 12px; border: 1px solid #b8c4cc;">
-Browser (React / static visual twin)<br>
+Browser (Next.js / React UI)<br>
 &nbsp;&nbsp;|&nbsp;&nbsp;HTTPS<br>
 v<br>
 Next.js App Router + BFF route handlers<br>
@@ -296,7 +296,7 @@ PostgreSQL (Supabase) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; queue / chat / notifi
 
 <p><strong>Figure 1 — High-level architecture.</strong></p>
 <p>The frontend has public, patient, doctor, manager and admin areas. The public area includes the welcome screen, doctor catalogue, session search and notices. The patient area includes booking, appointments, queue, consultation, summary and feedback. Staff areas are role-gated and protected again on the server. The backend exposes REST endpoints under <code>/api/v1</code> and a STOMP endpoint at <code>/ws</code>. PostgreSQL stores all persistent data, including encrypted personal and clinical fields, HMAC lookup hashes, notifications, feedback, notices and audit records.</p>
-<p>The production deployment uses Vercel for the Next.js application, Heroku for the Spring Boot service and Supabase for PostgreSQL. Flyway migrations run at backend startup. The current database is at Flyway version 29. CORS allows only the exact production and preview Vercel origins, and WebSocket handshake uses the same origin allowlist.</p>
+<p>The configured deployment uses Vercel for the Next.js application, Heroku for the Spring Boot service and Supabase for PostgreSQL. Flyway migrations run at backend startup and the backend repository currently contains migrations through version 31. CORS allows only the exact configured frontend origins, and the WebSocket handshake uses the same origin allowlist.</p>
 <h2 id="5-database-design-and-erd">5. Database design and ERD</h2>
 <p>The database uses PostgreSQL with UUID primary keys, foreign keys, unique constraints, check constraints and partial indexes. The canonical DDL is checked in as <code>be/docs/schema.sql</code>. The Mermaid ERD below is also maintained in <code>be/docs/DATABASE_ERD.md</code>.</p>
 <pre><code class="language-mermaid">erDiagram
@@ -384,7 +384,7 @@ PostgreSQL (Supabase) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; queue / chat / notifi
 </tbody>
 </table>
 <p>Important constraints include unique booking references, unique appointment numbers per session, one active appointment per patient per session, one completed payment per appointment, one review per appointment, one summary per appointment, rating between 1 and 5, non-negative fees and status enums. Indexes cover session discovery, queue lookups, notification unread counts, review averages and audit-log recency. A <code>BEFORE INSERT</code> trigger locks the session row while allocating an appointment number, so concurrent bookings cannot duplicate a number or exceed capacity.</p>
-<p>Seed data is fictional only. The live catalogue shows 40 doctors, 15 specialisations and 50 bookable sessions in the current week. All test patients created during verification use generated fictional identities and are clearly labelled as verification data. No real NIC numbers, phone numbers or medical records were used.</p>
+<p>Seed and verification data is fictional only. All test patients created during verification use generated fictional identities and are clearly labelled as verification data. No real NIC numbers, phone numbers or medical records were used.</p>
 <h2 id="6-api-design">6. API design</h2>
 <p>The API is documented in <code>be/docs/API_REFERENCE.md</code>. It uses JSON only, <code>/api/v1</code> as the base path, Bearer tokens for protected routes, and a consistent error envelope:</p>
 <pre><code class="language-json">{
@@ -461,6 +461,11 @@ PostgreSQL (Supabase) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; queue / chat / notifi
 <td>Public read, staff write</td>
 </tr>
 <tr>
+<td>Session rescheduling</td>
+<td><code>PATCH /sessions/{sessionId}/reschedule</code> with future-date and overlap checks</td>
+<td>ADMIN/MANAGER/DOCTOR</td>
+</tr>
+<tr>
 <td>Notices and feedback</td>
 <td>Public read; staff publish and moderate</td>
 <td>Public/staff</td>
@@ -521,7 +526,7 @@ PostgreSQL (Supabase) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; queue / chat / notifi
 <li>the treating doctor reads the decrypted name <code>Demo Verification</code> through the API;</li>
 <li>CORS allows the production Vercel origin and the protected preview origin, while random origins are rejected;</li>
 <li>patient role-denial probes return <code>403</code>;</li>
-<li>backend health is <code>UP</code> and Flyway version is <code>29</code>.</li>
+<li>the November deployment reported backend health <code>UP</code> and Flyway version <code>29</code>; the current repository contains migrations through <code>V31</code>.</li>
 </ul>
 <p>A database evidence extract is shown below. It is deliberately truncated: only the prefix and length are shown, not full ciphertext or personal values.</p>
 <div style="font-family: monospace; font-size: 10pt; background: #111827; color: #e5e7eb; padding: 12px; border: 1px solid #374151;">
@@ -547,7 +552,7 @@ Appointment reason at rest: prefix = v1:, length = 95
 <tbody>
 <tr>
 <td>BR-01 Session fields and status</td>
-<td><code>doctor_sessions</code> stores doctor, date, start/end, type, capacity, minutes, fee and status; physical sessions require a room.</td>
+<td><code>doctor_sessions</code> stores doctor, date, start/end, type, capacity, minutes, fee and status; physical sessions require a valid room identifier.</td>
 <td>ERD, API reference, session pages</td>
 </tr>
 <tr>
@@ -592,8 +597,8 @@ Appointment reason at rest: prefix = v1:, length = 95
 </tr>
 <tr>
 <td>BR-10 Validation</td>
-<td>Sri Lankan NIC 9 digits + V/X or 12 digits; phone <code>07XXXXXXXX</code>; unique email/NIC; password complexity.</td>
-<td>Validation tests, registration form</td>
+<td>Sri Lankan NIC 9 digits + V/X or 12 digits; phone <code>07XXXXXXXX</code>; unique email/NIC; password complexity; SLMC <code>SLMC-</code> plus 5 or 8 digits.</td>
+<td>Frontend and backend validation tests</td>
 </tr>
 <tr>
 <td>BR-11 History protection</td>
@@ -602,7 +607,15 @@ Appointment reason at rest: prefix = v1:, length = 95
 </tr>
 </tbody>
 </table>
-<p>The final post-reset E2E run verified physical and online booking, queue numbers, acceptance, payment, physical check-in, arrival, consultation start, chat, completion, summary publication, cancellation notification, retained cancelled history and patient hide operations. The corresponding database rows show <code>COMPLETED|ACCEPTED|PAID</code> with all lifecycle and hide flags persisted.</p>
+<p>The final post-reset E2E run in November verified physical and online booking, queue numbers, acceptance, payment, physical check-in, arrival, consultation start, chat, completion, summary publication, cancellation notification, retained cancelled history and patient hide operations. That run is historical; the December release also adds the following corrective behaviour:</p>
+<h3 id="current-release-corrections">Current release corrections</h3>
+<ul>
+<li><strong>SLMC validation:</strong> staff doctor forms accept canonical <code>SLMC-12345</code> and legacy <code>SLMC-01112555</code> forms, while preserving five-digit values and rejecting unsupported lengths.</li>
+<li><strong>Room validation:</strong> room creation and updates accept <code>R01</code> and <code>R001</code> formats and reject arbitrary identifiers such as <code>R12313342</code> in both frontend and backend services.</li>
+<li><strong>Reception loading:</strong> nullable manager appointment filters use explicit PostgreSQL casts, so the Reception page can load oversight appointments without the previous generic error.</li>
+<li><strong>Session rescheduling:</strong> the backend exposes <code>PATCH /api/v1/sessions/{sessionId}/reschedule</code>; future-date, capacity, doctor/room overlap, status and role checks are enforced, and active patients receive a rescheduling notification.</li>
+<li><strong>Consultation continuity:</strong> the doctor UI retains one consultation window, keeps note editing in the retained panel, and moves completed consultations to a read-only history view instead of duplicating the active window.</li>
+</ul>
 <h2 id="10-real-time-design">10. Real-time design</h2>
 <p>Real-time communication uses Spring WebSocket with STOMP over SockJS and <code>wss://</code> in production. Clients first request a short-lived WebSocket ticket, then connect to <code>/ws</code> with the ticket. The server derives identity from the authenticated principal; clients cannot forge a sender field.</p>
 <table>
@@ -638,16 +651,16 @@ Appointment reason at rest: prefix = v1:, length = 95
 <p>RT-01 is implemented by publishing queue updates when the doctor calls the next patient. RT-02 is implemented by publishing availability changes after bookings and cancellations. RT-03 is implemented through participant-only chat with encrypted persistence, typing indicators and connection-state handling in the client. RT-04 delivers called, three-away, consultation-started, delayed and cancelled notifications only to the affected user. Chat messages are limited to 1,000 characters, subscriptions and sends are permission-checked, and disallowed destinations are denied by default. The client reconnects after network drops.</p>
 <h2 id="11-frontend-design">11. Frontend design</h2>
 <p>The Next.js frontend uses the App Router and React 19. It provides reusable components, bound forms with field-level errors, loading, empty and error states, route protection and one server-side API helper using <code>API_URL</code>. The visual interface is responsive for phones and desktops, uses self-hosted Tailwind CSS under <code>public/vendor/</code>, and preserves the hospital brand colours.</p>
-<p>The public welcome page shows live counters from the backend: 40 doctors, 15 specialisations and 50 bookable sessions this week. The doctor catalogue supports filtering by name, specialisation, date and session type. Session cards show date, time, room or online type, fee and remaining numbers. The patient workspace includes appointment history, queue position, consultation room, summary, feedback and profile. Doctor, manager and admin workspaces expose their role-specific panels through deep links and protected navigation.</p>
+<p>The public welcome page shows backend-driven counters and the doctor catalogue supports filtering by name, specialisation, date and session type. Session cards show date, time, room or online type, fee and remaining numbers. The patient workspace includes appointment history, queue position, consultation room, summary, feedback and profile. Doctor, manager and admin workspaces expose their role-specific panels through deep links and protected navigation.</p>
 <p>Authentication is handled by route handlers under <code>/api/auth/*</code>. Backend calls go through <code>/api/backend/*</code>, which attaches the token from the HTTP-only cookie. Personal data responses use <code>no-store</code>; HTML and versioned static assets use safe revalidation and immutable caching. The frontend never places tokens in JavaScript-readable storage and never exposes <code>API_URL</code> through a <code>NEXT_PUBLIC_*</code> variable.</p>
 <p>Performance remediation was measured with Lighthouse. Final local measurements were 96/100/100/100 on simulated mobile, 96/100/100/100 on DevTools-throttled mobile and 100/100/100/100 on desktop, with CLS between 0.010 and 0.011. These figures are local evidence and complement, rather than replace, the live functional verification.</p>
 <h2 id="12-feedback-notices-dashboards-and-reports">12. Feedback, notices, dashboards and reports</h2>
 <p>Feedback is stored in the <code>reviews</code> table with a 1–5 rating and a comment. A patient can submit only one review per completed appointment, and managers can approve, hide or delete feedback through moderation endpoints. Notices are stored in the <code>notices</code> table, published by staff and readable publicly. They appear on the welcome screen and role dashboards.</p>
-<p>Manager and admin dashboards are backed by backend queries rather than client-side invented numbers. Reports include today’s sessions with live status, appointments per day, physical versus online split, no-show rate, revenue, top doctors and average rating per doctor. All numbers are calculated with SQL or JPA aggregation in the backend. The doctor catalogue exposes average rating computed from reviews. Reception search, check-in, payment recording and walk-in booking are wired to real endpoints.</p>
+<p>Manager and admin dashboards are backed by backend queries rather than client-side invented numbers. Reports include today’s sessions with live status, appointments per day, physical versus online split, no-show rate, revenue, top doctors and average rating per doctor. All numbers are calculated with SQL or JPA aggregation in the backend. The doctor catalogue exposes average rating computed from reviews. Reception search, check-in, payment recording and walk-in booking are wired to real endpoints; its date, session, doctor and status filters are bound safely when optional values are omitted.</p>
 <h2 id="13-caching-performance-and-deployment">13. Caching, performance and deployment</h2>
-<p>The deployment order follows the brief: PostgreSQL first, then the Spring Boot API, then the Next.js frontend. The current production stack uses Supabase PostgreSQL, Heroku for Spring Boot and Vercel for Next.js. Flyway version 29 is live. The backend sets <code>APP_FRONTEND_ORIGIN</code> to the exact Vercel production and preview origins; no wildcard origin is accepted in production. Frontend API URLs are set only as server-side environment variables.</p>
+<p>The deployment order follows the brief: PostgreSQL first, then the Spring Boot API, then the Next.js frontend. The configured production stack uses Supabase PostgreSQL, Heroku for Spring Boot and Vercel for Next.js. The backend repository contains Flyway migrations through version 31. The backend sets <code>APP_FRONTEND_ORIGIN</code> to exact frontend origins; no wildcard origin is accepted in production. Frontend API URLs are set only as server-side environment variables.</p>
 <p>Public doctor and specialisation lists use a TTL cache in the backend service layer and correct <code>Cache-Control</code> headers. Personal data responses are <code>no-store</code>. Response compression is enabled. The frontend uses self-hosted, versioned assets and a same-origin wake route to handle sleeping free-tier backends. A keep-alive workflow pings the health endpoint every 10 minutes as best effort.</p>
-<p>Operational evidence from 26 November 2026:</p>
+<p>Current implementation and deployment notes:</p>
 <table>
 <thead>
 <tr>
@@ -657,24 +670,24 @@ Appointment reason at rest: prefix = v1:, length = 95
 </thead>
 <tbody>
 <tr>
-<td>Frontend production commit</td>
-<td><code>00bfe0d</code></td>
+<td>Frontend source snapshot</td>
+<td><code>7b9c353</code></td>
 </tr>
 <tr>
-<td>Backend production commit</td>
-<td><code>a555f11</code>, Heroku release <code>v58</code></td>
+<td>Backend source snapshot</td>
+<td><code>ba16505</code></td>
 </tr>
 <tr>
-<td>Backend health</td>
-<td><code>UP</code></td>
+<td>Backend deployment</td>
+<td>Heroku configuration documented; redeploy after merging the current backend corrections</td>
 </tr>
 <tr>
-<td>Database migration</td>
-<td>Flyway <code>29</code></td>
+<td>Database migrations</td>
+<td>Flyway files through <code>V31</code></td>
 </tr>
 <tr>
-<td>Production CORS</td>
-<td>Vercel production and preview origins allowed</td>
+<td>Frontend deployment</td>
+<td>Vercel project <code>medichannel-frontend-react</code></td>
 </tr>
 <tr>
 <td>Guardrails</td>
@@ -684,10 +697,10 @@ Appointment reason at rest: prefix = v1:, length = 95
 </table>
 <h2 id="14-testing">14. Testing</h2>
 <p>Testing is organised at four levels.</p>
-<p><strong>Backend unit and integration tests.</strong> The Spring Boot project has layered tests for services, controllers, security, booking rules, consultation lifecycle, admin operations and WebSocket interception. The test report documents 88 passing backend tests in the final cycle. Tests use disposable PostgreSQL instances with Flyway migrations so database triggers and constraints are exercised.</p>
-<p><strong>Frontend tests.</strong> The Next.js project has Node contract and smoke suites covering API clients, patient flows, manager UI, backend proxy behaviour, public notices, realtime/chat behaviour, CSP and cache headers. The frontend suite reached 114 unit checks and 54 smoke checks in the final remediation cycle.</p>
+<p><strong>Backend unit and integration tests.</strong> The Spring Boot project has layered tests for services, controllers, security, booking rules, consultation lifecycle, admin operations and WebSocket interception. The current release adds focused tests for five- and eight-digit SLMC values, valid two- and three-digit room identifiers, Reception filtering and session overlap/rescheduling behaviour. Tests use PostgreSQL with Flyway migrations so database triggers and constraints are exercised.</p>
+<p><strong>Frontend tests.</strong> The Next.js project has Node contract and smoke suites covering API clients, patient flows, manager UI, backend proxy behaviour, public notices, realtime/chat behaviour, CSP and cache headers. The current frontend suite passes 117 checks, including SLMC, room, Reception and consultation-window contracts; lint and production build also pass locally.</p>
 <p><strong>Manual QA.</strong> A separate black-box QA folder records browser actions, status legends, public pages, auth, manager screens, booking rules, security checks and defects. Its evidence directory contains screenshots captured through Firefox. Later authenticated phases were originally blocked by credential availability; the final post-reset E2E supersedes those blockers.</p>
-<p><strong>Live end-to-end verification.</strong> The final post-reset run on 26 November 2026 passed 40 of 40 checks and the post-check script passed 12 of 12 checks. The E2E run created a fictional patient, booked physical and online appointments, accepted and paid them, performed check-in and arrival, started consultations, exchanged chat messages, completed consultations, published and read a summary, confirmed role denial, demonstrated cancellation notification, retained cancelled history and hid completed appointments. Post-checks confirmed re-login, retained completed appointment, decrypted doctor view, ciphertext at rest, health, Flyway, CORS and persistence.</p>
+<p><strong>Live end-to-end verification.</strong> The historical post-reset run on 26 November 2026 passed 40 of 40 checks and the post-check script passed 12 of 12 checks. The December source corrections require a fresh production deployment and live pass before those new flows are described as live evidence.</p>
 <p>The required 30-case table is in <code>fe/docs/TEST_CASES_30.md</code>. It covers login for all roles, wrong password lockout, forced password change, CORS allow/deny, WebSocket handshake and ticket replay, booking cutoffs, duplicate booking, capacity, monotonic numbers, cancellation rules, arrival gate, chat access gate, RT queue and notifications, typing indicator, staff creation, audit entries and health endpoint.</p>
 <table>
 <thead>
@@ -742,7 +755,7 @@ Appointment reason at rest: prefix = v1:, length = 95
 <tbody>
 <tr>
 <td><code>verification/evidence/prod-welcome-live-stats.png</code></td>
-<td>Production welcome page with live counters: 40 doctors, 15 specialisations and 50 sessions.</td>
+<td>Historical production welcome page with live counters: 40 doctors, 15 specialisations and 50 sessions.</td>
 </tr>
 <tr>
 <td><code>verification/evidence/prod-login-auth-spacing.png</code></td>
@@ -871,9 +884,9 @@ Appointment reason at rest: prefix = v1:, length = 95
 </tr>
 </tbody>
 </table>
-<p>This report is designed to provide complete, traceable evidence for every criterion. The final mark remains the lecturer’s decision.</p>
+<p>This report is designed to provide current, traceable implementation evidence for every criterion. Historical live evidence is identified explicitly, and the final mark remains the lecturer’s decision.</p>
 <h2 id="19-conclusion">19. Conclusion</h2>
-<p>MediChannel now covers the required full-stack system: a responsive Next.js frontend, a layered Spring Boot REST and WebSocket backend, a constrained PostgreSQL schema, four secure roles, encrypted personal and medical data, complete booking rules, real-time queue and consultation features, feedback, notices, dashboards, caching and free hosting deployment. The live system was verified end to end with 40 passing E2E checks and 12 passing post-checks, using fictional data only and without exposing secrets.</p>
-<p>The group's work demonstrates that a hospital channelling system can be both fast and secure: patients receive queue numbers and live updates, doctors run consultations privately, managers operate reception and sessions, and administrators retain auditable control. The main remaining limitation is that final presentation performance and Q&amp;A can only be assessed live. On documentation evidence, the submission is complete and ready for review.</p>
+<p>MediChannel covers the required full-stack system: a responsive Next.js frontend, a layered Spring Boot REST and WebSocket backend, a constrained PostgreSQL schema, four secure roles, encrypted personal and medical data, complete booking rules, real-time queue and consultation features, feedback, notices, dashboards, caching and free hosting deployment. The current release additionally hardens staff identifier validation, makes Reception loading reliable, and supports safe session rescheduling while preserving consultation history and notes.</p>
+<p>The group's work demonstrates that a hospital channelling system can be both fast and secure: patients receive queue numbers and live updates, doctors run consultations privately, managers operate Reception and sessions, and administrators retain auditable control. The current backend corrections must be deployed and rechecked in production before the updated flows can be claimed as live evidence. On implementation documentation, the system details now match the current repositories.</p>
 </body>
 </html>

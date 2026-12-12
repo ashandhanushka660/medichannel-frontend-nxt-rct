@@ -185,7 +185,7 @@ def configure_document(doc: Document) -> None:
 
     footer = section.footer.paragraphs[0]
     footer.paragraph_format.tab_stops.add_tab_stop(Inches(PAGE_WIDTH), WD_TAB_ALIGNMENT.RIGHT)
-    style_run(footer.add_run("Group MediChannel  ·  26 November 2026"), size=8, color=GREY)
+    style_run(footer.add_run("Group MediChannel  ·  12 December 2026"), size=8, color=GREY)
     style_run(footer.add_run("\tPage "), size=8, color=GREY)
     add_page_field(footer)
     para_border(footer, "top", "D5DFE8", 6, 6)
@@ -242,7 +242,7 @@ def build_cover(doc: Document, title: str, subtitle: str, meta: dict[str, str]) 
         ("ASSIGNMENT", "Assignment 2 — Hospital Channelling and Appointment System"),
         ("BRIEF ISSUED", meta.get("Brief issue date", "5 November 2026")),
         ("DEADLINE", meta.get("Submission deadline", "5 December 2026")),
-        ("REPORT DATE", meta.get("Report date", "26 November 2026")),
+        ("REPORT DATE", meta.get("Report date", "12 December 2026")),
     ]
     for index, (label, value) in enumerate(labels):
         p = left.paragraphs[0] if index == 0 else left.add_paragraph()
@@ -292,7 +292,7 @@ def build_contents(doc: Document, headings: list[str]) -> None:
 
     sub = doc.add_paragraph()
     sub.paragraph_format.space_after = Pt(14)
-    style_run(sub.add_run("Nineteen sections covering design, implementation, evidence and reflection"),
+    style_run(sub.add_run("Nineteen sections covering design, implementation, current corrections and reflection"),
               size=9, italic=True, color=GREY)
 
     table = doc.add_table(rows=1, cols=2)
@@ -403,7 +403,7 @@ def add_metric_strip(doc: Document) -> None:
         ("40", "visiting doctors"),
         ("15", "specialisations"),
         ("50", "sessions this week"),
-        ("40/40", "live E2E checks"),
+        ("117", "frontend checks"),
     ]
     table = doc.add_table(rows=1, cols=4)
     table.autofit = False
@@ -619,8 +619,8 @@ def main() -> None:
                 doc,
                 "Evidence guardrails",
                 [
-                    "Live evidence was captured on 26 November 2026 from the production Vercel frontend, "
-                    "Heroku API and Supabase PostgreSQL.",
+                    "November live checks are historical evidence; the December source snapshot records "
+                    "current local verification and clearly marks flows requiring redeployment.",
                     "All patient records created for verification are fictional. No passwords, tokens, "
                     "hashes, environment values or real medical data appear in this report.",
                 ],

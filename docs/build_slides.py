@@ -146,7 +146,7 @@ def content_slide(prs, kicker: str, title: str, number: int, section: str):
          align=PP_ALIGN.RIGHT, valign=MSO_ANCHOR.MIDDLE)
 
     box(slide, 0, 7.22, SLIDE_W, 0.28, NAVY)
-    text(slide, 0.55, 7.26, 8.0, 0.2, "IT404050  ·  Group Assignment 2  ·  26 November 2026",
+    text(slide, 0.55, 7.26, 8.0, 0.2, "IT404050  ·  Group Assignment 2  ·  12 December 2026",
          size=7.5, color=LIGHT, valign=MSO_ANCHOR.MIDDLE)
     text(slide, 12.1, 7.26, 0.7, 0.2, f"{number:02d}", size=8, color=PEACH_LIGHT,
          bold=True, align=PP_ALIGN.RIGHT, valign=MSO_ANCHOR.MIDDLE)
@@ -166,12 +166,12 @@ def slide_title_cover(prs, data):
     text(slide, 0.87, 2.52, 7.2, 0.9, "Hospital Channelling and\nAppointment System",
          size=24, color=PEACH_LIGHT, bold=True)
     box(slide, 0.88, 3.55, 2.0, 0.06, PEACH)
-    text(slide, 0.87, 3.8, 7.0, 0.4, "Group MediChannel  ·  26 November 2026", size=13, color=LIGHT)
+    text(slide, 0.87, 3.8, 7.0, 0.4, "Group MediChannel  ·  12 December 2026", size=13, color=LIGHT)
 
     text(slide, 0.87, 4.65, 7.3, 0.3, "LIVE PRODUCTION", size=9, color=PEACH, bold=True)
     box(slide, 0.85, 5.02, 7.35, 0.52, NAVY_2, rounded=True)
     text(slide, 1.05, 5.06, 6.95, 0.44,
-         "Frontend  medichannel-f-p3z5.vercel.app/mediclinic-system.html#welcome",
+          "Frontend  medichannel-frontend-react.vercel.app",
          size=9.5, color=WHITE, valign=MSO_ANCHOR.MIDDLE)
     box(slide, 0.85, 5.68, 7.35, 0.52, NAVY_2, rounded=True)
     text(slide, 1.05, 5.72, 6.95, 0.44,
@@ -343,7 +343,7 @@ def slide_database(prs, data):
     cards = [
         ("Constraints", "UUID primary keys, foreign keys, unique and CHECK constraints, partial indexes.", TEAL),
         ("Appointment trigger", "Row-locking trigger allocates queue numbers; no duplicate or reused numbers.", PEACH),
-        ("Flyway 29", "Live migration version. Seed data is fictional only.", NAVY_2),
+         ("Flyway V31", "Current migration set. Seed data is fictional only.", NAVY_2),
     ]
     for index, (title, description, accent) in enumerate(cards):
         y = 2.3 + index * 1.42
@@ -513,7 +513,7 @@ def slide_conclusion(prs, data):
             arrow(slide, x + 2.66, 2.11, 0.24, 0.3, GREY)
 
     details = [
-        "Production frontend commit 00bfe0d; backend commit a555f11, Heroku release v58",
+        "Frontend source 7b9c353; backend source ba16505",
         "Caffeine TTL cache, no-store personal data, compression and exact-origin CORS",
         "AI disclosure: OpenCode assisted documentation, verification scripts and log analysis; all work was reviewed by the group",
     ]
@@ -531,7 +531,7 @@ def slide_conclusion(prs, data):
 
     box(slide, 0.62, 5.35, 12.09, 1.1, NAVY, rounded=True)
     text(slide, 0.9, 5.52, 11.5, 0.35,
-         "Secure, live, role-based full-stack system with evidence for every brief criterion.",
+         "Secure, role-based full-stack system with current validation, Reception and rescheduling fixes.",
          size=14, color=WHITE, bold=True)
     text(slide, 0.9, 5.95, 11.5, 0.32,
          "Backup 8–10 minute demo recording: drive.google.com/drive/u/1/folders/1D7_RV90haVzTvYngc10b0ECImY1iPta7",
