@@ -6,7 +6,7 @@
 **Module:** IT404050 — Full Stack Development  
 **Assignment:** Assignment 2 — MediChannel: Hospital Channelling and Appointment System  
 **Brief issue date:** 5 November 2026  
-**Submission deadline:** 5 December 2026  
+**Submission deadline:** 12 December 2026  
 **Report date:** 12 December 2026
 
 **Live frontend:** `https://medichannel-frontend-react.vercel.app/`
@@ -36,8 +36,8 @@ This report documents the current implementation snapshot dated 12 December 2026
 | 1 | P.A. Dhanushka | WCM/24/B1/26 | `wcm24b126-hue` | Team leader; database, authentication and roles, encryption, integration | Yes |
 | 2 | B. Vinojan | WCM/24/B2/29 | `LkMadMan` | WebSocket features, all role pages, feedback and notices | No |
 | 3 | S. Kapilan | SIS/24/B1/07 | — | Database, authentication and roles, encryption | No |
-| 4 | M.H.M. Fahim | WCM/24/B2/12 | `Fahim10001` | Database, authentication and roles, encryption | No |
-| 5 | H.M. Hasfak | SIS/24/B2/19 | `Hasfak7` | Caching, full deployment, live testing, report, slides and presentation rehearsal | No |
+| 4 | M.H.M. Fahim | WCM/24/B2/12 | `Fahim10001` | Frontend, UI design, colour system, QA testing and documentation | No |
+| 5 | H.M. Hasfak | SIS/24/B2/19 | `Hasfak7` | QA testing, documentation and presentation | No |
 
 ### 2.2 Planned milestones
 
@@ -52,15 +52,15 @@ This report documents the current implementation snapshot dated 12 December 2026
 
 | Area | P.A. Dhanushka | B. Vinojan | S. Kapilan | M.H.M. Fahim | H.M. Hasfak |
 |---|---|---|---|---|---|
-| Database schema and constraints | Lead | Support | Lead | Lead | Review |
-| Authentication, roles and ownership | Lead | Support | Lead | Lead | Review |
-| Encryption and security evidence | Lead | Support | Lead | Lead | Review |
-| WebSocket features | Review | Lead | Support | Support | Test |
-| Role pages and frontend integration | Lead | Lead | Support | Support | Test |
-| Feedback and notices | Review | Lead | Support | Support | Test |
-| Caching and performance | Review | Support | — | Support | Lead |
-| Deployment and live testing | Lead | Support | Support | Support | Lead |
-| Report, slides and rehearsal | Review | Support | — | Support | Lead |
+| Database schema and constraints | Lead | Support | Lead | Review | Review |
+| Authentication, roles and ownership | Lead | Support | Lead | Review | Review |
+| Encryption and security evidence | Lead | Support | Lead | Review | Review |
+| WebSocket features | Review | Lead | Support | Review | Review |
+| Role pages and frontend integration | Lead | Lead | Support | Review | Review |
+| Frontend UI design and colour system | Review | Support | — | Lead | Review |
+| Feedback and notices | Review | Lead | Support | Review | Review |
+| QA testing | Support | Support | Support | Lead | Lead |
+| Documentation, slides and presentation | Review | Support | — | Lead | Lead |
 
 The group used feature branches and pull requests before merging into `main`. The current frontend snapshot is commit `7b9c353`; the backend snapshot is commit `ba16505`, containing the validation, Reception and rescheduling fixes documented below. Secrets were never staged or committed.
 

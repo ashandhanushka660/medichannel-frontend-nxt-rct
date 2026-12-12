@@ -19,8 +19,8 @@ Live API: https://evening-plains-20028-0ce7ee55df0f.herokuapp.com/
 - P.A. Dhanushka — Team leader; database, authentication/roles, encryption, integration
 - B. Vinojan — WebSockets, role pages, feedback and notices
 - S. Kapilan — Database, authentication/roles, encryption
-- M.H.M. Fahim — Database, authentication/roles, encryption
-- H.M. Hasfak — Caching, deployment, live testing, report, slides and rehearsal
+- M.H.M. Fahim — Frontend, UI design, colour system, QA testing and documentation
+- H.M. Hasfak — QA testing, documentation and presentation
 
 Every member will explain their own work during the presentation and Q&A.
 

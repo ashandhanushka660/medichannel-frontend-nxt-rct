@@ -241,7 +241,7 @@ def build_cover(doc: Document, title: str, subtitle: str, meta: dict[str, str]) 
         ("MODULE", meta.get("Module", "IT404050 — Full Stack Development")),
         ("ASSIGNMENT", "Assignment 2 — Hospital Channelling and Appointment System"),
         ("BRIEF ISSUED", meta.get("Brief issue date", "5 November 2026")),
-        ("DEADLINE", meta.get("Submission deadline", "5 December 2026")),
+        ("DEADLINE", meta.get("Submission deadline", "12 December 2026")),
         ("REPORT DATE", meta.get("Report date", "12 December 2026")),
     ]
     for index, (label, value) in enumerate(labels):

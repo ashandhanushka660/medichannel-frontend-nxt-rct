@@ -250,9 +250,9 @@ def slide_team(prs, data):
         ("SK", "S. Kapilan", "SIS/24/B1/07", "—",
          "Database, authentication/roles, encryption", NAVY_2),
         ("MF", "M.H.M. Fahim", "WCM/24/B2/12", "Fahim10001",
-         "Database, authentication/roles, encryption", TEAL),
+         "Frontend, UI design, colour system, QA testing and documentation", TEAL),
         ("HH", "H.M. Hasfak", "SIS/24/B2/19", "Hasfak7",
-         "Caching, deployment, live testing, report, slides and rehearsal", PEACH),
+         "QA testing, documentation and presentation", PEACH),
     ]
     positions = [(0.62, 1.9), (4.72, 1.9), (8.82, 1.9), (2.67, 4.15), (6.77, 4.15)]
     for (initials, name, student_id, github, responsibility, accent), (x, y) in zip(members, positions):
