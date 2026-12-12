@@ -872,12 +872,8 @@ export default function DoctorConsultationWorkspace() {
                 setCancelingId(appointment.appointmentId);
                 setCancelReason("");
               }}
-              disabled={busyId === appointment.appointmentId || !beforeCutoff}
-              title={
-                beforeCutoff
-                  ? "Cancel this appointment"
-                  : "Cancellation is closed before the session"
-              }
+              disabled={busyId === appointment.appointmentId}
+              title="Cancel this appointment with a reason"
             >
               Cancel appointment
             </button>
@@ -887,9 +883,10 @@ export default function DoctorConsultationWorkspace() {
             ["BOOKED", "CHECKED_IN", "ARRIVED"].includes(appointment.status) &&
             !beforeCutoff && (
               <p className="text-sm text-slate-600">
-                Cancellation and delay are closed within{" "}
-                {appointment.consultationType === "PHYSICAL" ? "60" : "30"} minutes
-                of the session start.
+                Queue delay closes{" "}
+                {appointment.consultationType === "PHYSICAL" ? "60" : "30"}{" "}
+                minutes before the session start. Appointments that have not
+                been called in can still be cancelled with a reason.
               </p>
             )}
           {queueBlocked && !history && (

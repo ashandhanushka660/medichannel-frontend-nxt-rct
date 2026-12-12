@@ -69,12 +69,6 @@ function beforeDoctorActionCutoff(session: DoctorSession) {
   return start !== null && Date.now() <= start.getTime() - minutes * 60_000;
 }
 
-function beforeDoctorAppointmentCutoff(appointment: DoctorAppointment) {
-  const start = colomboDateTime(appointment.sessionDate, appointment.startTime);
-  const minutes = appointment.consultationType === "PHYSICAL" ? 60 : 30;
-  return start !== null && Date.now() <= start.getTime() - minutes * 60_000;
-}
-
 function earlierActiveNumber(
   appointments: DoctorAppointment[],
   appointment: DoctorAppointment
@@ -641,9 +635,6 @@ export default function DoctorSessionWorkspace() {
                         ["BOOKED", "CHECKED_IN", "ARRIVED"].includes(
                           appointment.status
                         );
-                      const cancellationOpen =
-                        canCancelAppointment &&
-                        beforeDoctorAppointmentCutoff(appointment);
 
                       return (
                         <Fragment key={appointment.appointmentId}>
@@ -709,14 +700,9 @@ export default function DoctorSessionWorkspace() {
                                     className="secondary-button doctor-records__action doctor-records__action--cancel"
                                     type="button"
                                     disabled={
-                                      busyId === appointment.appointmentId ||
-                                      !cancellationOpen
+                                      busyId === appointment.appointmentId
                                     }
-                                    title={
-                                      cancellationOpen
-                                        ? "Cancel this appointment"
-                                        : "Cancellation is closed before the session"
-                                    }
+                                    title="Cancel this appointment with a reason"
                                     onClick={() => {
                                       setCancelingAppointmentId(
                                         appointment.appointmentId
