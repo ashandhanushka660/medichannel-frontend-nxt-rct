@@ -9,9 +9,9 @@
 **Submission deadline:** 12 December 2026  
 **Report date:** 12 December 2026
 
-**Live frontend:** `https://medichannel-frontend-react.vercel.app/`
+**Live frontend:** `https://medichannel-frontend-nxt-rct-4ybx-beta.vercel.app/`
 **Live API:** `https://evening-plains-20028-0ce7ee55df0f.herokuapp.com/`  
-**Frontend repository:** `https://github.com/wcm24b126-hue/medichannel-frontend-nxt-rct`
+**Frontend repository:** `https://github.com/ashandhanushka660/medichannel-frontend-nxt-rct`
 **Backend repository:** `https://github.com/ashandhanushka660/medichannel-backend-react`
 **Backup demo recording:** `https://drive.google.com/drive/u/1/folders/1D7_RV90haVzTvYngc10b0ECImY1iPta7?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto`
 
@@ -23,7 +23,7 @@ Lanka Care Hospital in Colombo has 40 visiting doctors across 15 specialisations
 
 MediChannel replaces that manual process with a secure, real-time web system. Patients can search doctors and sessions, book physical or online appointments, receive a queue number, follow the live queue, join a private online consultation, read their consultation summary, give feedback and manage their profile. Doctors can see their own sessions and patient lists, start a session, call the next patient, record consultation outcomes, reschedule eligible sessions, chat securely and publish summaries. Managers can administer specialisations, rooms, doctors and sessions, run Reception, record payments, publish notices, moderate feedback and view reports. Administrators can create staff accounts, manage account status, reset staff passwords and review an immutable audit log.
 
-The system is built with Next.js and React for the frontend, Spring Boot for the REST API and WebSockets, and PostgreSQL for the database. The configured production stack is Vercel for the frontend, Heroku for the Spring Boot service and Supabase for PostgreSQL. HTTPS and WSS are used in production. All personal and medical data is encrypted at rest with AES-256-GCM, lookup fields use HMAC-SHA256, passwords are stored only as bcrypt hashes, and JWTs are delivered through an HTTP-only Secure cookie handled by Next.js route handlers.
+The system is built with Next.js and React for the frontend, Spring Boot for the REST API and WebSockets, and PostgreSQL for the database. The configured production stack is Vercel for the frontend, Heroku for the Spring Boot service and the Heroku Postgres add-on (postgresql-rigid-99568, PostgreSQL 18.4) for the database. HTTPS and WSS are used in production. All personal and medical data is encrypted at rest with AES-256-GCM, lookup fields use HMAC-SHA256, passwords are stored only as bcrypt hashes, and JWTs are delivered through an HTTP-only Secure cookie handled by Next.js route handlers.
 
 This report documents the current implementation snapshot dated 12 December 2026, including the validation, Reception and rescheduling corrections added after the earlier verification cycle. November live checks are labelled as historical evidence; current local test results are reported separately. No real patient data, passwords, tokens, password hashes or environment variable values are included.
 
@@ -77,7 +77,7 @@ The implementation covers every major area of the brief.
 | Booking rules | BR-01 to BR-11 enforced in service layer and database constraints | Section 9, `REQUIREMENTS_TRACEABILITY_MATRIX.md` |
 | Real-time | STOMP/WebSocket queue, availability, chat, typing and notifications | Section 10, `API_REFERENCE.md` |
 | Security | HTTPS, WSS, AES-256-GCM, HMAC-SHA256, bcrypt, JWT, secure cookies, CORS and audit log | Section 8, live ciphertext/decryption evidence |
-| Free hosting | Vercel, Heroku and Supabase | Section 13, deployment configuration and health endpoint |
+| Free hosting | Vercel, Heroku and Heroku Postgres | Section 13, deployment configuration and health endpoint |
 | Testing | Unit, integration, browser and live E2E tests; 30-case table | Section 14, `TEST_CASES_30.md` |
 | Documentation | Report, API reference, ERD, deployment guide, manuals, traceability matrix and slides | This report and `fe/docs`, `be/docs` |
 
@@ -95,14 +95,14 @@ v<br>
 Spring Boot REST API (/api/v1) &nbsp;&nbsp;&nbsp;&nbsp; Spring WebSocket STOMP (/ws)<br>
 &nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;|<br>
 &nbsp;&nbsp;v&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;v<br>
-PostgreSQL (Supabase) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; queue / chat / notification topics<br>
+PostgreSQL (Heroku Postgres) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; queue / chat / notification topics<br>
 </div>
 
 **Figure 1 — High-level architecture.**
 
 The frontend has public, patient, doctor, manager and admin areas. The public area includes the welcome screen, doctor catalogue, session search and notices. The patient area includes booking, appointments, queue, consultation, summary and feedback. Staff areas are role-gated and protected again on the server. The backend exposes REST endpoints under `/api/v1` and a STOMP endpoint at `/ws`. PostgreSQL stores all persistent data, including encrypted personal and clinical fields, HMAC lookup hashes, notifications, feedback, notices and audit records.
 
-The configured deployment uses Vercel for the Next.js application, Heroku for the Spring Boot service and Supabase for PostgreSQL. Flyway migrations run at backend startup and the backend repository currently contains migrations through version 31. CORS allows only the exact configured frontend origins, and the WebSocket handshake uses the same origin allowlist.
+The configured deployment uses Vercel for the Next.js application, Heroku for the Spring Boot service and the Heroku Postgres add-on for the database. Flyway migrations run at backend startup and the backend repository currently contains migrations through version 31. CORS allows only the exact configured frontend origins, and the WebSocket handshake uses the same origin allowlist.
 
 ## 5. Database design and ERD
 
@@ -288,7 +288,7 @@ Manager and admin dashboards are backed by backend queries rather than client-si
 
 ## 13. Caching, performance and deployment
 
-The deployment order follows the brief: PostgreSQL first, then the Spring Boot API, then the Next.js frontend. The configured production stack uses Supabase PostgreSQL, Heroku for Spring Boot and Vercel for Next.js. The backend repository contains Flyway migrations through version 31. The backend sets `APP_FRONTEND_ORIGIN` to exact frontend origins; no wildcard origin is accepted in production. Frontend API URLs are set only as server-side environment variables.
+The deployment order follows the brief: PostgreSQL first, then the Spring Boot API, then the Next.js frontend. The configured production stack uses Heroku Postgres (add-on postgresql-rigid-99568, PostgreSQL 18.4), Heroku for Spring Boot and Vercel for Next.js. The backend repository contains Flyway migrations through version 31. The backend sets `APP_FRONTEND_ORIGIN` to exact frontend origins; no wildcard origin is accepted in production. Frontend API URLs are set only as server-side environment variables.
 
 Public doctor and specialisation lists use a TTL cache in the backend service layer and correct `Cache-Control` headers. Personal data responses are `no-store`. Response compression is enabled. The frontend uses self-hosted, versioned assets and a same-origin wake route to handle sleeping free-tier backends. A keep-alive workflow pings the health endpoint every 10 minutes as best effort.
 
@@ -300,7 +300,7 @@ Current implementation and deployment notes:
 | Backend source snapshot | `ba16505` |
 | Backend deployment | Heroku configuration documented; redeploy after merging the current backend corrections |
 | Database migrations | Flyway files through `V31` |
-| Frontend deployment | Vercel project `medichannel-frontend-react` |
+| Frontend deployment | Vercel project `medichannel-frontend-nxt-rct-4ybx` — live at https://medichannel-frontend-nxt-rct-4ybx-beta.vercel.app |
 | Guardrails | `APP_DEMO_SEED=false`; `APP_RESET_ALL_PASSWORDS` unset |
 
 ## 14. Testing
@@ -361,7 +361,7 @@ The following screenshots and evidence files are included with the submission:
 
 The most valuable design decision was enforcing critical rules in the service layer and database rather than relying on the browser. The appointment-number trigger, partial unique indexes and ownership policies prevented duplicate numbers and cross-user access even when API calls were made directly. This made the live role-denial and booking tests reliable.
 
-The hardest part was coordinating a large system across four roles and a real-time layer while keeping the frontend visually faithful to the supplied design. Early QA found several issues: stale deployment URLs, static staff panels, missing notice and audit features, and incomplete caching. The team resolved these by wiring staff endpoints, adding migrations for notices and audit logs, implementing TTL caching and rebuilding deployment documentation around the live Vercel, Heroku and Supabase stack.
+The hardest part was coordinating a large system across four roles and a real-time layer while keeping the frontend visually faithful to the supplied design. Early QA found several issues: stale deployment URLs, static staff panels, missing notice and audit features, and incomplete caching. The team resolved these by wiring staff endpoints, adding migrations for notices and audit logs, implementing TTL caching and rebuilding deployment documentation around the live Vercel, Heroku and Heroku Postgres stack.
 
 Security required particular care. Encrypting fields with random IVs is straightforward, but preserving search and uniqueness requires deterministic HMAC columns. The team also had to ensure that admin and manager never gained access to clinical text. The final privacy rule is enforced in services and confirmed by tests: only the patient and treating doctor can read summaries, reasons and chat.
 
@@ -385,7 +385,7 @@ External sources were limited to official documentation and libraries used by th
 | F. Real-time WebSockets | 12 | RT-01 to RT-04, STOMP destinations, permission checks, encrypted chat, notifications |
 | G. Next.js frontend | 10 | Role areas, components, forms, states, responsive UI, Lighthouse evidence |
 | H. Feedback, notices, dashboards | 5 | Reviews, moderation, notices, backend-calculated reports |
-| I. Caching, deployment | 6 | TTL cache, Cache-Control, compression, Vercel/Heroku/Supabase, health evidence |
+| I. Caching, deployment | 6 | TTL cache, Cache-Control, compression, Vercel/Heroku Postgres, health evidence |
 | J. Testing and documentation | 8 | 30-case table, layered tests, 40/40 E2E, 12/12 post-checks, this report |
 | K. Presentation and demo | 5 | Slides in PPT format, demo script, 8–10 minute backup recording link |
 

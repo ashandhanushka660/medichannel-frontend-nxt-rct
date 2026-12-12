@@ -5,7 +5,7 @@
 MediChannel — Hospital Channelling and Appointment System  
 IT404050 Full Stack Development — Group Assignment 2  
 Group: MediChannel  
-Live frontend: https://medichannel-frontend-react.vercel.app/
+Live frontend: https://medichannel-frontend-nxt-rct-4ybx-beta.vercel.app/
 Live API: https://evening-plains-20028-0ce7ee55df0f.herokuapp.com/
 
 ## Slide 2 — Problem and solution
@@ -29,7 +29,7 @@ Every member will explain their own work during the presentation and Q&A.
 - Browser → Next.js/React App Router and BFF route handlers → Spring Boot REST API `/api/v1` → PostgreSQL
 - Browser → WSS ticket → STOMP/WebSocket `/ws` → queue, chat and notification topics
 - JWT remains in an HTTP-only Secure `__Host-` cookie; the browser never stores the bearer token
-- Configured for Vercel frontend, Heroku backend and Supabase PostgreSQL
+- Configured for Vercel frontend, Heroku backend and Heroku Postgres
 
 ## Slide 5 — Database design
 
@@ -78,7 +78,7 @@ Every member will explain their own work during the presentation and Q&A.
 
 ## Slide 10 — Deployment, reflection and conclusion
 
-- Supabase PostgreSQL → Heroku Spring Boot → Vercel Next.js
+- Heroku Postgres → Heroku Spring Boot → Vercel Next.js
 - Frontend source snapshot `7b9c353`; backend source snapshot `ba16505`
 - Caffeine TTL cache, `no-store` personal data, compression and exact-origin CORS
 - Backup 8–10 minute demo recording: https://drive.google.com/drive/u/1/folders/1D7_RV90haVzTvYngc10b0ECImY1iPta7?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto

@@ -170,13 +170,15 @@ def slide_title_cover(prs, data):
 
     text(slide, 0.87, 4.65, 7.3, 0.3, "LIVE PRODUCTION", size=9, color=PEACH, bold=True)
     box(slide, 0.85, 5.02, 7.35, 0.52, NAVY_2, rounded=True)
-    text(slide, 1.05, 5.06, 6.95, 0.44,
-          "Frontend  medichannel-frontend-react.vercel.app",
-         size=9.5, color=WHITE, valign=MSO_ANCHOR.MIDDLE)
+    box(slide, 0.85, 5.02, 0.08, 0.52, PEACH)
+    text(slide, 1.15, 5.06, 6.95, 0.44,
+         "Frontend   medichannel-frontend-nxt-rct-4ybx-beta.vercel.app",
+         size=10.5, color=WHITE, bold=True, valign=MSO_ANCHOR.MIDDLE)
     box(slide, 0.85, 5.68, 7.35, 0.52, NAVY_2, rounded=True)
-    text(slide, 1.05, 5.72, 6.95, 0.44,
-         "API  evening-plains-20028-0ce7ee55df0f.herokuapp.com",
-         size=9.5, color=WHITE, valign=MSO_ANCHOR.MIDDLE)
+    box(slide, 0.85, 5.68, 0.08, 0.52, PEACH)
+    text(slide, 1.15, 5.72, 6.95, 0.44,
+         "API   evening-plains-20028-0ce7ee55df0f.herokuapp.com",
+         size=10.5, color=WHITE, bold=True, valign=MSO_ANCHOR.MIDDLE)
 
     if HERO_IMAGE.exists():
         box(slide, 8.55, 0.9, 4.25, 3.85, PEACH, rounded=True)
@@ -285,7 +287,7 @@ def slide_architecture(prs, data):
         (0.62, "Browser", "React / static visual twin", TEAL),
         (3.75, "Next.js BFF", "App Router route handlers", NAVY_2),
         (6.88, "Spring Boot", "REST API  /api/v1", TEAL),
-        (10.01, "PostgreSQL", "Supabase database", NAVY_2),
+        (10.01, "PostgreSQL", "Heroku Postgres database", NAVY_2),
     ]
     for x, title, subtitle, accent in stages:
         box(slide, x, 2.35, 2.7, 1.35, WHITE, rounded=True, line=LIGHT)
@@ -308,13 +310,13 @@ def slide_architecture(prs, data):
          "WSS ticket → queue, chat and notification topics", size=10, color=PEACH_LIGHT)
     arrow(slide, 8.15, 3.75, 0.3, 0.85, PEACH)
 
-    for index, (name, colour) in enumerate([("Vercel", TEAL), ("Heroku", PEACH), ("Supabase", NAVY_2)]):
+    for index, (name, colour) in enumerate([("Vercel", TEAL), ("Heroku", PEACH), ("Heroku Postgres", NAVY_2)]):
         chip(slide, 0.62 + index * 2.0, 4.72, 1.85, 0.48, name, fill=colour, color=WHITE, size=10, bold=True)
     text(slide, 0.62, 5.4, 5.7, 0.6,
          "JWT remains in an HTTP-only Secure __Host- cookie; the browser never stores the bearer token.",
          size=9.5, color=GREY)
     text(slide, 0.62, 6.15, 5.8, 0.3,
-         "Deployed with Vercel frontend, Heroku backend and Supabase PostgreSQL.",
+         "Deployed with Vercel frontend, Heroku backend and Heroku Postgres (PostgreSQL 18.4).",
          size=9.5, color=GREY, bold=True)
     set_notes(slide, data)
     return slide
@@ -506,7 +508,7 @@ def slide_testing(prs, data):
 
 def slide_conclusion(prs, data):
     slide = content_slide(prs, "Conclusion", "Deployment, reflection and conclusion", 10, "09 · Close")
-    for index, (name, accent) in enumerate([("Supabase PostgreSQL", NAVY_2), ("Heroku Spring Boot", PEACH), ("Vercel Next.js", TEAL)]):
+    for index, (name, accent) in enumerate([("Heroku Postgres", NAVY_2), ("Heroku Spring Boot", PEACH), ("Vercel Next.js", TEAL)]):
         x = 0.62 + index * 2.95
         chip(slide, x, 1.95, 2.6, 0.62, name, fill=accent, color=WHITE, size=10, bold=True)
         if index < 2:

@@ -253,12 +253,7 @@ def build_cover(doc: Document, title: str, subtitle: str, meta: dict[str, str]) 
     p = left.add_paragraph()
     p.paragraph_format.space_before = Pt(6)
     style_run(p.add_run("LIVE DEPLOYMENT"), size=7.5, bold=True, color=PEACH)
-    for key in ("Live frontend", "Live API"):
-        value = meta.get(key, "")
-        chip = left.add_paragraph()
-        chip.paragraph_format.space_after = Pt(4)
-        para_shade(chip, LIGHT_GREY)
-        style_run(chip.add_run(" " + value + " "), size=7.4, color=NAVY_2, name="Consolas")
+    style_run(p.add_run("  see below"), size=7.5, italic=True, color=GREY)
 
     if HERO_IMAGE.exists():
         right.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -267,17 +262,35 @@ def build_cover(doc: Document, title: str, subtitle: str, meta: dict[str, str]) 
         cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
         style_run(cap.add_run("Secure care, connected in real time"), size=7.5, italic=True, color=GREY)
 
+    # Live deployment URLs are the single most important details on the cover:
+    # full width, larger type, bold, on a highlighted band.
+    live_head = doc.add_paragraph()
+    live_head.paragraph_format.space_before = Pt(14)
+    live_head.paragraph_format.space_after = Pt(4)
+    style_run(live_head.add_run("LIVE DEPLOYMENT"), size=9.5, bold=True, color=PEACH)
+    for label, key in (("Frontend", "Live frontend"), ("API", "Live API")):
+        value = meta.get(key, "")
+        chip = doc.add_paragraph()
+        chip.paragraph_format.space_before = Pt(2)
+        chip.paragraph_format.space_after = Pt(5)
+        para_shade(chip, PALE_TEAL)
+        para_border(chip, "left", PEACH, 18, 6)
+        style_run(chip.add_run(" " + label + "   "), size=9.5, bold=True, color=TEAL)
+        style_run(chip.add_run(value + " "), size=11.5, bold=True, color=NAVY, name="Consolas")
+
     note = doc.add_paragraph()
     note.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    note.paragraph_format.space_before = Pt(16)
-    style_run(note.add_run("Frontend  "), size=8, bold=True, color=TEAL)
-    style_run(note.add_run(meta.get("Frontend repository", "")), size=8, color=GREY, name="Consolas")
+    note.paragraph_format.space_before = Pt(10)
+    style_run(note.add_run("Frontend repository   "), size=9.5, bold=True, color=TEAL)
+    style_run(note.add_run(meta.get("Frontend repository", "")), size=11, bold=True, color=NAVY, name="Consolas")
     note2 = doc.add_paragraph()
     note2.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    style_run(note2.add_run("Backend  "), size=8, bold=True, color=TEAL)
-    style_run(note2.add_run(meta.get("Backend repository", "")), size=8, color=GREY, name="Consolas")
+    note2.paragraph_format.space_before = Pt(3)
+    style_run(note2.add_run("Backend repository   "), size=9.5, bold=True, color=TEAL)
+    style_run(note2.add_run(meta.get("Backend repository", "")), size=11, bold=True, color=NAVY, name="Consolas")
     note3 = doc.add_paragraph()
     note3.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    note3.paragraph_format.space_before = Pt(3)
     style_run(note3.add_run("Backup demo recording  "), size=7.5, bold=True, color=TEAL)
     style_run(note3.add_run(meta.get("Backup demo recording", "")), size=7.5, color=GREY, name="Consolas")
 
