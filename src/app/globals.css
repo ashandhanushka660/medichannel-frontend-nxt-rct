@@ -4953,4 +4953,200 @@ a {
   .register-page__panel {
     padding: 2.5rem;
   }
+/* ===== Doctor consultation window ===== */
+.consultation-window {
+  display: grid;
+  gap: 1rem;
+}
+
+.consultation-window__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.25rem 1.5rem;
+  border-radius: 0.75rem;
+  background: #142c38;
+  color: #ffffff;
+}
+
+.consultation-window__header h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.2rem;
+  line-height: 1.35;
+}
+
+.consultation-window__header p {
+  margin: 0.35rem 0 0;
+  color: #d7e3e9;
+  font-size: 0.9rem;
+}
+
+.consultation-window__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.consultation-window__status {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: #63b0ce;
+  color: #143747;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.consultation-window__selector {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.consultation-window__selector select {
+  max-width: 32rem;
+}
+
+/* Chat message role distinction */
+.consultation-room__messages article.msg--own {
+  background: #eaf6fb;
+  border: 1px solid #9cc9dd;
+}
+
+.consultation-room__messages article.msg--other {
+  background: #ffffff;
+}
+
+/* ===== Doctor consultation window refinements ===== */
+.workspace-topbar__role--doctor {
+  border-color: #b7e4c7;
+  background: #e9f7ef;
+  color: #1f7a44;
+}
+
+.consultation-window__notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #f3d9a4;
+  border-radius: 0.55rem;
+  background: #fef7e6;
+  color: #7a5a12;
+}
+
+.consultation-window__notice p {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.consultation-window__notice button {
+  flex: none;
+  padding: 0 0.15rem;
+  border: 0;
+  background: transparent;
+  color: #7a5a12;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.consultation-window__start-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+
+.consultation-window__start-bar p {
+  margin: 0;
+  color: #52646f;
+  font-size: 0.85rem;
+}
+
+.consultation-room__ready {
+  margin: 1rem 1.25rem 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid #dbe6eb;
+  border-radius: 0.6rem;
+  background: #f8fbfc;
+}
+
+.consultation-room__ready p {
+  margin: 0 0 0.75rem;
+  color: #334155;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.consultation-summary-actions {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.consultation-summary-actions .secondary-button,
+.consultation-summary-actions .primary-button {
+  width: 100%;
+  min-height: 2.8rem;
+  justify-content: center;
+}
+
+.consultation-summary-editor {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.consultation-summary-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid #e2e8ed;
+}
+
+.consultation-summary-editor__head h3 {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.consultation-summary-editor__head .primary-button {
+  min-height: 2rem;
+  padding: 0 0.7rem;
+  font-size: 0.78rem;
+}
+
+.consultation-summary-form {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid #e2e8ed;
+  border-radius: 0.6rem;
+  background: #ffffff;
+}
+
+.consultation-summary-form label {
+  display: grid;
+  gap: 0.35rem;
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.consultation-summary-form__actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
