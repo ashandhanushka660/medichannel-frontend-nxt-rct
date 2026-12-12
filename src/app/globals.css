@@ -4953,6 +4953,8 @@ a {
   .register-page__panel {
     padding: 2.5rem;
   }
+}
+
 /* ===== Doctor consultation window ===== */
 .consultation-window {
   display: grid;
