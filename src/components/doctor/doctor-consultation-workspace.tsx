@@ -381,11 +381,18 @@ export default function DoctorConsultationWorkspace() {
     setPageError("");
     setMessage("");
     try {
-      await apiRequest(`doctor/appointments/${appointmentId}/accept`, {
-        method: "PATCH",
-        body: JSON.stringify({}),
-      });
-      setMessage("Appointment accepted. The patient can now pay.");
+      const accepted = await apiRequest<DoctorAppointment>(
+        `doctor/appointments/${appointmentId}/accept`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({}),
+        }
+      );
+      setMessage(
+        accepted.paymentStatus === "PAID"
+          ? "Appointment accepted. Payment is already recorded."
+          : "Appointment accepted. The patient can now pay."
+      );
       await reloadAppointments();
     } catch (cause) {
       setPageError(

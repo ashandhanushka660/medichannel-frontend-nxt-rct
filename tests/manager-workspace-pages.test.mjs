@@ -197,6 +197,8 @@ test("doctor dashboard renders the authenticated doctor's schedule and appointme
   assert.match(DOCTOR_DASHBOARD, /Patients in this session/);
   assert.match(DOCTOR_DASHBOARD, /In consultation/);
   assert.match(DOCTOR_DASHBOARD, /Manage patient list/);
+  assert.match(DOCTOR_DASHBOARD, /doctor-records__header-actions/);
+  assert.match(DOCTOR_DASHBOARD, /Refresh schedule/);
 });
 
 test("doctor workspace exposes the reference portal navigation", () => {

@@ -7,6 +7,9 @@ const DEFAULT_BACKEND_URL =
  * fail, so they are treated as unset and the current backend is used instead.
  */
 const RETIRED_BACKEND_HOSTS = [
+  // This Heroku hostname serves an older build that still rejects paid
+  // appointments during doctor acceptance. The current deploy is evening-plains.
+  "medichannel-backend-api-a6f6f73c85e5.herokuapp.com",
   "medichannel-backend.onrender.com",
   "trycloudflare.com",
 ];

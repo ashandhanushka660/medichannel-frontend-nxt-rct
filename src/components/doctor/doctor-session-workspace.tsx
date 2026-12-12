@@ -683,7 +683,9 @@ export default function DoctorSessionWorkspace() {
                                           appointment,
                                           "accept",
                                           {},
-                                          `Appointment #${appointment.appointmentNumber} accepted. Payment is now available.`
+                                          appointment.paymentStatus === "PAID"
+                                            ? `Appointment #${appointment.appointmentNumber} accepted. Payment is already recorded.`
+                                            : `Appointment #${appointment.appointmentNumber} accepted. Payment is now available.`
                                         )
                                       }
                                     >

@@ -249,20 +249,25 @@ export default function DoctorDashboard() {
                       : `No sessions are scheduled for ${selectedDate}.`}
                   </p>
                 </div>
-                <span>{formatCount(visibleAppointments.length)} patients</span>
+                <div className="doctor-records__header-actions">
+                  <span>{formatCount(visibleAppointments.length)} patients</span>
+                  <div className="doctor-console__toolbar">
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      onClick={retry}
+                    >
+                      Refresh schedule
+                    </button>
+                    <Link
+                      className="primary-button"
+                      href="/doctor/sessions#patient-list"
+                    >
+                      Manage patient list
+                    </Link>
+                  </div>
+                </div>
               </header>
-              <div className="doctor-console__toolbar">
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={retry}
-                >
-                  Refresh schedule
-                </button>
-                <Link className="primary-button" href="/doctor/sessions#patient-list">
-                  Manage patient list
-                </Link>
-              </div>
               <div className="workspace-table-wrap">
                 <table className="workspace-table doctor-records__table">
                   <thead>
