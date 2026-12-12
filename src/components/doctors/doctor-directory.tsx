@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { apiRequest } from "@/lib/api";
+import SearchableSelect from "@/components/common/searchable-select";
 import { hasSessionHint } from "@/lib/session-cookie";
 
 type ConsultationType = "ONLINE" | "PHYSICAL";
@@ -595,25 +596,22 @@ export default function DoctorDirectory() {
             }
           />
         </label>
-        <label>
-          <span>Specialisation</span>
-          <select
-            value={draftFilters.specialisationId}
-            onChange={(event) =>
-              setDraftFilters({
-                ...draftFilters,
-                specialisationId: event.target.value,
-              })
-            }
-          >
-            <option value="">All specialisations</option>
-            {specialisations.map((specialisation) => (
-              <option key={specialisation.id} value={specialisation.id}>
-                {specialisation.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SearchableSelect
+          label="Specialisation"
+          value={draftFilters.specialisationId}
+          onChange={(nextId) =>
+            setDraftFilters({
+              ...draftFilters,
+              specialisationId: nextId,
+            })
+          }
+          placeholder="All specialisations"
+          searchPlaceholder="Search specialisations…"
+          options={specialisations.map((specialisation) => ({
+            value: specialisation.id,
+            label: specialisation.name,
+          }))}
+        />
         <label>
           <span>Availability</span>
           <select

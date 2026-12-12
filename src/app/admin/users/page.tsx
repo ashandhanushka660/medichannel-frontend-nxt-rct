@@ -12,6 +12,7 @@ import Workspace, {
 } from "@/components/common/workspace";
 import Pagination, { usePagination } from "@/components/common/pagination";
 import { LoadingIndicator } from "@/components/common/loading-indicator";
+import SearchableSelect from "@/components/common/searchable-select";
 import { AdminMessage, AdminPanel } from "@/components/admin/admin-ui";
 import { SLMC_HINT, isValidSlmc, normalizeSlmc } from "@/lib/validation";
 import styles from "@/components/admin/admin-ui.module.css";
@@ -679,23 +680,17 @@ export default function AdminUsers() {
                         onChange={(event) => setEditQualification(event.target.value)}
                       />
                     </label>
-                    <label className={styles.fieldLabel}>
-                      Specialisation
-                      <select
-                        required
-                        value={editSpecialisationId}
-                        onChange={(event) =>
-                          setEditSpecialisationId(event.target.value)
-                        }
-                      >
-                        <option value="">Select specialisation…</option>
-                        {specialisations.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <SearchableSelect
+                      label="Specialisation"
+                      value={editSpecialisationId}
+                      onChange={setEditSpecialisationId}
+                      placeholder="Select specialisation…"
+                      searchPlaceholder="Search specialisations…"
+                      options={specialisations.map((item) => ({
+                        value: item.id,
+                        label: item.name,
+                      }))}
+                    />
                     <label className={styles.fieldLabel}>
                       Consultation fee (LKR)
                       <input

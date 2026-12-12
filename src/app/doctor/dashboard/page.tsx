@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LoadingIndicator } from "@/components/common/loading-indicator";
+import SearchableSelect from "@/components/common/searchable-select";
 import Workspace from "@/components/common/workspace";
 import { apiRequest } from "@/lib/api";
 
@@ -190,22 +191,17 @@ export default function DoctorDashboard() {
                   }}
                 />
                 <label htmlFor="doctor-session-select">Session</label>
-                <select
+                <SearchableSelect
                   id="doctor-session-select"
-                  className="field"
                   value={selectedSessionId}
-                  onChange={(event) => setSelectedSessionId(event.target.value)}
-                >
-                  {sessions.length === 0 && (
-                    <option value="">No sessions available</option>
-                  )}
-                  {sessions.map((session, index) => (
-                    <option key={session.sessionId} value={session.sessionId}>
-                      Session {index + 1} · {formatTime(session.startTime)}–
-                      {formatTime(session.endTime)} · {session.consultationType}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedSessionId}
+                  placeholder="No sessions available"
+                  searchPlaceholder="Search sessions…"
+                  options={sessions.map((session, index) => ({
+                    value: session.sessionId,
+                    label: `Session ${index + 1} · ${formatTime(session.startTime)}–${formatTime(session.endTime)} · ${session.consultationType}`,
+                  }))}
+                />
               </div>
             </section>
 

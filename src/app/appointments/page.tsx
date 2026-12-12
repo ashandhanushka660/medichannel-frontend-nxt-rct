@@ -11,6 +11,7 @@ import {
 } from "react";
 import Workspace from "@/components/common/workspace";
 import Pagination from "@/components/common/pagination";
+import SearchableSelect from "@/components/common/searchable-select";
 import PaymentDialog from "@/components/common/payment-dialog";
 import {
   DataStatus,
@@ -46,6 +47,13 @@ type Appointment = {
   specialisation: string;
   consultationType: "PHYSICAL" | "ONLINE";
   roomNumber: string | null;
+  bookedAt?: string | null;
+  checkedInAt?: string | null;
+  arrivedAt?: string | null;
+  consultationStartedAt?: string | null;
+  consultationCompletedAt?: string | null;
+  paymentMethod?: string | null;
+  acceptanceStatusDetail?: string | null;
 };
 
 type Doctor = {
@@ -165,6 +173,32 @@ function formatSessionDateTime(appointment: Appointment) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(timestamp);
+}
+
+function formatClock(value: string) {
+  return value?.slice(0, 5) || "—";
+}
+
+function addMinutesToClock(value: string, minutes: number) {
+  const [hour, minute] = formatClock(value).split(":").map(Number);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return "—";
+  const total = hour * 60 + minute + minutes;
+  const nextHour = Math.floor((total % (24 * 60)) / 60);
+  const nextMinute = total % 60;
+  return `${String(nextHour).padStart(2, "0")}:${String(nextMinute).padStart(2, "0")}`;
+}
+
+function formatTimestamp(value?: string | null) {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(parsed);
 }
 
 function availabilityQuery(
@@ -447,6 +481,15 @@ function AppointmentsContent() {
   const completedVisitCount = historyAppointments.filter(
     (appointment) => appointment.status === "COMPLETED"
   ).length;
+  const confirmedAppointment = useMemo(
+    () =>
+      activeAppointments.find(
+        (appointment) =>
+          appointment.acceptanceStatus === "ACCEPTED" &&
+          !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status)
+      ) ?? null,
+    [activeAppointments]
+  );
   const searchedAppointments = useMemo(
     () =>
       activeAppointments.filter((appointment) =>
@@ -670,27 +713,22 @@ function AppointmentsContent() {
       description="Find a doctor, confirm your appointment, and follow your queue."
     >
       <div className={styles.dashboard}>
-        <section className={styles.intro}>
-          <div>
-            <p className={styles.eyebrow}>Lanka Care Hospital · Patient portal</p>
-            <h1 className={styles.introTitle}>Book a session</h1>
-            <p className={styles.introDescription}>
-              Find a doctor, confirm your appointment, and follow your queue.
-            </p>
-          </div>
-          <button
-            type="button"
-            className={styles.addButton}
-            aria-label="Start booking an appointment"
-            title="Start booking an appointment"
-            onClick={() =>
-              document
-                .getElementById("booking-form")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" })
-            }
-          >
-            +
-          </button>
+        {confirmedAppointment && (
+          <p className={styles.confirmationBanner} role="status">
+            <span className={styles.confirmationBannerIcon} aria-hidden="true">
+              ✓
+            </span>
+            <span>
+              <strong>Appointment Confirmed:</strong> The doctor has accepted
+              your appointment on{" "}
+              {formatSessionDateTime(confirmedAppointment)}. Make sure to be
+              ready on time.
+            </span>
+          </p>
+        )}
+
+        <section className={styles.pageBanner}>
+          <h1>My appointments</h1>
         </section>
 
         <section className={styles.metrics} aria-label="Appointment summary">
@@ -734,13 +772,16 @@ function AppointmentsContent() {
               <div>
                 <h2 className={styles.queueTitle}>
                   {queueIsToday
-                    ? `You are number ${patientQueueAppointment.appointmentNumber}`
+                    ? `Live queue #${queueNowServing ?? patientQueueAppointment.appointmentNumber}`
                     : "Your next visit"}
                 </h2>
                 <p className={styles.queueDetails}>
                   {patientQueueAppointment.doctorName} ·{" "}
                   {formatSessionDateTime(patientQueueAppointment)} ·{" "}
-                  {patientQueueAppointment.consultationType}
+                  {patientQueueAppointment.status.replaceAll("_", " ")} · Your
+                  number #{patientQueueAppointment.appointmentNumber} · Slot{" "}
+                  {formatClock(patientQueueAppointment.sessionStartTime)}–
+                  {addMinutesToClock(patientQueueAppointment.sessionStartTime, 5)}
                 </p>
                 <p className={styles.queueStatus}>
                   {patientQueueAppointment.status === "IN_CONSULTATION"
@@ -993,29 +1034,25 @@ function AppointmentsContent() {
               <option value="ONLINE">Online</option>
             </select>
           </label>
-          <label className="text-sm font-medium">
-            Specialisation
-            <select
-              className="field"
-              value={specialisationId}
-              onChange={(event) => {
-                setSpecialisationId(event.target.value);
-                setAvailableDoctors([]);
-                setSelectedDoctorId("");
-                setAvailabilitySearchCompleted(false);
-                setAvailabilityVerified(false);
-                setSearchError("");
-                setBookingError("");
-              }}
-            >
-              <option value="">All specialisations</option>
-              {specialisations.map((specialisation) => (
-                <option key={specialisation.id} value={specialisation.id}>
-                  {specialisation.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelect
+            label="Specialisation"
+            value={specialisationId}
+            onChange={(nextId) => {
+              setSpecialisationId(nextId);
+              setAvailableDoctors([]);
+              setSelectedDoctorId("");
+              setAvailabilitySearchCompleted(false);
+              setAvailabilityVerified(false);
+              setSearchError("");
+              setBookingError("");
+            }}
+            placeholder="All specialisations"
+            searchPlaceholder="Search specialisations…"
+            options={specialisations.map((specialisation) => ({
+              value: specialisation.id,
+              label: specialisation.name,
+            }))}
+          />
           <label className="text-sm font-medium">
             Doctor name
             <input
@@ -1184,33 +1221,38 @@ function AppointmentsContent() {
       </section>
 
       <section className={styles.visitsSection}>
-        <div className={styles.visitsHeader}>
-          <div>
-            <p className={styles.visitsEyebrow}>Your visits</p>
-            <h2 className={styles.visitsTitle}>My appointments</h2>
-          </div>
-          <div className={styles.visitsControls}>
-            <input
-              className={`field ${styles.appointmentSearch}`}
-              type="search"
-              value={appointmentSearch}
-              onChange={(event) => {
-                setAppointmentSearch(event.target.value);
-                setAppointmentPage(0);
-              }}
-              placeholder="Search your appointments"
-              aria-label="Search your appointments"
-            />
-            <span className={styles.summaryBadge}>
-              {loading ? "—" : totalAppointmentCount} total
-            </span>
-            <span className={styles.summaryBadge}>
-              {loading ? "—" : completedVisitCount} completed
-            </span>
-            <span className={styles.summaryBadge}>
-              {loading ? "—" : activePendingPaymentCount} pending payment
-            </span>
-          </div>
+        <div className={styles.visitsBar}>
+          <h2>Your visits, past and upcoming</h2>
+          <button
+            type="button"
+            className={styles.visitsRefresh}
+            onClick={() => void loadData(page)}
+            disabled={loading}
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
+        <div className={styles.visitsControls}>
+          <input
+            className={`field ${styles.appointmentSearch}`}
+            type="search"
+            value={appointmentSearch}
+            onChange={(event) => {
+              setAppointmentSearch(event.target.value);
+              setAppointmentPage(0);
+            }}
+            placeholder="Search your appointments"
+            aria-label="Search your appointments"
+          />
+          <span className={styles.summaryBadge}>
+            {loading ? "—" : totalAppointmentCount} total
+          </span>
+          <span className={styles.summaryBadge}>
+            {loading ? "—" : completedVisitCount} completed
+          </span>
+          <span className={styles.summaryBadge}>
+            {loading ? "—" : activePendingPaymentCount} pending payment
+          </span>
         </div>
         {loading && (
           <p className="muted">
@@ -1238,43 +1280,81 @@ function AppointmentsContent() {
             >
               <div className={styles.appointmentTop}>
                 <div className={styles.appointmentIdentity}>
-                  <span className={styles.specialisationBadge}>
-                    {appointment.specialisation}
-                  </span>
+                  <p className={styles.appointmentRef}>
+                    Booking ref {appointment.bookingReference}
+                  </p>
                   <h3 className={styles.appointmentDoctor}>
                     {appointment.doctorName}
                   </h3>
                   <p className={styles.appointmentDate}>
-                    {formatSessionDateTime(appointment)} ·{" "}
+                    {appointment.specialisation}
                     {appointment.consultationType === "ONLINE"
-                      ? "Online"
+                      ? " · Online"
                       : appointment.roomNumber
-                        ? `Room ${appointment.roomNumber}`
-                        : "Physical"}
+                        ? ` · Room ${appointment.roomNumber}`
+                        : " · Physical"}
                   </p>
                 </div>
-                <div className={styles.appointmentSummary}>
-                  <strong>Queue #{appointment.appointmentNumber}</strong>
-                  <span className={styles.appointmentStatus}>
-                    {appointment.status.replaceAll("_", " ")}
-                  </span>
-                </div>
-              </div>
-              <div className={styles.appointmentBadges}>
-                <span
-                  className={`${styles.paymentBadge} ${
-                    appointment.paymentStatus === "PENDING"
-                      ? styles.paymentPending
-                      : styles.paymentSettled
-                  }`}
-                >
-                  Payment: {appointment.paymentStatus.replaceAll("_", " ")}
+                <span className={styles.appointmentStatus}>
+                  {appointment.status.replaceAll("_", " ")}
                 </span>
-                {appointment.acceptanceStatus === "PENDING" && (
-                  <span className={styles.acceptancePending}>
-                    Awaiting doctor acceptance
-                  </span>
-                )}
+              </div>
+              <div className={styles.appointmentMeta}>
+                <div>
+                  <span>Queue number</span>
+                  <strong>#{appointment.appointmentNumber}</strong>
+                </div>
+                <div>
+                  <span>Session date</span>
+                  <strong>{appointment.sessionDate}</strong>
+                </div>
+                <div>
+                  <span>Start time</span>
+                  <strong>{formatClock(appointment.sessionStartTime)}</strong>
+                </div>
+                <div>
+                  <span>Allocated slot</span>
+                  <strong>
+                    {formatClock(appointment.sessionStartTime)}–
+                    {addMinutesToClock(appointment.sessionStartTime, 5)} · finishes{" "}
+                    {addMinutesToClock(appointment.sessionStartTime, 5)}
+                  </strong>
+                </div>
+                <div>
+                  <span>Booked at</span>
+                  <strong>{formatTimestamp(appointment.bookedAt)}</strong>
+                </div>
+                <div>
+                  <span>Visit type</span>
+                  <strong>
+                    {appointment.consultationType === "ONLINE"
+                      ? "Online"
+                      : "Physical"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Payment</span>
+                  <strong>
+                    {appointment.paymentStatus.replaceAll("_", " ")}
+                    {appointment.paymentMethod
+                      ? ` · ${appointment.paymentMethod}`
+                      : ""}
+                  </strong>
+                </div>
+                <div>
+                  <span>Visit timeline</span>
+                  <strong>
+                    {appointment.bookedAt
+                      ? `Booked ${formatTimestamp(appointment.bookedAt)}`
+                      : "Booked —"}
+                    {appointment.checkedInAt
+                      ? ` · Checked in ${formatTimestamp(appointment.checkedInAt)}`
+                      : ""}
+                    {appointment.arrivedAt
+                      ? ` · Arrived ${formatTimestamp(appointment.arrivedAt)}`
+                      : ""}
+                  </strong>
+                </div>
               </div>
               <div className={styles.appointmentActions}>
                 {appointment.paymentStatus === "PENDING" &&
@@ -1336,20 +1416,15 @@ function AppointmentsContent() {
                         : "Cancellation closes 3 hours before the session."}
                     </span>
                   )}
-                {(appointment.status === "IN_CONSULTATION" ||
-                  appointment.status === "COMPLETED") && (
-                  <button
-                    type="button"
-                      className={styles.consultationLink}
-                    onClick={() => void openConsultation(appointment)}
-                  >
-                    {appointment.status === "COMPLETED"
-                      ? "View summary & feedback"
-                      : appointment.consultationType === "ONLINE"
-                        ? "Join online consultation"
-                        : "Open consultation details"}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className={styles.consultationLink}
+                  onClick={() => void openConsultation(appointment)}
+                >
+                  {appointment.status === "COMPLETED"
+                    ? "View summary & feedback"
+                    : "Open chat"}
+                </button>
               </div>
             </article>
           ))}

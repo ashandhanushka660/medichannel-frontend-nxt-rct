@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import PublicLayout from "@/components/common/public-layout";
+import Navbar from "@/components/common/navbar";
+import Footer from "@/components/common/footer";
 import { Spinner } from "@/components/common/loading-indicator";
 
 type LoginResponse = {
@@ -23,6 +24,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
@@ -72,63 +74,101 @@ export default function LoginPage() {
   }
 
   return (
-    <PublicLayout>
-      <div className="mx-auto max-w-md card">
-        <h1 className="page-title">Welcome Back</h1>
-        <p className="mb-6 mt-2 text-sm text-slate-500">
-          Log in to your MediChannel account.
-        </p>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <label className="block text-sm font-medium">
-            Email Address
-            <input
-              className="field"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </label>
-
-          <label className="block text-sm font-medium">
-            Password
-            <input
-              className="field"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </label>
-
-          {status && (
-            <p role="status" className="flex items-center gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">
-              {loading && <Spinner small />}
-              {status}
+    <>
+      <Navbar />
+      <main id="main-content" className="login-page">
+        <section className="login-page__promo" aria-label="About MediChannel">
+          <div className="login-page__promo-copy">
+            <h1>Skip the phone queue.</h1>
+            <p>
+              Book a doctor, follow your number live and consult online, all in
+              one place at Lanka Care Hospital.
             </p>
-          )}
-          {error && (
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              {error}
+          </div>
+          <p className="login-page__emergency">Emergency? Call 1990</p>
+        </section>
+
+        <section className="login-page__panel">
+          <div className="login-card">
+            <header className="login-card__head">
+              <h2>Welcome back</h2>
+              <p>Log in to book and manage your appointments.</p>
+            </header>
+
+            <form onSubmit={handleSubmit} className="login-card__form">
+              <label className="login-card__field">
+                Email
+                <input
+                  className="field"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
+              </label>
+
+              <label className="login-card__field">
+                Password
+                <span className="login-card__password">
+                  <input
+                    className="field"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="login-card__show"
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </span>
+              </label>
+
+              {status && (
+                <p role="status" className="login-card__status">
+                  {loading && <Spinner small />}
+                  {status}
+                </p>
+              )}
+              {error && (
+                <p role="alert" className="login-card__error">
+                  {error}
+                </p>
+              )}
+
+              <button
+                className="login-card__submit"
+                type="submit"
+                disabled={loading}
+              >
+                {loading ? (
+                  <>
+                    <Spinner small /> Please wait...
+                  </>
+                ) : (
+                  "Log In"
+                )}
+              </button>
+            </form>
+
+            <p className="login-card__register">
+              New patient?{" "}
+              <Link href="/register">Create an account</Link>
             </p>
-          )}
-
-          <button className="primary-button w-full" disabled={loading}>
-            {loading ? (
-              <>
-                <Spinner small /> Please wait...
-              </>
-            ) : (
-              "Login"
-            )}
-          </button>
-        </form>
-
-        <p className="mt-5 text-center text-sm text-slate-500">
-          Do not have an account? <Link className="text-blue-700" href="/register">Register</Link>
-        </p>
-      </div>
-    </PublicLayout>
+            <p className="login-card__note">
+              Doctor and manager accounts are created by the hospital IT
+              administrator.
+            </p>
+          </div>
+        </section>
+      </main>
+      <Footer />
+    </>
   );
 }

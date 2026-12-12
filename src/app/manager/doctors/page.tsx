@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
 import Workspace from "@/components/common/workspace";
+import SearchableSelect from "@/components/common/searchable-select";
 import { apiRequest } from "@/lib/api";
 import { SLMC_HINT, isValidSlmc, normalizeSlmc } from "@/lib/validation";
 import styles from "./doctors.module.css";
@@ -458,12 +459,13 @@ export default function ManagerDoctors() {
                     Qualification
                     <input maxLength={255} value={doctorForm.qualification} onChange={(event) => setDoctorForm({ ...doctorForm, qualification: event.target.value })} className="field mt-1" />
                   </label>
-                  <label className="text-sm font-medium">
-                    Specialisation
-                    <select required value={doctorForm.specialisationId} onChange={(event) => setDoctorForm({ ...doctorForm, specialisationId: event.target.value })} className="field mt-1">
-                      {specialisations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
-                  </label>
+                  <SearchableSelect
+                    label="Specialisation"
+                    value={doctorForm.specialisationId}
+                    onChange={(nextId) => setDoctorForm({ ...doctorForm, specialisationId: nextId })}
+                    searchPlaceholder="Search specialisations…"
+                    options={specialisations.map((item) => ({ value: item.id, label: item.name }))}
+                  />
                   <label className="text-sm font-medium md:col-span-2">
                     Public biography
                     <textarea

@@ -9,6 +9,7 @@ import {
 } from "react";
 import Link from "next/link";
 import Workspace from "@/components/common/workspace";
+import SearchableSelect from "@/components/common/searchable-select";
 import { ApiError, apiRequest } from "@/lib/api";
 import { colomboDateTime, dateKeyInColombo } from "@/lib/dates";
 
@@ -324,20 +325,18 @@ export default function DoctorSessionWorkspace() {
               }}
             />
             <label htmlFor="doctor-session-select">Session</label>
-            <select
+            <SearchableSelect
               id="doctor-session-select"
-              className="field"
               value={selectedSessionId}
-              onChange={(event) => setSelectedSessionId(event.target.value)}
+              onChange={setSelectedSessionId}
               disabled={sessions.length === 0}
-            >
-              {sessions.map(({ session: sessionRow }, index) => (
-                <option key={sessionRow.sessionId} value={sessionRow.sessionId}>
-                  Session {index + 1} · {formatTime(sessionRow.startTime)}–
-                  {formatTime(sessionRow.endTime)} · {sessionRow.consultationType}
-                </option>
-              ))}
-            </select>
+              placeholder="Select a session"
+              searchPlaceholder="Search sessions…"
+              options={sessions.map(({ session: sessionRow }, index) => ({
+                value: sessionRow.sessionId,
+                label: `Session ${index + 1} · ${formatTime(sessionRow.startTime)}–${formatTime(sessionRow.endTime)} · ${sessionRow.consultationType}`,
+              }))}
+            />
           </div>
         </section>
 
