@@ -139,7 +139,7 @@ export default function DoctorPastConsultations() {
       description="Review completed consultations and closed appointments."
     >
       <section
-        className="doctor-records"
+        className="doctor-records doctor-past-consultations"
         aria-label="Past consultations and appointment history"
       >
         <header className="doctor-records__header">

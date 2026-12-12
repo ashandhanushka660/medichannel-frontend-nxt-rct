@@ -56,6 +56,7 @@ test("doctor actions follow acceptance, payment, arrival, and consultation state
   assert.match(DOCTOR, /Mark arrived/);
   assert.match(DOCTOR, /Mark no-show/);
   assert.match(DOCTOR, /doctor\/appointments\/\$\{cancelingId\}\/cancel/);
+  assert.match(DOCTOR, /Cancel appointment/);
   assert.match(DOCTOR, /appointments\/\$\{appointment\.appointmentId\}\/delay/);
   assert.match(DOCTOR, /60 : 30/);
 });
@@ -68,6 +69,7 @@ test("doctor sessions expose scheduled actions and queue-number ordering", () =>
   assert.match(DOCTOR_SESSIONS, /"cancel"/);
   assert.match(DOCTOR_SESSIONS, />\s*Accept\s*</);
   assert.match(DOCTOR_SESSIONS, /Decline/);
+  assert.match(DOCTOR_SESSIONS, /Cancel appointment/);
   assert.match(DOCTOR_SESSIONS, /Resolve #\{earlierNumber\} first\./);
   assert.match(DOCTOR_SESSIONS, /"arrive"/);
   assert.match(DOCTOR_SESSIONS, /"no-show"/);

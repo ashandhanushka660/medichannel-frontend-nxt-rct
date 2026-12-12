@@ -161,31 +161,37 @@ export default function ProfilePage() {
       title="My Profile"
       description="View and update your patient information."
     >
-      <div className="card max-w-2xl">
-        <h2 className="text-lg font-bold">
-          {hasProfile ? "Personal Information" : "Complete Your Patient Profile"}
-        </h2>
-        <p className="mt-2 text-sm text-slate-500">
-          {hasProfile
-            ? "Your details are used for your appointments."
-            : "Your account is registered, but profile setup is still required."}
-        </p>
+      <section className="profile-card">
+        <div className="profile-card__heading">
+          <span className="profile-card__icon" aria-hidden="true">✦</span>
+          <div>
+            <p className="profile-card__eyebrow">Patient profile</p>
+            <h2>
+              {hasProfile ? "Personal information" : "Complete your profile"}
+            </h2>
+            <p className="profile-card__description">
+              {hasProfile
+                ? "Keep your details up to date for smoother appointments and consultations."
+                : "Your account is registered. Add your details to start booking appointments."}
+            </p>
+          </div>
+        </div>
 
         {loading ? (
           <p className="mt-4">
             <LoadingIndicator label="Loading your profile..." />
           </p>
         ) : (
-          <form onSubmit={saveProfile} className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium">
+          <form onSubmit={saveProfile} className="profile-form">
+            <label className="profile-field">
               First name
               <input className="field" name="firstName" value={form.firstName} onChange={update} required />
             </label>
-            <label className="text-sm font-medium">
+            <label className="profile-field">
               Last name
               <input className="field" name="lastName" value={form.lastName} onChange={update} required />
             </label>
-            <label className="text-sm font-medium">
+            <label className="profile-field">
               Phone number
               <input
                 className="field"
@@ -198,7 +204,7 @@ export default function ProfilePage() {
                 onChange={update}
               />
             </label>
-            <label className="text-sm font-medium">
+            <label className="profile-field">
               Sri Lankan NIC
               <input
                 className="field"
@@ -210,11 +216,11 @@ export default function ProfilePage() {
                 onChange={update}
               />
             </label>
-            <label className="text-sm font-medium">
+            <label className="profile-field">
               Date of birth
               <input className="field" name="dateOfBirth" type="date" value={form.dateOfBirth} onChange={update} />
             </label>
-            <label className="text-sm font-medium">
+            <label className="profile-field">
               Gender
               <select className="field" name="gender" value={form.gender} onChange={update}>
                 <option value="">Choose</option>
@@ -223,13 +229,13 @@ export default function ProfilePage() {
                 <option value="OTHER">Other</option>
               </select>
             </label>
-            <label className="text-sm font-medium sm:col-span-2">
+            <label className="profile-field profile-form__wide">
               Home address
               <input className="field" name="address" value={form.address} onChange={update} maxLength={500} />
             </label>
-            {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{error}</p>}
-            {message && <p role="status" className="text-sm text-green-700 sm:col-span-2">{message}</p>}
-            <button className="primary-button sm:col-span-2" disabled={saving}>
+            {error && <p role="alert" className="profile-feedback profile-feedback--error profile-form__wide">{error}</p>}
+            {message && <p role="status" className="profile-feedback profile-feedback--success profile-form__wide">{message}</p>}
+            <button className="primary-button profile-submit profile-form__wide" disabled={saving}>
               {saving ? (
                 <>
                   <Spinner small /> Saving profile...
@@ -242,7 +248,7 @@ export default function ProfilePage() {
             </button>
           </form>
         )}
-      </div>
+      </section>
     </Workspace>
   );
 }

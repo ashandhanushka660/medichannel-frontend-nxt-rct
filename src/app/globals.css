@@ -4721,13 +4721,13 @@ a {
 
 .register-page__aside {
   display: block;
-  padding: 2rem 1.6rem;
+  padding: 2.5rem 2rem;
   color: #ffffff;
   background: linear-gradient(135deg, var(--brand) 0%, var(--brand-deep) 100%);
 }
 
 .register-page__aside-copy h2 {
-  font-size: 2.2rem;
+  font-size: clamp(2.4rem, 3.8vw, 3.2rem);
   line-height: 1.15;
   font-weight: 800;
   margin: 0 0 1rem 0;
@@ -4736,15 +4736,15 @@ a {
 
 .register-page__aside-copy p {
   margin: 0;
-  max-width: 30rem;
-  font-size: 1rem;
+  max-width: 36rem;
+  font-size: 1.15rem;
   line-height: 1.6;
   color: rgb(255 255 255 / 92%);
 }
 
 .register-page__emergency {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 1rem;
   color: rgb(255 255 255 / 88%);
 }
 
@@ -4752,15 +4752,15 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.25rem;
+  padding: 2rem;
 }
 
 .register-page__card {
   width: 100%;
-  max-width: 44rem;
+  max-width: 48rem;
   display: grid;
-  gap: 1.4rem;
-  padding: 2rem;
+  gap: 1.6rem;
+  padding: 2.75rem;
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: #ffffff;
@@ -4769,36 +4769,36 @@ a {
 
 .register-page__heading h1 {
   margin: 0;
-  font-size: 2rem;
+  font-size: 2.4rem;
   line-height: 1.2;
   font-weight: 800;
   color: var(--ink);
 }
 
 .register-page__heading p {
-  margin: 0.35rem 0 0 0;
-  font-size: 0.95rem;
+  margin: 0.5rem 0 0 0;
+  font-size: 1.05rem;
   color: var(--muted);
 }
 
 .register-page__form {
   display: grid;
-  gap: 1rem;
+  gap: 1.2rem;
 }
 
 .register-page__row {
   display: grid;
-  gap: 1rem;
+  gap: 1.2rem;
 }
 
 .register-page__field {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.5rem;
   min-width: 0;
 }
 
 .register-page__field label {
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--ink);
 }
@@ -4806,14 +4806,14 @@ a {
 .register-page__field input,
 .register-page__field select {
   width: 100%;
-  min-height: 2.85rem;
-  padding: 0.7rem 0.85rem;
+  min-height: 3.25rem;
+  padding: 0.8rem 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.55rem;
+  border-radius: 0.65rem;
   background: #ffffff;
   color: var(--ink);
   font: inherit;
-  font-size: 1rem;
+  font-size: 1.1rem;
 }
 
 .register-page__field input:focus,
@@ -4831,13 +4831,13 @@ a {
 
 .register-page__hint {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   color: #64748b;
 }
 
 .register-page__error {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: #b3431b;
 }
@@ -4845,7 +4845,7 @@ a {
 .register-page__secret {
   display: flex;
   align-items: stretch;
-  gap: 0.85rem;
+  gap: 1rem;
 }
 
 .register-page__secret input {
@@ -4855,13 +4855,13 @@ a {
 
 .register-page__reveal {
   flex: 0 0 auto;
-  min-height: 2.85rem;
-  padding: 0 0.9rem;
+  min-height: 3.25rem;
+  padding: 0 1.1rem;
   border: 1px solid var(--line);
-  border-radius: 0.55rem;
+  border-radius: 0.65rem;
   background: #ffffff;
   color: var(--slate);
-  font-size: 0.85rem;
+  font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -4877,9 +4877,9 @@ a {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: 0.55rem;
-  font-size: 0.9rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.65rem;
+  font-size: 0.95rem;
 }
 
 .register-page__status {
@@ -4900,12 +4900,12 @@ a {
   justify-content: center;
   gap: 0.65rem;
   width: 100%;
-  min-height: 3rem;
+  min-height: 3.35rem;
   border: 1px solid var(--peach);
-  border-radius: 0.55rem;
+  border-radius: 0.65rem;
   background: var(--peach);
   color: #ffffff;
-  font-size: 1rem;
+  font-size: 1.1rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -4921,7 +4921,7 @@ a {
 }
 
 .register-page__link {
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--brand-dark);
 }
@@ -4929,7 +4929,7 @@ a {
 .register-page__footer {
   margin: 0;
   text-align: center;
-  font-size: 0.9rem;
+  font-size: 1rem;
   color: var(--muted);
 }
 
@@ -5182,7 +5182,7 @@ a {
   flex-direction: column;
   justify-content: space-between;
   gap: 3.4rem;
-  padding: clamp(2rem, 5vw, 4rem) clamp(1.5rem, 5vw, 3.5rem);
+  padding: clamp(2.5rem, 5vw, 5rem) clamp(2rem, 5vw, 4.5rem);
   background: linear-gradient(160deg, #2f7492 0%, #2a6a86 100%);
   color: #ffffff;
 }
@@ -5195,7 +5195,7 @@ a {
 .login-page__promo-copy h1 {
   margin: 0 0 1rem;
   color: #ffffff;
-  font-size: clamp(2rem, 3.6vw, 2.6rem);
+  font-size: clamp(2.4rem, 3.8vw, 3.2rem);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -5203,22 +5203,22 @@ a {
 
 .login-page__promo-copy p {
   margin: 0;
-  max-width: 30rem;
+  max-width: 36rem;
   color: rgb(255 255 255 / 88%);
-  font-size: 1rem;
+  font-size: 1.15rem;
   line-height: 1.65;
 }
 
 .login-page__emergency {
   margin: 0;
   color: rgb(255 255 255 / 80%);
-  font-size: 0.85rem;
+  font-size: 1rem;
 }
 
 .login-page__panel {
   display: grid;
   place-items: center;
-  padding: clamp(2rem, 5vw, 4rem) 1.25rem;
+  padding: clamp(2.5rem, 5vw, 5rem) 2rem;
   background-color: #f4f7f8;
   background-image:
     linear-gradient(60deg, transparent 0 49%, rgb(43 122 158 / 5%) 49% 49.4%, transparent 49.4% 100%),
@@ -5227,9 +5227,9 @@ a {
 }
 
 .login-card {
-  width: min(100%, 28rem);
-  padding: 2.2rem 2rem 1.9rem;
-  border-radius: 1rem;
+  width: min(100%, 34rem);
+  padding: 2.75rem 2.5rem 2.35rem;
+  border-radius: 1.15rem;
   background: #ffffff;
   box-shadow: 0 24px 60px rgb(24 53 65 / 12%);
 }
@@ -5237,40 +5237,40 @@ a {
 .login-card__head h2 {
   margin: 0;
   color: #1f2933;
-  font-size: 2rem;
+  font-size: 2.4rem;
   font-weight: 800;
   letter-spacing: -0.03em;
 }
 
 .login-card__head p {
-  margin: 0.35rem 0 1.6rem;
+  margin: 0.5rem 0 2rem;
   color: #6b7a84;
-  font-size: 0.95rem;
+  font-size: 1.05rem;
 }
 
 .login-card__form {
   display: grid;
-  gap: 1rem;
+  gap: 1.2rem;
 }
 
 .login-card__field {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.5rem;
   color: #46535c;
-  font-size: 0.85rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 
 .login-card .field {
-  min-height: 2.75rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: 0.55rem;
-  font-size: 1rem;
+  min-height: 3.25rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.65rem;
+  font-size: 1.1rem;
 }
 
 .login-card__password {
   display: flex;
-  gap: 0.85rem;
+  gap: 1rem;
 }
 
 .login-card__password .field {
@@ -5279,12 +5279,12 @@ a {
 
 .login-card__show {
   flex: none;
-  padding: 0 0.9rem;
+  padding: 0 1.1rem;
   border: 1px solid #cfdae0;
-  border-radius: 0.5rem;
+  border-radius: 0.6rem;
   background: #f7fafb;
   color: #46535c;
-  font-size: 0.85rem;
+  font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -5297,9 +5297,9 @@ a {
 .login-card__status,
 .login-card__error {
   margin: 0;
-  padding: 0.7rem 0.85rem;
-  border-radius: 0.5rem;
-  font-size: 0.85rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.6rem;
+  font-size: 0.95rem;
 }
 
 .login-card__status {
@@ -5316,12 +5316,12 @@ a {
 }
 
 .login-card__submit {
-  min-height: 3rem;
+  min-height: 3.35rem;
   border: 0;
-  border-radius: 0.55rem;
+  border-radius: 0.65rem;
   background: #e8734a;
   color: #ffffff;
-  font-size: 1rem;
+  font-size: 1.1rem;
   font-weight: 700;
   cursor: pointer;
   transition: background 140ms ease;
@@ -5337,9 +5337,9 @@ a {
 }
 
 .login-card__register {
-  margin: 1.4rem 0 0;
+  margin: 1.8rem 0 0;
   color: #46535c;
-  font-size: 0.9rem;
+  font-size: 1rem;
   text-align: center;
 }
 
@@ -5349,9 +5349,9 @@ a {
 }
 
 .login-card__note {
-  margin: 1.1rem 0 0;
+  margin: 1.35rem 0 0;
   color: #8a98a1;
-  font-size: 0.78rem;
+  font-size: 0.88rem;
   line-height: 1.5;
   text-align: center;
 }
@@ -5419,4 +5419,830 @@ a {
   margin: 0.45rem 0 0;
   color: #64748b;
   font-size: 0.75rem;
+}
+
+/* ===== Patient profile ===== */
+.profile-card {
+  width: min(100%, 900px);
+  margin: 0 auto;
+  padding: clamp(1.5rem, 3vw, 2.75rem);
+  border: 1px solid #d7e6ee;
+  border-radius: 1.35rem;
+  background:
+    radial-gradient(circle at 100% 0%, rgb(191 227 242 / 45%), transparent 34%),
+    linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  box-shadow: 0 18px 46px rgb(43 122 158 / 12%);
+}
+
+.profile-card__heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #e5eef2;
+}
+
+.profile-card__icon {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  flex: none;
+  place-items: center;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, #2b7a9e 0%, #1a4d66 100%);
+  color: #ffffff;
+  font-size: 1.5rem;
+  box-shadow: 0 9px 18px rgb(43 122 158 / 22%);
+}
+
+.profile-card__eyebrow {
+  margin: 0 0 0.3rem;
+  color: var(--brand-dark);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.profile-card__heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.profile-card__description {
+  max-width: 42rem;
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.profile-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1.4rem;
+  margin-top: 1.75rem;
+}
+
+.profile-field {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 750;
+}
+
+.profile-form .field {
+  min-height: 3.1rem;
+  margin-top: 0;
+  padding: 0.8rem 1rem;
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 88%);
+  color: var(--ink);
+  font-size: 1rem;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.profile-form .field:focus {
+  border-color: var(--brand);
+  outline: none;
+  box-shadow: 0 0 0 4px rgb(43 122 158 / 13%);
+}
+
+.profile-form__wide {
+  grid-column: 1 / -1;
+}
+
+.profile-feedback {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border-radius: 0.7rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.profile-feedback--error {
+  border: 1px solid #f1c7b7;
+  background: #fff5f1;
+  color: var(--peach-darker);
+}
+
+.profile-feedback--success {
+  border: 1px solid #bde3cc;
+  background: #f1fbf4;
+  color: var(--success-text);
+}
+
+.profile-submit {
+  min-height: 3.25rem;
+  border-radius: 0.7rem;
+  font-size: 1rem;
+}
+
+@media (max-width: 639px) {
+  .profile-card {
+    padding: 1.35rem;
+    border-radius: 1rem;
+  }
+
+  .profile-card__heading {
+    gap: 0.75rem;
+  }
+
+  .profile-card__icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.8rem;
+  }
+
+  .profile-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ===== Doctor workspace scale =====
+   Keep the doctor console readable at normal browser zoom without making
+   dense tables and controls feel cramped. These shared rules cover the
+   dashboard, sessions, notes, consultation window, and history pages. */
+.workspace-page {
+  font-size: 1rem;
+}
+
+.workspace-topbar__main {
+  min-height: 4.75rem;
+  padding: 0.75rem clamp(1rem, 3vw, 2.5rem);
+}
+
+.workspace-topbar__brand {
+  font-size: 1.2rem;
+}
+
+.workspace-topbar__hospital,
+.workspace-topbar__email {
+  font-size: 0.9rem;
+}
+
+.workspace-topbar__role {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.78rem;
+}
+
+.workspace-logout {
+  min-height: 2.65rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+}
+
+.workspace-nav {
+  min-height: 3.65rem;
+  gap: 0.5rem;
+  padding: 0.4rem clamp(0.75rem, 2.6vw, 2rem) 0.55rem;
+}
+
+.workspace-nav__link {
+  min-height: 2.7rem;
+  padding: 0.55rem 1rem;
+  border-radius: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.workspace-main {
+  padding: clamp(1.25rem, 2vw, 2.25rem);
+}
+
+.workspace-doctor-layout {
+  grid-template-columns: minmax(14rem, 16rem) minmax(0, 1fr);
+  gap: clamp(1.25rem, 2vw, 2rem);
+}
+
+.workspace-doctor-sidebar {
+  padding: 1rem;
+  border-radius: 1rem;
+}
+
+.workspace-doctor-sidebar__heading {
+  margin: 0.3rem 0.65rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+.workspace-doctor-sidebar nav {
+  gap: 0.35rem;
+}
+
+.workspace-doctor-sidebar__link {
+  min-height: 2.85rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.65rem;
+  font-size: 0.9rem;
+}
+
+.workspace-page-head {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.4rem;
+}
+
+.workspace-page-head__eyebrow {
+  font-size: 0.78rem;
+}
+
+.workspace-page-head h1 {
+  font-size: clamp(1.8rem, 3.5vw, 2.35rem);
+}
+
+.workspace-page-head > div > p:last-child {
+  font-size: 1rem;
+}
+
+.workspace-page-head__mark {
+  width: 3.5rem;
+  height: 3.5rem;
+  font-size: 1.5rem;
+}
+
+.doctor-console__hero {
+  gap: 1.5rem;
+  padding: clamp(1.35rem, 2.5vw, 1.9rem);
+}
+
+.doctor-console__welcome {
+  font-size: 0.78rem;
+}
+
+.doctor-console__hero h2 {
+  font-size: clamp(1.65rem, 3vw, 2.15rem);
+}
+
+.doctor-console__hero > div > p:last-child {
+  font-size: 0.98rem;
+}
+
+.doctor-console__selector {
+  gap: 0.45rem;
+  font-size: 0.9rem;
+}
+
+.doctor-console__selector .field,
+.doctor-notes__selectors .field,
+.doctor-notes__form .field {
+  min-height: 3rem;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.95rem;
+}
+
+.doctor-console__metrics {
+  padding: 1.2rem 1.4rem;
+}
+
+.doctor-console__metrics .workspace-metric {
+  min-height: 5.25rem;
+  padding: 0.6rem 1.15rem;
+}
+
+.doctor-console__metrics .workspace-metric strong {
+  font-size: 1.8rem;
+}
+
+.workspace-metric p {
+  font-size: 0.9rem;
+}
+
+.doctor-console__toolbar {
+  gap: 0.8rem;
+  padding: 0 1.4rem 1.2rem;
+}
+
+.doctor-console__toolbar .primary-button,
+.doctor-console__toolbar .secondary-button {
+  min-height: 3rem;
+  padding: 0.65rem 1rem;
+  font-size: 0.95rem;
+}
+
+.doctor-records__header {
+  min-height: 5.5rem;
+  padding: 1.2rem 1.4rem;
+}
+
+.doctor-records__header h2 {
+  font-size: 1.25rem;
+}
+
+.doctor-records__header p {
+  font-size: 0.85rem;
+}
+
+.doctor-records__header > span {
+  padding: 0.45rem 0.7rem;
+  font-size: 0.78rem;
+}
+
+.workspace-table th,
+.workspace-table td {
+  padding: 1rem 1.15rem;
+}
+
+.workspace-table th {
+  font-size: 0.78rem;
+}
+
+.workspace-table td {
+  font-size: 0.95rem;
+}
+
+.doctor-notes__selectors {
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.doctor-notes__selectors label,
+.doctor-notes__form label {
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.doctor-notes__form {
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.doctor-notes__notice {
+  font-size: 0.85rem;
+}
+
+.doctor-notes__patient-panel {
+  padding: 1.25rem;
+}
+
+.doctor-notes__patient-panel h2 {
+  font-size: 1.1rem;
+}
+
+.doctor-notes__patient-panel > p {
+  font-size: 0.82rem;
+}
+
+.doctor-notes__patient-option {
+  padding: 0.8rem;
+}
+
+.doctor-notes__patient-option strong {
+  font-size: 0.9rem;
+}
+
+.doctor-notes__patient-option small {
+  font-size: 0.75rem;
+}
+
+@media (max-width: 900px) {
+  .workspace-doctor-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace-doctor-sidebar {
+    position: static;
+  }
+
+  .workspace-doctor-sidebar nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .workspace-topbar__main {
+    align-items: flex-start;
+  }
+
+  .workspace-topbar__account {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .workspace-nav__link {
+    font-size: 0.85rem;
+  }
+
+  .workspace-doctor-sidebar nav {
+    grid-template-columns: 1fr;
+  }
+
+  .doctor-console__hero {
+    grid-template-columns: 1fr;
+  }
+
+  .doctor-notes__selectors {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Keep the doctor console balanced on wide screens instead of stretching
+   short states across the entire browser window. */
+@media (min-width: 901px) {
+  .workspace-topbar__main,
+  .workspace-nav,
+  .workspace-main {
+    width: min(1440px, 100%);
+  }
+
+  .workspace-main {
+    padding: clamp(1.5rem, 2.5vw, 2.5rem);
+  }
+
+  .workspace-doctor-layout {
+    grid-template-columns: minmax(15rem, 17rem) minmax(0, 1fr);
+    gap: clamp(1.5rem, 2.2vw, 2.25rem);
+  }
+
+  .doctor-console__hero {
+    grid-template-columns: minmax(0, 1.15fr) minmax(21rem, 0.85fr);
+  }
+}
+
+/* ===== Doctor dashboard polish ===== */
+.doctor-dashboard {
+  --dashboard-ink: #173746;
+}
+
+.doctor-dashboard .doctor-console__hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 13rem;
+  border: 0;
+  background:
+    radial-gradient(circle at 8% 10%, rgb(255 255 255 / 27%), transparent 28%),
+    linear-gradient(118deg, #ffad87 0%, #ee8158 46%, #63b0ce 100%);
+  box-shadow: 0 16px 30px rgb(43 122 158 / 13%);
+}
+
+.doctor-dashboard .doctor-console__hero::after {
+  position: absolute;
+  z-index: -1;
+  right: -5rem;
+  bottom: -8rem;
+  width: 24rem;
+  height: 24rem;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 50%;
+  content: "";
+  box-shadow: 0 0 0 2rem rgb(255 255 255 / 7%), 0 0 0 4rem rgb(255 255 255 / 5%);
+}
+
+.doctor-console__hero-content {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.doctor-console__hero-copy {
+  min-width: 0;
+}
+
+.doctor-console__live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.65rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid rgb(24 53 65 / 12%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 58%);
+  color: #543020;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.doctor-console__live-pill span {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 50%;
+  background: #16845b;
+  box-shadow: 0 0 0 0.2rem rgb(22 132 91 / 17%);
+}
+
+.doctor-dashboard .doctor-console__hero h2 {
+  color: var(--dashboard-ink);
+  font-size: clamp(2rem, 3.4vw, 2.8rem);
+  letter-spacing: -0.055em;
+}
+
+.doctor-dashboard .doctor-console__hero > div > p:last-child {
+  color: #4d3025;
+  font-size: 1rem;
+}
+
+.doctor-console__hero-mark {
+  display: grid;
+  width: 5rem;
+  height: 5rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 42%);
+  border-radius: 1.5rem;
+  background: rgb(255 255 255 / 24%);
+  color: #ffffff;
+  font-size: 2.4rem;
+  box-shadow: inset 0 1px rgb(255 255 255 / 40%);
+  transform: rotate(8deg);
+}
+
+.doctor-dashboard .doctor-console__selector {
+  position: relative;
+  z-index: 2;
+  gap: 0.5rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid rgb(255 255 255 / 40%);
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 24%);
+  backdrop-filter: blur(10px);
+}
+
+.doctor-dashboard .doctor-console__selector .field,
+.doctor-dashboard .doctor-console__selector .searchable-select__trigger {
+  min-height: 3.1rem;
+  border-color: rgb(24 53 65 / 15%);
+  background: rgb(255 255 255 / 92%);
+  font-size: 0.95rem;
+}
+
+.doctor-dashboard .doctor-console__metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.doctor-dashboard .doctor-console__metric {
+  position: relative;
+  display: flex;
+  min-height: 7rem;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.2rem 1.25rem;
+  overflow: hidden;
+  border: 1px solid #d9e8ee;
+  border-top: 4px solid var(--brand);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, #ffffff 0%, #f5fafc 100%);
+  box-shadow: 0 9px 22px rgb(43 122 158 / 8%);
+}
+
+.doctor-dashboard .doctor-console__metric::after {
+  position: absolute;
+  right: -1.5rem;
+  bottom: -2.25rem;
+  width: 6rem;
+  height: 6rem;
+  border-radius: 50%;
+  background: rgb(43 122 158 / 7%);
+  content: "";
+}
+
+.doctor-console__metric--green {
+  border-top-color: #38a169 !important;
+}
+
+.doctor-console__metric--violet {
+  border-top-color: #8b5cf6 !important;
+}
+
+.doctor-console__metric--orange {
+  border-top-color: var(--peach) !important;
+}
+
+.doctor-console__metric-icon {
+  display: grid;
+  width: 2.8rem;
+  height: 2.8rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.85rem;
+  background: #e5f4fa;
+  color: var(--brand-deep);
+  font-size: 1.3rem;
+  font-weight: 850;
+}
+
+.doctor-console__metric--green .doctor-console__metric-icon {
+  background: #e7f6ed;
+  color: #277648;
+}
+
+.doctor-console__metric--violet .doctor-console__metric-icon {
+  background: #f0eafe;
+  color: #6d43ad;
+}
+
+.doctor-console__metric--orange .doctor-console__metric-icon {
+  background: #fff0e9;
+  color: var(--peach-dark);
+}
+
+.doctor-dashboard .doctor-console__metric p {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.doctor-dashboard .doctor-console__metric strong {
+  margin-top: 0.35rem;
+  font-size: 2rem;
+}
+
+.doctor-dashboard .doctor-console__metrics .workspace-metric + .workspace-metric {
+  border-left: 1px solid #d9e8ee;
+}
+
+.doctor-dashboard .doctor-records {
+  box-shadow: 0 12px 28px rgb(24 53 65 / 6%);
+}
+
+.doctor-dashboard .doctor-records__header {
+  min-height: 6.25rem;
+  background: linear-gradient(105deg, #ed7048 0%, #f08055 52%, #e99572 100%);
+}
+
+.doctor-records__eyebrow {
+  margin: 0 0 0.3rem !important;
+  color: rgb(84 48 32 / 78%) !important;
+  font-size: 0.68rem !important;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.doctor-dashboard .doctor-records__header h2 {
+  font-size: 1.35rem;
+}
+
+.doctor-records__action--cancel {
+  border-color: #efb8a7;
+  background: #fff5f1;
+  color: var(--peach-dark);
+}
+
+.doctor-records__action--cancel:hover:not(:disabled) {
+  border-color: var(--peach-dark);
+  background: #ffe9e0;
+  color: var(--peach-darker);
+}
+
+.doctor-records__action--cancel:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.doctor-appointment-cancel-form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #f1c7b7;
+  border-radius: 0.75rem;
+  background: #fff8f5;
+}
+
+@media (max-width: 900px) {
+  .doctor-dashboard .doctor-console__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .doctor-console__hero-content {
+    align-items: flex-start;
+  }
+
+  .doctor-console__hero-mark {
+    width: 3.75rem;
+    height: 3.75rem;
+    border-radius: 1rem;
+  }
+
+  .doctor-dashboard .doctor-console__metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Final doctor-shell containment pass. Every page uses the same content
+   column, card edges, and control widths so no panel can drift or collapse. */
+.doctor-session-workspace,
+.doctor-consultation-workspace {
+  display: grid;
+  min-width: 0;
+  gap: 1.25rem;
+}
+
+.doctor-console__hero > *,
+.doctor-records__header > *,
+.consultation-window__header > * {
+  min-width: 0;
+}
+
+.doctor-session-workspace .doctor-console__hero,
+.doctor-consultation-workspace .doctor-records,
+.doctor-consultation-workspace .doctor-notes {
+  width: 100%;
+}
+
+.doctor-session-workspace .doctor-console__selector,
+.doctor-dashboard .doctor-console__selector {
+  min-width: 0;
+}
+
+.doctor-session-workspace .searchable-select,
+.doctor-dashboard .searchable-select,
+.consultation-window__selector .searchable-select {
+  width: 100%;
+  min-width: 0;
+}
+
+.doctor-session-workspace .doctor-records__table,
+.doctor-dashboard .doctor-records__table,
+.doctor-past-consultations .doctor-records__table {
+  min-width: 54rem;
+}
+
+.doctor-consultation-workspace > .doctor-records > .grid {
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.doctor-consultation-workspace .doctor-consultation-workspace__appointment {
+  min-width: 0;
+}
+
+.doctor-consultation-workspace .consultation-window {
+  gap: 1.25rem;
+  padding: 0.25rem;
+}
+
+.doctor-consultation-workspace .consultation-window__header {
+  min-height: 6rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.doctor-consultation-workspace .consultation-window__selector {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.25rem 1.25rem;
+}
+
+.doctor-consultation-workspace .consultation-window__selector .searchable-select {
+  max-width: 42rem;
+}
+
+.doctor-consultation-workspace .consultation-room__grid {
+  gap: 1.25rem;
+}
+
+.doctor-consultation-workspace .consultation-room__chat,
+.doctor-consultation-workspace .consultation-room__summary {
+  min-height: 40rem;
+}
+
+.doctor-consultation-workspace .consultation-room__summary-body,
+.doctor-consultation-workspace .consultation-feedback__body {
+  padding: 1.5rem;
+}
+
+.doctor-consultation-workspace .consultation-summary-form {
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+@media (max-width: 900px) {
+  .doctor-consultation-workspace .consultation-window__selector {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .doctor-consultation-workspace .consultation-window__selector .searchable-select {
+    max-width: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .doctor-consultation-workspace .consultation-window {
+    padding: 0;
+  }
+
+  .doctor-consultation-workspace .consultation-window__header,
+  .doctor-consultation-workspace .consultation-room__summary-body,
+  .doctor-consultation-workspace .consultation-feedback__body {
+    padding: 1rem;
+  }
+
+  .doctor-consultation-workspace > .doctor-records > .grid {
+    padding: 0.85rem;
+  }
 }

@@ -1,5 +1,5 @@
 html {
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .patientShell {
@@ -557,12 +557,10 @@ html {
 }
 
 .adminShell {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
-  background:
-    linear-gradient(34deg, transparent 49.7%, rgb(43 122 158 / 5%) 49.9%, transparent 50.1%),
-    linear-gradient(146deg, transparent 49.7%, rgb(43 122 158 / 4%) 49.9%, transparent 50.1%),
-    #f6f9fa;
-  background-size: 180px 150px, 220px 190px, auto;
+  background: var(--snow);
   color: #1f2933;
 }
 
@@ -571,12 +569,13 @@ html {
   z-index: 20;
   top: 0;
   display: flex;
-  min-height: 46px;
+  min-height: 64px;
   align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid #dce3e8;
-  background: #fff;
-  padding: 6px 16px;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+  background: rgb(255 255 255 / 96%);
+  padding: 0.5rem clamp(1rem, 3vw, 2.5rem);
+  box-shadow: 0 1px 4px rgb(24 53 65 / 6%);
 }
 
 .adminBrand {
@@ -584,30 +583,32 @@ html {
   align-items: center;
   gap: 8px;
   color: #264858;
-  font-size: 12px;
+  font-size: 1.125rem;
   font-weight: 800;
   letter-spacing: -0.035em;
 }
 
 .adminBrandMark {
   display: grid;
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   place-items: center;
-  border-radius: 4px;
+  border-radius: 8px;
   background: #2b7a9e;
   color: #fff;
-  font-size: 20px;
+  font-size: 1.15rem;
   line-height: 1;
 }
 
 .adminHeaderRole {
-  border-radius: 5px;
-  background: #2b7a9e;
-  padding: 6px 13px;
-  color: #fff;
-  font-size: 14px;
+  border: 1px solid #c9e3ed;
+  border-radius: 999px;
+  background: #eef8fb;
+  padding: 0.35rem 0.7rem;
+  color: var(--brand-dark);
+  font-size: 0.7rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .adminHeaderAccount {
@@ -616,35 +617,41 @@ html {
   align-items: center;
   gap: 10px;
   margin-left: auto;
-  font-size: 14px;
+  font-size: 0.8rem;
 }
 
 .adminAccountBadge {
   border-radius: 999px;
   background: #ffe2e2;
-  padding: 4px 8px;
+  padding: 0.35rem 0.65rem;
   color: #a33b3b;
-  font-size: 12px;
+  font-size: 0.65rem;
   font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .adminEmail {
-  max-width: 240px;
+  max-width: 260px;
   overflow: hidden;
   color: #34434c;
+  font-size: 0.75rem;
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .adminLogout {
+  min-height: 2.25rem;
   border: 1px solid #dce3e8;
-  border-radius: 5px;
+  border-radius: 0.6rem;
   background: #fff;
-  padding: 7px 10px;
+  padding: 0 0.8rem;
   color: #34434c;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
 }
 
 .adminLogout:hover {
@@ -653,34 +660,34 @@ html {
 
 .adminLayout {
   display: grid;
-  min-height: calc(100vh - 46px);
-  grid-template-columns: 190px minmax(0, 1fr);
+  min-height: calc(100vh - 64px);
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 .adminSidebar {
   position: sticky;
-  top: 46px;
+  top: 64px;
   align-self: start;
-  height: calc(100vh - 46px);
-  border-right: 1px solid #dce3e8;
+  height: calc(100vh - 64px);
+  border-right: 1px solid var(--line);
   background: #fff;
-  padding: 12px;
+  padding: 1.25rem 0.9rem;
 }
 
 .adminNavigation {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 0.3rem;
 }
 
 .adminNavigationLink {
   display: flex;
-  min-height: 38px;
+  min-height: 2.65rem;
   align-items: center;
-  border-radius: 6px;
-  padding: 0 11px;
+  border-radius: 0.65rem;
+  padding: 0 0.85rem;
   color: #33434d;
-  font-size: 14px;
+  font-size: 0.85rem;
   font-weight: 650;
   transition: background 140ms ease, color 140ms ease;
 }
@@ -698,7 +705,21 @@ html {
 
 .adminMain {
   min-width: 0;
-  padding: 16px;
+  padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1rem, 3vw, 3rem) 3rem;
+}
+
+.adminMain > * {
+  width: min(100%, 1440px);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.adminMain :global(.card) {
+  border: 1px solid #d9e7ed;
+  border-radius: 1rem;
+  background: #fff;
+  padding: clamp(1rem, 2vw, 1.4rem);
+  box-shadow: 0 8px 24px rgb(26 77 102 / 6%);
 }
 
 @media (max-width: 720px) {
@@ -712,7 +733,7 @@ html {
     overflow-x: auto;
     border-right: 0;
     border-bottom: 1px solid #dce3e8;
-    padding: 7px 10px;
+    padding: 0.55rem 0.75rem;
   }
 
   .adminNavigation {
@@ -721,26 +742,34 @@ html {
   }
 
   .adminNavigationLink {
-    padding: 0 12px;
+    min-height: 2.5rem;
+    padding: 0 0.85rem;
   }
 
   .adminMain {
-    padding: 12px;
+    padding: 1.25rem 0.75rem 2rem;
   }
 }
 
 @media (max-width: 480px) {
   .adminHeader {
-    gap: 8px;
-    padding: 6px 10px;
+    gap: 0.6rem;
+    padding: 0.5rem 0.75rem;
   }
 
   .adminBrand {
-    font-size: 24px;
+    font-size: 1rem;
+  }
+
+  .adminBrandMark {
+    width: 25px;
+    height: 25px;
+    font-size: 1rem;
   }
 
   .adminHeaderRole {
-    padding: 4px 8px;
+    padding: 0.3rem 0.55rem;
+    font-size: 0.62rem;
   }
 
   .adminEmail {
@@ -964,7 +993,88 @@ html {
 
 .managerMain {
   min-width: 0;
-  padding: 20px 24px 32px;
+  padding: clamp(1.5rem, 3vw, 2.5rem) clamp(1rem, 3vw, 3rem) 3rem;
+}
+
+.managerMain > * {
+  width: min(100%, 1440px);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+/* Keep all manager pages on the same visual rhythm, including the older
+   utility-class pages. The extra scope intentionally wins over compact
+   px-2/py-1 utilities that previously made the action buttons collapse. */
+.managerMain :global(.card) {
+  border: 1px solid #d9e7ed;
+  border-radius: 1rem;
+  background: #fff;
+  padding: clamp(1rem, 2vw, 1.4rem);
+  box-shadow: 0 8px 24px rgb(26 77 102 / 6%);
+}
+
+.managerMain :global(.space-y-6) {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.managerMain :global(.space-y-6 > *) {
+  margin-top: 0;
+}
+
+.managerMain :global(.card h2) {
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.managerMain :global(.primary-button),
+.managerMain :global(.secondary-button) {
+  min-height: 2.65rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.managerMain :global(button) {
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.managerMain :global(td button) {
+  min-height: 2.45rem;
+  padding: 0.55rem 0.8rem;
+}
+
+.managerMain :global(.primary-button) {
+  border: 1px solid var(--brand);
+}
+
+.managerMain :global(.secondary-button) {
+  display: inline-flex;
+  border: 1px solid #bfd6e2;
+  font-weight: 700;
+}
+
+.managerMain :global(.field),
+.managerMain :global(select),
+.managerMain :global(input.rounded-lg) {
+  min-height: 2.65rem;
+}
+
+.managerMain :global(table) {
+  min-width: 42rem;
+}
+
+.managerMain :global(th) {
+  white-space: nowrap;
+}
+
+.managerMain :global(td) {
+  vertical-align: middle;
 }
 
 .managerPageHead {
@@ -1044,6 +1154,19 @@ html {
 }
 
 @media (max-width: 640px) {
+  .managerMain {
+    padding: 1.25rem 0.75rem 2rem;
+  }
+
+  .managerMain :global(.card) {
+    padding: 1rem;
+  }
+
+  .managerMain :global(.primary-button),
+  .managerMain :global(.secondary-button) {
+    min-height: 2.75rem;
+  }
+
   .managerRole {
     display: none;
   }
@@ -1063,7 +1186,7 @@ html {
 
 /* Text Containment & Enhancements */
 html {
-  font-size: 12px;
+  font-size: 16px;
   line-height: 1.6;
   -webkit-text-size-adjust: 100%;
   -moz-text-size-adjust: 100%;

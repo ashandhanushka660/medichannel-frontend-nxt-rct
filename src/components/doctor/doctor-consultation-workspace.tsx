@@ -633,6 +633,10 @@ export default function DoctorConsultationWorkspace() {
       beforeCutoff &&
       appointment.acceptanceStatus === "ACCEPTED" &&
       ["BOOKED", "CHECKED_IN", "ARRIVED"].includes(appointment.status);
+    const canCancelAppointment =
+      !history &&
+      appointment.acceptanceStatus === "ACCEPTED" &&
+      ["BOOKED", "CHECKED_IN", "ARRIVED"].includes(appointment.status);
 
     return (
       <article className="card" key={appointment.appointmentId}>
@@ -806,18 +810,25 @@ export default function DoctorConsultationWorkspace() {
               >
                 Delay queue
               </button>
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() => {
-                  setCancelingId(appointment.appointmentId);
-                  setCancelReason("");
-                }}
-                disabled={busyId === appointment.appointmentId}
-              >
-                Cancel appointment
-              </button>
             </>
+          )}
+          {canCancelAppointment && (
+            <button
+              className="secondary-button doctor-records__action--cancel"
+              type="button"
+              onClick={() => {
+                setCancelingId(appointment.appointmentId);
+                setCancelReason("");
+              }}
+              disabled={busyId === appointment.appointmentId || !beforeCutoff}
+              title={
+                beforeCutoff
+                  ? "Cancel this appointment"
+                  : "Cancellation is closed before the session"
+              }
+            >
+              Cancel appointment
+            </button>
           )}
           {!history &&
             appointment.acceptanceStatus === "ACCEPTED" &&
@@ -931,7 +942,7 @@ export default function DoctorConsultationWorkspace() {
       description="Review appointment requests, conduct consultations, and publish clinical records."
       showPageHeading={false}
     >
-      <div className="space-y-5">
+      <div className="doctor-consultation-workspace space-y-5">
         <div className="workspace-page-head">
           <div>
             <p className="workspace-page-head__eyebrow">

@@ -15,6 +15,15 @@ async function trackRequest<T>(task: () => Promise<T>): Promise<T> {
   return task();
 }
 
+function redirectToLoginAfterUnauthorized() {
+  if (typeof window === "undefined" || window.location.pathname === "/login") {
+    return;
+  }
+
+  const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  window.location.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+}
+
 export async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {}
@@ -49,6 +58,10 @@ export async function apiRequest<T>(
   );
 
   if (!response.ok) {
+    if (response.status === 401) {
+      redirectToLoginAfterUnauthorized();
+    }
+
     const text = await response.text();
 
     if (!text) {

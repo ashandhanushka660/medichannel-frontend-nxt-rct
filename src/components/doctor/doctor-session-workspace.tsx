@@ -69,6 +69,12 @@ function beforeDoctorActionCutoff(session: DoctorSession) {
   return start !== null && Date.now() <= start.getTime() - minutes * 60_000;
 }
 
+function beforeDoctorAppointmentCutoff(appointment: DoctorAppointment) {
+  const start = colomboDateTime(appointment.sessionDate, appointment.startTime);
+  const minutes = appointment.consultationType === "PHYSICAL" ? 60 : 30;
+  return start !== null && Date.now() <= start.getTime() - minutes * 60_000;
+}
+
 function earlierActiveNumber(
   appointments: DoctorAppointment[],
   appointment: DoctorAppointment
@@ -123,6 +129,10 @@ export default function DoctorSessionWorkspace() {
     null
   );
   const [cancelReason, setCancelReason] = useState("");
+  const [cancelingAppointmentId, setCancelingAppointmentId] = useState<
+    string | null
+  >(null);
+  const [appointmentCancelReason, setAppointmentCancelReason] = useState("");
 
   const fetchSessions = useCallback(async () => {
       const sessionRows = await apiRequest<DoctorSession[]>(
@@ -247,6 +257,10 @@ export default function DoctorSessionWorkspace() {
         setDecliningId(null);
         setDeclineReason("");
       }
+      if (action === "cancel") {
+        setCancelingAppointmentId(null);
+        setAppointmentCancelReason("");
+      }
       await loadSessions();
     } catch (cause) {
       setPageError(
@@ -280,6 +294,29 @@ export default function DoctorSessionWorkspace() {
     );
   }
 
+  async function cancelAppointment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!cancelingAppointmentId) return;
+    const reason = appointmentCancelReason.trim();
+    if (!reason) {
+      setPageError("Enter a reason before cancelling the appointment.");
+      return;
+    }
+    const appointment = sessions
+      .flatMap(({ queue: queueRow }) => queueRow.appointments)
+      .find((row) => row.appointmentId === cancelingAppointmentId);
+    if (!appointment) {
+      setPageError("This appointment is no longer in the selected session queue.");
+      return;
+    }
+    await runAppointmentAction(
+      appointment,
+      "cancel",
+      { reason },
+      "Appointment cancelled. The patient has been notified."
+    );
+  }
+
   async function cancelSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!cancelingSessionId) return;
@@ -303,12 +340,19 @@ export default function DoctorSessionWorkspace() {
       description="Manage scheduled sessions and work through each patient in queue-number order."
       showPageHeading={false}
     >
-      <div className="space-y-5">
+      <div className="doctor-session-workspace space-y-5">
         <section className="doctor-console__hero workspace-section">
-          <div>
-            <p className="doctor-console__welcome">DOCTOR CONSOLE</p>
-            <h2>Patient list</h2>
-            <p>Review the selected session and work through the patient queue.</p>
+          <div className="doctor-console__hero-content">
+            <div className="doctor-console__hero-copy">
+              <p className="doctor-console__welcome">DOCTOR CONSOLE</p>
+              <h2>Patient list</h2>
+              <p>
+                Review the selected session and work through the patient queue.
+              </p>
+            </div>
+            <div className="doctor-console__hero-mark" aria-hidden="true">
+              ≋
+            </div>
           </div>
           <div className="doctor-console__selector">
             <label htmlFor="doctor-session-date">Session date</label>
@@ -592,6 +636,14 @@ export default function DoctorSessionWorkspace() {
                         ["OPEN", "IN_PROGRESS"].includes(session.status) &&
                         earlierNumber === null &&
                         canStartConsultation(appointment);
+                      const canCancelAppointment =
+                        appointment.acceptanceStatus === "ACCEPTED" &&
+                        ["BOOKED", "CHECKED_IN", "ARRIVED"].includes(
+                          appointment.status
+                        );
+                      const cancellationOpen =
+                        canCancelAppointment &&
+                        beforeDoctorAppointmentCutoff(appointment);
 
                       return (
                         <Fragment key={appointment.appointmentId}>
@@ -620,7 +672,7 @@ export default function DoctorSessionWorkspace() {
                             </td>
                             <td>
                               <div className="flex flex-wrap gap-1">
-                                {pendingDecision && (
+                                 {pendingDecision && (
                                   <>
                                     <button
                                       className="primary-button doctor-records__action"
@@ -649,6 +701,29 @@ export default function DoctorSessionWorkspace() {
                                       Decline
                                     </button>
                                   </>
+                                )}
+                                {canCancelAppointment && (
+                                  <button
+                                    className="secondary-button doctor-records__action doctor-records__action--cancel"
+                                    type="button"
+                                    disabled={
+                                      busyId === appointment.appointmentId ||
+                                      !cancellationOpen
+                                    }
+                                    title={
+                                      cancellationOpen
+                                        ? "Cancel this appointment"
+                                        : "Cancellation is closed before the session"
+                                    }
+                                    onClick={() => {
+                                      setCancelingAppointmentId(
+                                        appointment.appointmentId
+                                      );
+                                      setAppointmentCancelReason("");
+                                    }}
+                                  >
+                                    Cancel appointment
+                                  </button>
                                 )}
                                 {canMarkArrived && (
                                   <button
@@ -735,6 +810,54 @@ export default function DoctorSessionWorkspace() {
                                       type="button"
                                       onClick={() => setDecliningId(null)}
                                       disabled={busyId === appointment.appointmentId}
+                                    >
+                                      Keep appointment
+                                    </button>
+                                  </div>
+                                </form>
+                              </td>
+                            </tr>
+                          )}
+                          {cancelingAppointmentId === appointment.appointmentId && (
+                            <tr>
+                              <td colSpan={7}>
+                                <form
+                                  onSubmit={cancelAppointment}
+                                  className="doctor-appointment-cancel-form"
+                                >
+                                  <label className="text-sm font-medium">
+                                    Reason for cancelling this appointment
+                                    <textarea
+                                      className="field mt-1 min-h-16"
+                                      maxLength={500}
+                                      value={appointmentCancelReason}
+                                      onChange={(event) =>
+                                        setAppointmentCancelReason(
+                                          event.target.value
+                                        )
+                                      }
+                                      required
+                                    />
+                                  </label>
+                                  <div className="flex gap-2">
+                                    <button
+                                      className="primary-button"
+                                      type="submit"
+                                      disabled={
+                                        busyId === appointment.appointmentId
+                                      }
+                                    >
+                                      Confirm cancellation
+                                    </button>
+                                    <button
+                                      className="secondary-button"
+                                      type="button"
+                                      onClick={() =>
+                                        setCancelingAppointmentId(null)
+                                      }
+                                      disabled={
+                                        busyId === appointment.appointmentId
+                                      }
                                     >
                                       Keep appointment
                                     </button>

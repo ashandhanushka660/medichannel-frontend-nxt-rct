@@ -36,10 +36,10 @@ test("my appointments has the confirmation banner, title bar and visit cards", (
 });
 
 test("the login and registration cards use the app's normal scale", () => {
-  assert.ok(CSS.includes("width: min(100%, 28rem)"));
-  assert.ok(CSS.includes("max-width: 44rem"));
-  assert.ok(CSS.includes("padding: 2rem"));
-  assert.ok(CSS.includes("font-size: 2rem"));
+  assert.ok(CSS.includes("width: min(100%, 34rem)"));
+  assert.ok(CSS.includes("max-width: 48rem"));
+  assert.ok(CSS.includes("padding: 2.75rem"));
+  assert.ok(CSS.includes("font-size: 2.4rem"));
   assert.equal(CSS.includes("width: min(100%, 42.5rem)"), false);
   assert.equal(CSS.includes("max-width: 61.2rem"), false);
 });

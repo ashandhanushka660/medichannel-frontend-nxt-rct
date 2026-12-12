@@ -147,7 +147,7 @@ export default function DoctorDashboard() {
       description="Your schedule, queue, and appointments for today."
       showPageHeading={false}
     >
-      <div className="space-y-5">
+      <div className="doctor-dashboard space-y-5">
         {loading && (
           <p className="card text-slate-500">
             <LoadingIndicator label="Loading your schedule..." />
@@ -169,13 +169,24 @@ export default function DoctorDashboard() {
         {!loading && !error && (
           <>
             <section className="doctor-console__hero workspace-section">
-              <div>
-                <p className="doctor-console__welcome">DOCTOR CONSOLE</p>
-                <h2>Today&apos;s sessions</h2>
-                <p>
-                  Welcome, Dr. {profile?.firstName} {profile?.lastName}
-                  {profile?.specialisation ? ` · ${profile.specialisation}` : ""}
-                </p>
+              <div className="doctor-console__hero-content">
+                <div className="doctor-console__hero-copy">
+                  <p className="doctor-console__welcome">DOCTOR CONSOLE</p>
+                  <span className="doctor-console__live-pill">
+                    <span aria-hidden="true" />
+                    Live schedule
+                  </span>
+                  <h2>Today&apos;s sessions</h2>
+                  <p>
+                    Welcome, Dr. {profile?.firstName} {profile?.lastName}
+                    {profile?.specialisation
+                      ? ` · ${profile.specialisation}`
+                      : ""}
+                  </p>
+                </div>
+                <div className="doctor-console__hero-mark" aria-hidden="true">
+                  ✦
+                </div>
               </div>
               <div className="doctor-console__selector">
                 <label htmlFor="doctor-session-date">Session date</label>
@@ -207,14 +218,22 @@ export default function DoctorDashboard() {
 
             <section className="workspace-section doctor-console__metrics grid grid-cols-2 xl:grid-cols-4">
               {[
-                { label: "Booked", value: booked },
-                { label: "Completed", value: completed },
-                { label: "In consultation", value: inConsultation },
-                { label: "Waiting", value: waiting },
+                { label: "Booked", value: booked, icon: "◷", tone: "blue" },
+                { label: "Completed", value: completed, icon: "✓", tone: "green" },
+                { label: "In consultation", value: inConsultation, icon: "✦", tone: "violet" },
+                { label: "Waiting", value: waiting, icon: "→", tone: "orange" },
               ].map((metric) => (
-                <div className="workspace-metric" key={metric.label}>
-                  <p>{metric.label}</p>
-                  <strong>{formatCount(metric.value)}</strong>
+                <div
+                  className={`workspace-metric doctor-console__metric doctor-console__metric--${metric.tone}`}
+                  key={metric.label}
+                >
+                  <span className="doctor-console__metric-icon" aria-hidden="true">
+                    {metric.icon}
+                  </span>
+                  <div>
+                    <p>{metric.label}</p>
+                    <strong>{formatCount(metric.value)}</strong>
+                  </div>
                 </div>
               ))}
             </section>
@@ -222,6 +241,7 @@ export default function DoctorDashboard() {
             <section className="doctor-records" id="patient-list">
               <header className="doctor-records__header">
                 <div>
+                  <p className="doctor-records__eyebrow">Queue overview</p>
                   <h2>Patients in this session</h2>
                   <p>
                     {selectedSession
