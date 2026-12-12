@@ -92,7 +92,7 @@ export default function PublicLanding() {
               "Join your consultation when it’s your turn and get the care you need.",
             ],
           ].map(([number, title, description]) => (
-            <article className="landing-step-card" key={number}>
+            <article className="landing-step" key={number}>
               <span>{number}</span>
               <h3>{title}</h3>
               <p>{description}</p>

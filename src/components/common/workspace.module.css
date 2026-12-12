@@ -220,38 +220,6 @@ html {
   color: #fff;
 }
 
-/* How it works cards */
-.landing-step-card {
-  background: white;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-  transition: transform 0.3s ease;
-  border: 1px solid #e2e8f0;
-}
-.landing-step-card:hover {
-  transform: translateY(-4px);
-}
-.step-number {
-  color: #2b7a9e;
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1;
-  margin-bottom: 12px;
-  display: block;
-}
-.step-title {
-  color: #1f2933;
-  font-size: 18px;
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-.step-description {
-  color: #64727c;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
 /* Notice card styles for landing page */
 .landing-notice-card {
   background: white;
