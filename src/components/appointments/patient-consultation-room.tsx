@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Workspace from "@/components/common/workspace";
+import SearchableSelect from "@/components/common/searchable-select";
 import ConsultationChat from "@/components/appointments/consultation-chat";
 import { ApiError, apiRequest } from "@/lib/api";
 import { dateKeyInColombo } from "@/lib/dates";
@@ -453,9 +454,7 @@ function PatientConsultationRoomContent({
       <div className="consultation-room">
         <section className="consultation-room__details card">
           <div>
-            <h1>
-              {appointment ? "Consultation" : "Consultation window"}
-            </h1>
+            <h1>Online consultation</h1>
             {appointment ? (
               <p>
                 Dr. {appointment.doctorName} · {appointment.specialisation} ·
@@ -497,24 +496,18 @@ function PatientConsultationRoomContent({
             </p>
           ) : (
             <div className="consultation-room__picker-row">
-              <select
+              <SearchableSelect
                 id="consultation-picker"
-                className="field"
                 value={appointment?.appointmentId ?? ""}
-                onChange={(event) => chooseAppointment(event.target.value)}
+                onChange={chooseAppointment}
                 disabled={appointments.length === 0}
-              >
-                {appointments.length === 0 ? (
-                  <option value="">No consultations yet</option>
-                ) : (
-                  appointments.map((item) => (
-                    <option key={item.appointmentId} value={item.appointmentId}>
-                      {item.bookingReference} · Dr. {item.doctorName} ·{" "}
-                      {item.sessionDate} · {statusLabel(item.status)}
-                    </option>
-                  ))
-                )}
-              </select>
+                placeholder="No consultations yet"
+                searchPlaceholder="Search your consultations…"
+                options={appointments.map((item) => ({
+                  value: item.appointmentId,
+                  label: `${item.bookingReference} · Dr. ${item.doctorName} · ${item.sessionDate} · ${statusLabel(item.status)}`,
+                }))}
+              />
               {appointment && (
                 <p className="consultation-room__search-count">
                   {appointment.consultationType === "ONLINE"

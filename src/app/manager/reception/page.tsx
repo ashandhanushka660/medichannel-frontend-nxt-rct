@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
 import Workspace from "@/components/common/workspace";
+import SearchableSelect from "@/components/common/searchable-select";
 import { apiRequest } from "@/lib/api";
 
 type AdminAppointment = {
@@ -380,19 +381,17 @@ export default function ReceptionPage() {
           <form onSubmit={bookWalkIn} className="mt-4 grid gap-4 md:grid-cols-2">
             <label className="text-sm font-medium">
               Open session
-              <select
-                required
+              <SearchableSelect
                 value={sessionId}
-                onChange={(event) => setSessionId(event.target.value)}
-                className="field mt-1"
-              >
-                <option value="">Select a session</option>
-                {walkInSessions.map((session) => (
-                  <option key={session.sessionId} value={session.sessionId}>
-                    Dr. {session.doctorName} · {formatTime(session.startTime)}–{formatTime(session.endTime)} · {session.consultationType} · {session.remainingAppointments} spots
-                  </option>
-                ))}
-              </select>
+                onChange={setSessionId}
+                placeholder="Select a session"
+                searchPlaceholder="Search sessions…"
+                className="mt-1"
+                options={walkInSessions.map((session) => ({
+                  value: session.sessionId,
+                  label: `Dr. ${session.doctorName} · ${formatTime(session.startTime)}–${formatTime(session.endTime)} · ${session.consultationType} · ${session.remainingAppointments} spots`,
+                }))}
+              />
             </label>
             <label className="text-sm font-medium">
               Patient mobile

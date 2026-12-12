@@ -28,7 +28,11 @@ test("the consultation window exposes the online consultation header with refres
 test("the consultation selector lists the doctor's available consultations", () => {
   assert.ok(DOCTOR_WINDOW.includes('id="consultation-selector"'));
   assert.ok(DOCTOR_WINDOW.includes("Consultation selector"));
-  assert.ok(DOCTOR_WINDOW.includes("{appointment.bookingReference} \u00b7 {appointment.patientName}"));
+  assert.ok(
+    DOCTOR_WINDOW.includes(
+      "appointment.bookingReference} \u00b7 ${appointment.patientName}"
+    )
+  );
 });
 
 test("the consultation window offers start consultation and gates it on eligibility", () => {

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AdminMessage, AdminPanel } from "@/components/admin/admin-ui";
 import styles from "@/components/admin/admin-ui.module.css";
 import { Spinner } from "@/components/common/loading-indicator";
+import SearchableSelect from "@/components/common/searchable-select";
 import Workspace from "@/components/common/workspace";
 import { apiRequest } from "@/lib/api";
 
@@ -450,26 +451,22 @@ export default function AdminDashboardContent() {
                       onChange={(event) => setQualification(event.target.value)}
                     />
                   </label>
-                  <label className={styles.fieldLabel}>
-                    Specialisation
-                    <select
-                      required
-                      value={specialisationId}
-                      disabled={loadingSpecialisations || specialisations.length === 0}
-                      onChange={(event) => setSpecialisationId(event.target.value)}
-                    >
-                      <option value="">
-                        {loadingSpecialisations
-                          ? "Loading specialisations…"
-                          : "Select specialisation…"}
-                      </option>
-                      {specialisations.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <SearchableSelect
+                    label="Specialisation"
+                    value={specialisationId}
+                    onChange={setSpecialisationId}
+                    disabled={loadingSpecialisations || specialisations.length === 0}
+                    placeholder={
+                      loadingSpecialisations
+                        ? "Loading specialisations…"
+                        : "Select specialisation…"
+                    }
+                    searchPlaceholder="Search specialisations…"
+                    options={specialisations.map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    }))}
+                  />
                   <label className={styles.fieldLabel}>
                     Consultation fee (LKR)
                     <input

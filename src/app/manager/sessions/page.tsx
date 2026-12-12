@@ -6,6 +6,7 @@ import Pagination, {
 } from "@/components/common/pagination";
 import { DataStatus, LoadingIndicator } from "@/components/common/loading-indicator";
 import Workspace from "@/components/common/workspace";
+import SearchableSelect from "@/components/common/searchable-select";
 import { apiRequest } from "@/lib/api";
 
 type ManagerSession = {
@@ -460,21 +461,18 @@ export default function ManagerSessions() {
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <label className="grid gap-1 text-sm font-medium">
                 Doctor
-                <select
-                  required
+                <SearchableSelect
                   value={sessionForm.doctorId}
-                  onChange={(event) => setSessionForm({ ...sessionForm, doctorId: event.target.value })}
-                  className="field"
-                >
-                  <option value="">Select a doctor</option>
-                  {doctors
+                  onChange={(nextId) => setSessionForm({ ...sessionForm, doctorId: nextId })}
+                  placeholder="Select a doctor"
+                  searchPlaceholder="Search doctors…"
+                  options={doctors
                     .filter((doctor) => doctor.available || doctor.doctorId === sessionForm.doctorId)
-                    .map((doctor) => (
-                      <option key={doctor.doctorId} value={doctor.doctorId}>
-                        Dr. {doctor.firstName} {doctor.lastName}
-                      </option>
-                    ))}
-                </select>
+                    .map((doctor) => ({
+                      value: doctor.doctorId,
+                      label: `Dr. ${doctor.firstName} ${doctor.lastName}`,
+                    }))}
+                />
               </label>
               <label className="grid gap-1 text-sm font-medium">
                 Session date
@@ -505,21 +503,18 @@ export default function ManagerSessions() {
               {sessionForm.consultationType === "PHYSICAL" && (
                 <label className="grid gap-1 text-sm font-medium">
                   Consultation room
-                  <select
-                    required
+                  <SearchableSelect
                     value={sessionForm.roomId}
-                    onChange={(event) => setSessionForm({ ...sessionForm, roomId: event.target.value })}
-                    className="field"
-                  >
-                    <option value="">Select a room</option>
-                    {rooms
+                    onChange={(nextId) => setSessionForm({ ...sessionForm, roomId: nextId })}
+                    placeholder="Select a room"
+                    searchPlaceholder="Search rooms…"
+                    options={rooms
                       .filter((room) => (room.active && room.roomType === "CONSULTATION") || room.id === sessionForm.roomId)
-                      .map((room) => (
-                        <option key={room.id} value={room.id}>
-                          {room.roomNumber} · {room.name}
-                        </option>
-                      ))}
-                  </select>
+                      .map((room) => ({
+                        value: room.id,
+                        label: `${room.roomNumber} · ${room.name}`,
+                      }))}
+                  />
                 </label>
               )}
               <label className="grid gap-1 text-sm font-medium">

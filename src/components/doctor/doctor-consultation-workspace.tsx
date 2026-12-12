@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Workspace from "@/components/common/workspace";
 import ConsultationChat from "@/components/appointments/consultation-chat";
+import SearchableSelect from "@/components/common/searchable-select";
 import { ApiError, apiRequest } from "@/lib/api";
 import { colomboDateTime } from "@/lib/dates";
 
@@ -42,6 +43,18 @@ type ConsultationSummary = {
   followUpInstructions: string | null;
   followUpDate: string | null;
   updatedAt: string;
+};
+
+type PatientFeedback = {
+  reviewId: string;
+  appointmentId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+};
+
+type DoctorReviewsResponse = {
+  reviews: PatientFeedback[];
 };
 
 type SummaryForm = {
@@ -175,6 +188,11 @@ export default function DoctorConsultationWorkspace() {
   const [summaryMessage, setSummaryMessage] = useState("");
   const [message, setMessage] = useState("");
   const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const [doctorId, setDoctorId] = useState("");
+  const [patientFeedback, setPatientFeedback] = useState<PatientFeedback | null>(
+    null
+  );
+  const [feedbackError, setFeedbackError] = useState("");
 
   const fetchAppointments = useCallback(async () => {
     const [active, history] = await Promise.all([
@@ -277,6 +295,50 @@ export default function DoctorConsultationWorkspace() {
     };
   }, [applyAppointments, fetchAppointments]);
 
+  useEffect(() => {
+    if (!selectedAppointment || selectedAppointment.status !== "COMPLETED") {
+      return;
+    }
+
+    let active = true;
+    const appointmentId = selectedAppointment.appointmentId;
+
+    async function loadPatientFeedback() {
+      try {
+        let currentDoctorId = doctorId;
+        if (!currentDoctorId) {
+          const profile = await apiRequest<{ doctorId: string }>(
+            "doctor/profile"
+          );
+          currentDoctorId = profile.doctorId;
+          if (active) setDoctorId(currentDoctorId);
+        }
+        const result = await apiRequest<DoctorReviewsResponse>(
+          `doctors/${currentDoctorId}/reviews?page=0&size=100`
+        );
+        if (!active) return;
+        setPatientFeedback(
+          result.reviews.find((review) => review.appointmentId === appointmentId) ??
+            null
+        );
+      } catch (cause) {
+        if (active) {
+          setFeedbackError(
+            requestErrorMessage(
+              cause,
+              "Unable to load the patient's feedback."
+            )
+          );
+        }
+      }
+    }
+
+    void loadPatientFeedback();
+    return () => {
+      active = false;
+    };
+  }, [doctorId, selectedAppointment]);
+
   async function selectAppointment(appointment: DoctorAppointment) {
     setSelectedAppointment(appointment);
     setNotesDate(appointment.sessionDate);
@@ -286,6 +348,8 @@ export default function DoctorConsultationWorkspace() {
     setSummaryError("");
     setSummaryMessage("");
     setNoticeDismissed(false);
+    setPatientFeedback(null);
+    setFeedbackError("");
     if (appointment.status !== "COMPLETED") return;
 
     setLoadingSummary(true);
@@ -960,27 +1024,22 @@ export default function DoctorConsultationWorkspace() {
 
             <div className="consultation-window__selector">
               <label htmlFor="consultation-selector">Consultation selector</label>
-              <select
+              <SearchableSelect
                 id="consultation-selector"
-                className="field"
                 value={selectedAppointment?.appointmentId ?? ""}
-                onChange={(event) => {
+                onChange={(nextId) => {
                   const appointment = activeAppointments.find(
-                    (item) => item.appointmentId === event.target.value
+                    (item) => item.appointmentId === nextId
                   );
                   if (appointment) void selectAppointment(appointment);
                 }}
-              >
-                <option value="">Select a consultation</option>
-                {activeAppointments.map((appointment) => (
-                  <option
-                    key={appointment.appointmentId}
-                    value={appointment.appointmentId}
-                  >
-                    {appointment.bookingReference} · {appointment.patientName} · {appointment.sessionDate} · {formatStatus(appointment)}
-                  </option>
-                ))}
-              </select>
+                placeholder="Select a consultation"
+                searchPlaceholder="Search appointments…"
+                options={activeAppointments.map((appointment) => ({
+                  value: appointment.appointmentId,
+                  label: `${appointment.bookingReference} · ${appointment.patientName} · ${appointment.sessionDate} · ${formatStatus(appointment)}`,
+                }))}
+              />
             </div>
 
             {consultationNotice && !noticeDismissed && (
@@ -1302,28 +1361,65 @@ export default function DoctorConsultationWorkspace() {
                     Select a consultation to view its summary and feedback.
                   </p>
                 ) : selectedAppointment.status === "COMPLETED" ? (
-                  summary ? (
-                    <div className="grid gap-3">
-                      <SummaryField label="Symptoms" value={summary.symptoms} />
-                      <SummaryField label="Diagnosis" value={summary.diagnosis} />
-                      <SummaryField
-                        label="Treatment"
-                        value={summary.treatmentNotes}
-                      />
-                      <SummaryField
-                        label="Prescription"
-                        value={summary.prescription}
-                      />
-                      <SummaryField
-                        label="Follow-up instructions"
-                        value={summary.followUpInstructions}
-                      />
+                  <>
+                    {summary ? (
+                      <div className="grid gap-3">
+                        <SummaryField label="Symptoms" value={summary.symptoms} />
+                        <SummaryField
+                          label="Diagnosis"
+                          value={summary.diagnosis}
+                        />
+                        <SummaryField
+                          label="Treatment"
+                          value={summary.treatmentNotes}
+                        />
+                        <SummaryField
+                          label="Prescription"
+                          value={summary.prescription}
+                        />
+                        <SummaryField
+                          label="Follow-up instructions"
+                          value={summary.followUpInstructions}
+                        />
+                      </div>
+                    ) : (
+                      <p className="text-sm text-slate-600">
+                        The doctor has not published the summary yet.
+                      </p>
+                    )}
+                    <div className="consultation-feedback__review">
+                      <h3>Patient feedback</h3>
+                      {patientFeedback ? (
+                        <>
+                          <p
+                            className="consultation-feedback__rating"
+                            aria-label={`${patientFeedback.rating} out of 5 stars`}
+                          >
+                            {"★".repeat(patientFeedback.rating)}
+                            <span aria-hidden="true">
+                              {"☆".repeat(5 - patientFeedback.rating)}
+                            </span>
+                          </p>
+                          <p className="consultation-feedback__comment">
+                            {patientFeedback.comment?.trim() ||
+                              "No written comment was provided."}
+                          </p>
+                          <p className="consultation-feedback__date">
+                            Submitted{" "}
+                            {new Date(patientFeedback.createdAt).toLocaleDateString()}
+                          </p>
+                        </>
+                      ) : feedbackError ? (
+                        <p role="alert" className="text-sm text-red-700">
+                          {feedbackError}
+                        </p>
+                      ) : (
+                        <p className="text-sm text-slate-600">
+                          The patient has not submitted feedback yet.
+                        </p>
+                      )}
                     </div>
-                  ) : (
-                    <p className="text-sm text-slate-600">
-                      The doctor has not published the summary yet.
-                    </p>
-                  )
+                  </>
                 ) : (
                   <p className="text-sm text-slate-600">
                     Feedback appears here after the consultation is completed.
