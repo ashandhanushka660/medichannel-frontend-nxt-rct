@@ -4701,34 +4701,30 @@ a {
 
 .register-page__aside {
   display: block;
-  padding: 1.5rem 1.25rem;
+  padding: 2.55rem 2.125rem;
   color: #ffffff;
   background: linear-gradient(135deg, var(--brand) 0%, var(--brand-deep) 100%);
 }
 
 .register-page__aside-copy h2 {
-  font-size: 1.5rem;
-}
-
-.register-page__aside-copy h2 {
-  font-size: 2rem;
+  font-size: 3.4rem;
   line-height: 1.15;
   font-weight: 800;
-  margin: 0 0 1rem 0;
+  margin: 0 0 1.7rem 0;
   color: #ffffff;
 }
 
 .register-page__aside-copy p {
   margin: 0;
-  max-width: 28rem;
-  font-size: 1rem;
+  max-width: 47.6rem;
+  font-size: 1.7rem;
   line-height: 1.6;
   color: rgb(255 255 255 / 92%);
 }
 
 .register-page__emergency {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 1.275rem;
   color: rgb(255 255 255 / 88%);
 }
 
@@ -4741,48 +4737,48 @@ a {
 
 .register-page__card {
   width: 100%;
-  max-width: 36rem;
+  max-width: 61.2rem;
   display: grid;
-  gap: 1.25rem;
-  padding: 1.75rem;
+  gap: 2.125rem;
+  padding: 2.975rem;
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: 1.7rem;
   background: #ffffff;
   box-shadow: 0 18px 45px rgb(16 35 43 / 10%);
 }
 
 .register-page__heading h1 {
   margin: 0;
-  font-size: 1.7rem;
+  font-size: 2.89rem;
   line-height: 1.2;
   font-weight: 800;
   color: var(--ink);
 }
 
 .register-page__heading p {
-  margin: 0.35rem 0 0 0;
-  font-size: 0.9rem;
+  margin: 0.595rem 0 0 0;
+  font-size: 1.53rem;
   color: var(--muted);
 }
 
 .register-page__form {
   display: grid;
-  gap: 1rem;
+  gap: 1.7rem;
 }
 
 .register-page__row {
   display: grid;
-  gap: 1rem;
+  gap: 1.7rem;
 }
 
 .register-page__field {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.595rem;
   min-width: 0;
 }
 
 .register-page__field label {
-  font-size: 0.8rem;
+  font-size: 1.36rem;
   font-weight: 700;
   color: var(--ink);
 }
@@ -4790,14 +4786,14 @@ a {
 .register-page__field input,
 .register-page__field select {
   width: 100%;
-  min-height: 2.75rem;
-  padding: 0.55rem 0.8rem;
+  min-height: 4.675rem;
+  padding: 0.935rem 1.36rem;
   border: 1px solid var(--line);
-  border-radius: 0.6rem;
+  border-radius: 1.02rem;
   background: #ffffff;
   color: var(--ink);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 1.53rem;
 }
 
 .register-page__field input:focus,
@@ -4815,13 +4811,13 @@ a {
 
 .register-page__hint {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: 1.224rem;
   color: #64748b;
 }
 
 .register-page__error {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 1.275rem;
   font-weight: 600;
   color: #b3431b;
 }
@@ -4829,7 +4825,7 @@ a {
 .register-page__secret {
   display: flex;
   align-items: stretch;
-  gap: 0.5rem;
+  gap: 0.85rem;
 }
 
 .register-page__secret input {
@@ -4839,13 +4835,13 @@ a {
 
 .register-page__reveal {
   flex: 0 0 auto;
-  min-height: 2.75rem;
-  padding: 0 0.85rem;
+  min-height: 4.675rem;
+  padding: 0 1.445rem;
   border: 1px solid var(--line);
-  border-radius: 0.6rem;
+  border-radius: 1.02rem;
   background: #ffffff;
   color: var(--slate);
-  font-size: 0.78rem;
+  font-size: 1.326rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -4860,10 +4856,10 @@ a {
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: 0.6rem;
-  font-size: 0.85rem;
+  gap: 0.85rem;
+  padding: 1.19rem 1.445rem;
+  border-radius: 1.02rem;
+  font-size: 1.445rem;
 }
 
 .register-page__status {
@@ -4882,14 +4878,14 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.85rem;
   width: 100%;
-  min-height: 2.85rem;
+  min-height: 4.845rem;
   border: 1px solid var(--peach);
-  border-radius: 0.6rem;
+  border-radius: 1.02rem;
   background: var(--peach);
   color: #ffffff;
-  font-size: 0.95rem;
+  font-size: 1.615rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -4905,7 +4901,7 @@ a {
 }
 
 .register-page__link {
-  font-size: 0.85rem;
+  font-size: 1.445rem;
   font-weight: 700;
   color: var(--brand-dark);
 }
@@ -4913,7 +4909,7 @@ a {
 .register-page__footer {
   margin: 0;
   text-align: center;
-  font-size: 0.85rem;
+  font-size: 1.445rem;
   color: var(--muted);
 }
 
@@ -4928,7 +4924,7 @@ a {
   }
 
   .register-page__card {
-    padding: 2rem;
+    padding: 3.4rem;
   }
 
   .register-page__row {
@@ -4945,7 +4941,7 @@ a {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 2.5rem;
+    padding: 4.25rem;
     color: #ffffff;
     background: linear-gradient(135deg, var(--brand) 0%, var(--brand-deep) 100%);
   }
@@ -5165,21 +5161,21 @@ a {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 2rem;
+  gap: 3.4rem;
   padding: clamp(2rem, 5vw, 4rem) clamp(1.5rem, 5vw, 3.5rem);
   background: linear-gradient(160deg, #2f7492 0%, #2a6a86 100%);
   color: #ffffff;
 }
 
 .login-page__promo-copy {
-  max-width: 34rem;
+  max-width: 42.5rem;
   margin-block: auto;
 }
 
 .login-page__promo-copy h1 {
-  margin: 0 0 1rem;
+  margin: 0 0 1.7rem;
   color: #ffffff;
-  font-size: clamp(2rem, 3.6vw, 2.6rem);
+  font-size: clamp(3.4rem, 6.12vw, 4.42rem);
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -5187,16 +5183,16 @@ a {
 
 .login-page__promo-copy p {
   margin: 0;
-  max-width: 30rem;
+  max-width: 51rem;
   color: rgb(255 255 255 / 88%);
-  font-size: 1rem;
+  font-size: 1.7rem;
   line-height: 1.65;
 }
 
 .login-page__emergency {
   margin: 0;
   color: rgb(255 255 255 / 80%);
-  font-size: 0.78rem;
+  font-size: 1.326rem;
 }
 
 .login-page__panel {
@@ -5211,9 +5207,9 @@ a {
 }
 
 .login-card {
-  width: min(100%, 25rem);
-  padding: 2.2rem 2rem 1.9rem;
-  border-radius: 0.9rem;
+  width: min(100%, 42.5rem);
+  padding: 3.74rem 3.4rem 3.23rem;
+  border-radius: 1.53rem;
   background: #ffffff;
   box-shadow: 0 24px 60px rgb(24 53 65 / 12%);
 }
@@ -5221,33 +5217,40 @@ a {
 .login-card__head h2 {
   margin: 0;
   color: #1f2933;
-  font-size: 2rem;
+  font-size: 3.4rem;
   font-weight: 800;
   letter-spacing: -0.03em;
 }
 
 .login-card__head p {
-  margin: 0.35rem 0 1.6rem;
+  margin: 0.595rem 0 2.72rem;
   color: #6b7a84;
-  font-size: 0.9rem;
+  font-size: 1.53rem;
 }
 
 .login-card__form {
   display: grid;
-  gap: 1rem;
+  gap: 1.7rem;
 }
 
 .login-card__field {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.68rem;
   color: #46535c;
-  font-size: 0.82rem;
+  font-size: 1.394rem;
   font-weight: 600;
+}
+
+.login-card .field {
+  min-height: 4.4rem;
+  padding: 1.17rem 1.38rem;
+  border-radius: 0.85rem;
+  font-size: 1.7rem;
 }
 
 .login-card__password {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.85rem;
 }
 
 .login-card__password .field {
@@ -5256,12 +5259,12 @@ a {
 
 .login-card__show {
   flex: none;
-  padding: 0 0.85rem;
+  padding: 0 1.445rem;
   border: 1px solid #cfdae0;
-  border-radius: 0.45rem;
+  border-radius: 0.765rem;
   background: #f7fafb;
   color: #46535c;
-  font-size: 0.8rem;
+  font-size: 1.36rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -5274,15 +5277,15 @@ a {
 .login-card__status,
 .login-card__error {
   margin: 0;
-  padding: 0.65rem 0.8rem;
-  border-radius: 0.45rem;
-  font-size: 0.82rem;
+  padding: 1.105rem 1.36rem;
+  border-radius: 0.765rem;
+  font-size: 1.394rem;
 }
 
 .login-card__status {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.765rem;
   background: #eef7fb;
   color: #205a74;
 }
@@ -5293,12 +5296,12 @@ a {
 }
 
 .login-card__submit {
-  min-height: 2.9rem;
+  min-height: 4.93rem;
   border: 0;
-  border-radius: 0.5rem;
+  border-radius: 0.85rem;
   background: #e8734a;
   color: #ffffff;
-  font-size: 0.95rem;
+  font-size: 1.615rem;
   font-weight: 700;
   cursor: pointer;
   transition: background 140ms ease;
@@ -5314,9 +5317,9 @@ a {
 }
 
 .login-card__register {
-  margin: 1.35rem 0 0;
+  margin: 2.295rem 0 0;
   color: #46535c;
-  font-size: 0.86rem;
+  font-size: 1.462rem;
   text-align: center;
 }
 
@@ -5326,9 +5329,9 @@ a {
 }
 
 .login-card__note {
-  margin: 1.1rem 0 0;
+  margin: 1.87rem 0 0;
   color: #8a98a1;
-  font-size: 0.74rem;
+  font-size: 1.258rem;
   line-height: 1.5;
   text-align: center;
 }

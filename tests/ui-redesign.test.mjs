@@ -34,6 +34,13 @@ test("my appointments has the confirmation banner, title bar and visit cards", (
   assert.ok(APPOINTMENT_CSS.includes(".appointmentMeta"));
 });
 
+test("the login and registration cards are scaled up by 1.7x", () => {
+  assert.ok(CSS.includes("width: min(100%, 42.5rem)"));
+  assert.ok(CSS.includes("max-width: 61.2rem"));
+  assert.ok(CSS.includes("padding: 2.975rem"));
+  assert.ok(CSS.includes("font-size: 3.4rem"));
+});
+
 test("the patient consultation room is full size and searchable", () => {
   assert.ok(PATIENT_ROOM.includes("Online consultation"));
   assert.ok(PATIENT_ROOM.includes("<SearchableSelect"));
