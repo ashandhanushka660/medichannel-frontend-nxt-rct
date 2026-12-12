@@ -35,6 +35,10 @@ const navigation: Record<string, Item[]> = {
   doctor: [
     { label: "Sessions and appointments", href: "/doctor/sessions" },
     {
+      label: "Past consultations",
+      href: "/doctor/past-consultations",
+    },
+    {
       label: "Consultation window",
       href: "/doctor/consultation#consultation-window",
     },
@@ -238,7 +242,7 @@ export default function Workspace({
       { label: "Patient list", href: "/doctor/sessions#patient-list" },
       {
         label: "Past consultations",
-        href: "/doctor/consultation#history",
+        href: "/doctor/past-consultations",
       },
       { label: "Notes", href: "/doctor/consultation#notes" },
       {
@@ -278,11 +282,12 @@ export default function Workspace({
           </div>
           <nav className="workspace-nav" aria-label="Doctor primary navigation">
             {items.map((item) => {
+              const [itemPath] = item.href.split("#");
               const isActive =
-                item.href === "/doctor/sessions"
+                itemPath === "/doctor/sessions"
                   ? pathname === "/doctor/dashboard" ||
                     pathname === "/doctor/sessions"
-                  : pathname === "/doctor/consultation";
+                  : pathname === itemPath;
               return (
                 <Link
                   key={item.href}

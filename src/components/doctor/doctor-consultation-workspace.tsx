@@ -1430,68 +1430,6 @@ export default function DoctorConsultationWorkspace() {
           </div>
         </section>
 
-        <section
-          id="history"
-          className="doctor-records"
-          aria-label="Appointment history"
-        >
-          <header className="doctor-records__header">
-            <div>
-              <h2>Past consultations &amp; appointment history</h2>
-              <p>Review completed consultations and closed appointments.</p>
-            </div>
-            <span>{historyAppointments.length} records</span>
-          </header>
-          {historyAppointments.length === 0 ? (
-            <p className="workspace-empty">
-              No completed or closed appointments yet.
-            </p>
-          ) : (
-            <div className="workspace-table-wrap">
-              <table className="workspace-table doctor-records__table">
-                <thead>
-                  <tr>
-                    <th>Session date</th>
-                    <th>No.</th>
-                    <th>Patient</th>
-                    <th>Type</th>
-                    <th>Status</th>
-                    <th>Payment</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {historyAppointments.map((appointment) => (
-                    <tr key={appointment.appointmentId}>
-                      <td>{appointment.sessionDate}</td>
-                      <td>#{appointment.appointmentNumber}</td>
-                      <td className="workspace-table__primary">
-                        {appointment.patientName}
-                      </td>
-                      <td>{appointment.consultationType}</td>
-                      <td>{formatStatus(appointment)}</td>
-                      <td>{appointment.paymentStatus.replaceAll("_", " ")}</td>
-                      <td>
-                        {appointment.status === "COMPLETED" ? (
-                          <button
-                            className="secondary-button doctor-records__action"
-                            type="button"
-                            onClick={() => openAppointmentNotes(appointment)}
-                          >
-                            View summary
-                          </button>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
         <section id="notes" className="doctor-notes-layout">
           <div className="doctor-notes">
             <header className="doctor-records__header doctor-notes__header">
@@ -1522,55 +1460,51 @@ export default function DoctorConsultationWorkspace() {
             <div className="doctor-notes__selectors">
               <label>
                 <span>1. Select date</span>
-                <select
-                  className="field"
+                <SearchableSelect
                   value={effectiveNotesDate}
-                  onChange={(event) => {
-                    setNotesDate(event.target.value);
+                  onChange={(nextDate) => {
+                    setNotesDate(nextDate);
                     setNotesSessionId("");
                     setSelectedAppointment(null);
                     setSummary(null);
                     setSummaryForm(EMPTY_SUMMARY);
                   }}
-                >
-                  {noteDates.length === 0 && (
-                    <option value="">No dates available</option>
-                  )}
-                  {noteDates.map((date) => (
-                    <option key={date} value={date}>
-                      {date}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={
+                    noteDates.length === 0 ? "No dates available" : undefined
+                  }
+                  searchPlaceholder="Search dates…"
+                  options={noteDates.map((date) => ({
+                    value: date,
+                    label: date,
+                  }))}
+                />
               </label>
               <label>
                 <span>2. Session number</span>
-                <select
-                  className="field"
+                <SearchableSelect
                   value={effectiveNotesSessionId}
-                  onChange={(event) => {
-                    setNotesSessionId(event.target.value);
+                  onChange={(nextSessionId) => {
+                    setNotesSessionId(nextSessionId);
                     setSelectedAppointment(null);
                     setSummary(null);
                     setSummaryForm(EMPTY_SUMMARY);
                   }}
                   disabled={noteSessionOptions.length === 0}
-                >
-                  {noteSessionOptions.map((appointment, index) => (
-                    <option
-                      key={appointment.sessionId}
-                      value={appointment.sessionId}
-                    >
-                      Session {index + 1} · {appointment.startTime} ·{" "}
-                      {appointment.consultationType}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={
+                    noteSessionOptions.length === 0
+                      ? "No sessions in this date"
+                      : undefined
+                  }
+                  searchPlaceholder="Search sessions…"
+                  options={noteSessionOptions.map((appointment, index) => ({
+                    value: appointment.sessionId,
+                    label: `Session ${index + 1} · ${appointment.startTime} · ${appointment.consultationType}`,
+                  }))}
+                />
               </label>
               <label>
                 <span>3. Patient name</span>
-                <select
-                  className="field"
+                <SearchableSelect
                   value={
                     notePatients.some(
                       (appointment) =>
@@ -1580,9 +1514,9 @@ export default function DoctorConsultationWorkspace() {
                       ? selectedAppointment?.appointmentId ?? ""
                       : ""
                   }
-                  onChange={(event) => {
+                  onChange={(nextId) => {
                     const appointment = notePatients.find(
-                      (item) => item.appointmentId === event.target.value
+                      (item) => item.appointmentId === nextId
                     );
                     if (appointment) {
                       openAppointmentNotes(appointment);
@@ -1593,21 +1527,17 @@ export default function DoctorConsultationWorkspace() {
                     }
                   }}
                   disabled={notePatients.length === 0}
-                >
-                  <option value="">
-                    {notePatients.length === 0
+                  placeholder={
+                    notePatients.length === 0
                       ? "No patients in this session"
-                      : "Choose a patient"}
-                  </option>
-                  {notePatients.map((appointment) => (
-                    <option
-                      key={appointment.appointmentId}
-                      value={appointment.appointmentId}
-                    >
-                      #{appointment.appointmentNumber} · {appointment.patientName}
-                    </option>
-                  ))}
-                </select>
+                      : "Choose a patient"
+                  }
+                  searchPlaceholder="Search patients…"
+                  options={notePatients.map((appointment) => ({
+                    value: appointment.appointmentId,
+                    label: `#${appointment.appointmentNumber} · ${appointment.patientName}`,
+                  }))}
+                />
               </label>
             </div>
 

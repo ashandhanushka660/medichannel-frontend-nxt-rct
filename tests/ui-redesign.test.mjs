@@ -54,6 +54,14 @@ test("large dropdowns get a search field", () => {
   assert.ok(SEARCHABLE.includes("filteredOptions.length"));
 });
 
+test("long notes dropdowns use the searchable select", () => {
+  assert.ok(DOCTOR_ROOM.includes("1. Select date"));
+  assert.ok(DOCTOR_ROOM.includes("searchPlaceholder=\"Search dates…\""));
+  assert.ok(DOCTOR_ROOM.includes("searchPlaceholder=\"Search sessions…\""));
+  assert.ok(DOCTOR_ROOM.includes("searchPlaceholder=\"Search patients…\""));
+  assert.equal(DOCTOR_ROOM.includes("<select"), false);
+});
+
 test("the doctor sees the patient's feedback after completion", () => {
   assert.ok(DOCTOR_ROOM.includes("Patient feedback"));
   assert.ok(DOCTOR_ROOM.includes("doctors/${currentDoctorId}/reviews"));
