@@ -83,7 +83,7 @@ async function main() {
   {
     const root = await request("/");
     const fontPath = root.text.match(
-      /\/_next\/static\/media\/[^"']+\.woff2/
+      /\/_next\/static\/(?:immutable\/)?media\/[^"']+\.woff2/
     )?.[0];
     assert(Boolean(fontPath), "the page preloads a self-hosted font");
     if (fontPath) {
