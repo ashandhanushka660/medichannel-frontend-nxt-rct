@@ -13,6 +13,7 @@ import {
 import Footer from "@/components/common/footer";
 import { LoadingIndicator } from "@/components/common/loading-indicator";
 import NotificationBell from "@/components/common/notification-bell";
+import { apiRequest } from "@/lib/api";
 import { hasSessionHint } from "@/lib/session-cookie";
 import { verifyWorkspaceSession } from "@/lib/workspace-session";
 import styles from "./workspace.module.css";
@@ -91,6 +92,7 @@ export default function Workspace({
     "patient" | "doctor" | "manager" | "admin" | null
   >(null);
   const [sessionEmail, setSessionEmail] = useState("");
+  const [doctorName, setDoctorName] = useState("");
   const [sessionError, setSessionError] = useState("");
   const currentHash = useSyncExternalStore(
     subscribeToHashChanges,
@@ -124,6 +126,16 @@ export default function Workspace({
       }
       setSessionRole(outcome.role);
       setSessionEmail(outcome.email ?? "");
+      if (role === "doctor") {
+        apiRequest<{ firstName: string; lastName: string }>("doctor/profile")
+          .then((profile) => {
+            const name = `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim();
+            if (active && name) setDoctorName(name);
+          })
+          .catch(() => {
+            // Fall back to the signed-in email in the top bar.
+          });
+      }
     });
 
     return () => {
@@ -251,9 +263,11 @@ export default function Workspace({
               </span>
             </div>
             <div className="workspace-topbar__account">
-              <span className="workspace-topbar__role">Doctor portal</span>
+              <span className="workspace-topbar__role workspace-topbar__role--doctor">
+                Doctor
+              </span>
               <span className="workspace-topbar__email">
-                {sessionEmail || "Signed in"}
+                {doctorName ? `Dr. ${doctorName}` : sessionEmail || "Signed in"}
               </span>
               <form onSubmit={logout}>
                 <button className="workspace-logout" type="submit">

@@ -131,6 +131,23 @@ function formatStatus(appointment: DoctorAppointment) {
   return appointment.status.replaceAll("_", " ");
 }
 
+function SummaryField({
+  label,
+  value,
+}: {
+  label: string;
+  value: string | null;
+}) {
+  return (
+    <div>
+      <h3 className="text-sm font-semibold text-slate-700">{label}</h3>
+      <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
+        {value?.trim() || "Not recorded"}
+      </p>
+    </div>
+  );
+}
+
 export default function DoctorConsultationWorkspace() {
   const [activeAppointments, setActiveAppointments] = useState<
     DoctorAppointment[]
@@ -157,6 +174,7 @@ export default function DoctorConsultationWorkspace() {
   const [summaryError, setSummaryError] = useState("");
   const [summaryMessage, setSummaryMessage] = useState("");
   const [message, setMessage] = useState("");
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
 
   const fetchAppointments = useCallback(async () => {
     const [active, history] = await Promise.all([
@@ -195,6 +213,48 @@ export default function DoctorConsultationWorkspace() {
     }
   }, [applyAppointments, fetchAppointments]);
 
+  const isQueueBlockedForConsultation = (appointment: DoctorAppointment) =>
+    earlierActiveAppointmentNumber(activeAppointments, appointment) !== null;
+
+  async function refreshConsultationWindow() {
+    setPageError("");
+    try {
+      const result = await fetchAppointments();
+      applyAppointments(result);
+      if (selectedAppointment) {
+        const updated = result.active.find(
+          (item) => item.appointmentId === selectedAppointment.appointmentId
+        );
+        if (updated) await selectAppointment(updated);
+      }
+    } catch (cause) {
+      setPageError(
+        requestErrorMessage(cause, "Unable to load the consultation window.")
+      );
+    }
+  }
+
+  function nextPatientSelection() {
+    const currentId = selectedAppointment?.appointmentId ?? null;
+    const ordered = [...activeAppointments].sort((a, b) => {
+      const date = a.sessionDate.localeCompare(b.sessionDate);
+      if (date !== 0) return date;
+      const time = a.startTime.localeCompare(b.startTime);
+      if (time !== 0) return time;
+      return (a.appointmentNumber ?? 0) - (b.appointmentNumber ?? 0);
+    });
+    for (const candidate of ordered) {
+      if (candidate.appointmentId === currentId) continue;
+      if (earlierActiveAppointmentNumber(activeAppointments, candidate) !== null) {
+        continue;
+      }
+      void selectAppointment(candidate);
+      setMessage(`Selected next eligible appointment: ${candidate.patientName} (${candidate.bookingReference}).`);
+      return;
+    }
+    setPageError("No next eligible appointment is available right now.");
+  }
+
   useEffect(() => {
     let active = true;
     fetchAppointments()
@@ -225,6 +285,7 @@ export default function DoctorConsultationWorkspace() {
     setSummaryForm(EMPTY_SUMMARY);
     setSummaryError("");
     setSummaryMessage("");
+    setNoticeDismissed(false);
     if (appointment.status !== "COMPLETED") return;
 
     setLoadingSummary(true);
@@ -342,8 +403,8 @@ export default function DoctorConsultationWorkspace() {
 
   async function delayQueue(appointment: DoctorAppointment) {
     const minutes = Number(delayMinutes[appointment.appointmentId] ?? "5");
-    if (!Number.isInteger(minutes) || minutes < 0) {
-      setPageError("Enter a valid non-negative delay in minutes.");
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 480) {
+      setPageError("Enter a delay in whole minutes between 0 and 480.");
       return;
     }
     setBusyId(appointment.appointmentId);
@@ -770,6 +831,34 @@ export default function DoctorConsultationWorkspace() {
   const canWriteSummary =
     selectedAppointment !== null &&
     ["IN_CONSULTATION", "COMPLETED"].includes(selectedAppointment.status);
+  const consultationNotice = (() => {
+    if (!selectedAppointment) return "";
+    if (selectedAppointment.acceptanceStatus === "PENDING") {
+      return "Accept the appointment before opening the consultation room.";
+    }
+    if (
+      selectedAppointment.acceptanceStatus === "ACCEPTED" &&
+      selectedAppointment.paymentStatus === "PENDING"
+    ) {
+      return "Waiting for the patient to complete payment before the room unlocks.";
+    }
+    if (
+      selectedAppointment.consultationType === "PHYSICAL" &&
+      selectedAppointment.acceptanceStatus === "ACCEPTED" &&
+      selectedAppointment.paymentStatus === "PAID" &&
+      ["BOOKED", "CHECKED_IN"].includes(selectedAppointment.status)
+    ) {
+      return "Record the patient's arrival before opening the consultation room.";
+    }
+    const earlier = earlierActiveAppointmentNumber(
+      activeAppointments,
+      selectedAppointment
+    );
+    if (earlier !== null) {
+      return `Resolve appointment #${earlier} first to keep the queue in order.`;
+    }
+    return "";
+  })();
 
   return (
     <Workspace
@@ -807,7 +896,7 @@ export default function DoctorConsultationWorkspace() {
         )}
 
         <section
-          id="consultation-window"
+          id="active-appointments"
           className="doctor-records"
           aria-label="Active appointments"
         >
@@ -829,6 +918,420 @@ export default function DoctorConsultationWorkspace() {
               )}
             </div>
           )}
+        </section>
+
+        <section
+          id="consultation-window"
+          className="doctor-records"
+          aria-label="Consultation window"
+        >
+          <div className="consultation-window">
+            <div className="consultation-window__header">
+              <div>
+                <h2>Online consultation</h2>
+                <p>
+                  {selectedAppointment
+                    ? `${selectedAppointment.patientName} · Ref ${selectedAppointment.bookingReference}`
+                    : "Select a consultation from the selector to open the consultation room."}
+                </p>
+              </div>
+              <div className="consultation-window__header-actions">
+                <span className="consultation-window__status">
+                  {selectedAppointment
+                    ? formatStatus(selectedAppointment)
+                    : "No consultation selected"}
+                </span>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void refreshConsultationWindow()}
+                >
+                  Refresh
+                </button>
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => nextPatientSelection()}
+                >
+                  Next patient
+                </button>
+              </div>
+            </div>
+
+            <div className="consultation-window__selector">
+              <label htmlFor="consultation-selector">Consultation selector</label>
+              <select
+                id="consultation-selector"
+                className="field"
+                value={selectedAppointment?.appointmentId ?? ""}
+                onChange={(event) => {
+                  const appointment = activeAppointments.find(
+                    (item) => item.appointmentId === event.target.value
+                  );
+                  if (appointment) void selectAppointment(appointment);
+                }}
+              >
+                <option value="">Select a consultation</option>
+                {activeAppointments.map((appointment) => (
+                  <option
+                    key={appointment.appointmentId}
+                    value={appointment.appointmentId}
+                  >
+                    {appointment.bookingReference} · {appointment.patientName} · {appointment.sessionDate} · {formatStatus(appointment)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {consultationNotice && !noticeDismissed && (
+              <div className="consultation-window__notice" role="alert">
+                <p>{consultationNotice}</p>
+                <button
+                  type="button"
+                  aria-label="Dismiss notice"
+                  onClick={() => setNoticeDismissed(true)}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
+            <div className="consultation-room__grid">
+              <div>
+                {selectedAppointment &&
+                selectedAppointment.consultationType === "ONLINE" &&
+                selectedAppointment.status === "IN_CONSULTATION" ? (
+                  <ConsultationChat
+                    appointmentId={selectedAppointment.appointmentId}
+                    status={selectedAppointment.status}
+                    viewerRole="DOCTOR"
+                    variant="room"
+                  />
+                ) : selectedAppointment ? (
+                  <section
+                    className="consultation-room__chat card"
+                    aria-label="Private chat"
+                  >
+                    <div className="consultation-panel__header consultation-panel__header--chat">
+                      <div>
+                        <h2>Private chat</h2>
+                        <p>
+                          Consultation status: {formatStatus(selectedAppointment)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="consultation-room__ready">
+                      <p>
+                        {selectedAppointment.consultationType !== "ONLINE"
+                          ? "Private chat is available for online consultations."
+                          : "This room is ready. Start the consultation to open the private chat for both you and the patient."}
+                      </p>
+                      {selectedAppointment.consultationType === "ONLINE" &&
+                        canStartConsultation(selectedAppointment) &&
+                        !isQueueBlockedForConsultation(
+                          selectedAppointment
+                        ) && (
+                          <button
+                            className="primary-button"
+                            type="button"
+                            onClick={() =>
+                              void startConsultation(selectedAppointment)
+                            }
+                          >
+                            Start consultation
+                          </button>
+                        )}
+                    </div>
+                    <div
+                      className="consultation-room__messages"
+                      aria-hidden="true"
+                    />
+                    <form
+                      className="consultation-room__composer"
+                      onSubmit={(event) => event.preventDefault()}
+                    >
+                      <label>
+                        Message (max 1000 characters)
+                        <input
+                          className="field"
+                          type="text"
+                          placeholder="Waiting for you to open the chat…"
+                          maxLength={1000}
+                          disabled
+                          readOnly
+                        />
+                      </label>
+                      <button
+                        className="consultation-room__send primary-button"
+                        type="submit"
+                        disabled
+                      >
+                        Send
+                      </button>
+                    </form>
+                    <p className="consultation-room__chat-note">
+                      This consultation room unlocks once payment is recorded
+                      and you start the consultation.
+                    </p>
+                  </section>
+                ) : (
+                  <section
+                    className="consultation-room__chat card"
+                    aria-label="Private chat"
+                  >
+                    <div className="consultation-panel__header consultation-panel__header--chat">
+                      <h2>Private chat</h2>
+                    </div>
+                    <p className="text-sm text-slate-600">
+                      Select a consultation to open its private chat.
+                    </p>
+                  </section>
+                )}
+              </div>
+
+              <section
+                className="consultation-room__summary card"
+                aria-label="Doctor's summary"
+              >
+                <div className="consultation-panel__header consultation-panel__header--summary">
+                  <h2>Doctor&apos;s summary</h2>
+                  <p>
+                    {selectedAppointment
+                      ? `${selectedAppointment.patientName} · Ref ${selectedAppointment.bookingReference} · ${selectedAppointment.sessionDate} · ${selectedAppointment.consultationType}`
+                      : "Select a consultation to review its clinical record."}
+                  </p>
+                </div>
+                <div className="consultation-room__summary-body">
+                  {summary ? (
+                    <div className="grid gap-3">
+                      <SummaryField label="Symptoms" value={summary.symptoms} />
+                      <SummaryField
+                        label="Diagnosis"
+                        value={summary.diagnosis}
+                      />
+                      <SummaryField
+                        label="Treatment"
+                        value={summary.treatmentNotes}
+                      />
+                      <SummaryField
+                        label="Prescription"
+                        value={summary.prescription}
+                      />
+                      <SummaryField
+                        label="Follow-up instructions"
+                        value={summary.followUpInstructions}
+                      />
+                      {summary.followUpDate ? (
+                        <div>
+                          <h3 className="text-sm font-semibold text-slate-700">
+                            Follow-up date
+                          </h3>
+                          <p className="mt-1 text-sm text-slate-700">
+                            {summary.followUpDate}
+                          </p>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-600">
+                      The summary appears here after the doctor completes the
+                      consultation.
+                    </p>
+                  )}
+                  <div className="consultation-summary-actions">
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => window.print()}
+                      disabled={!summary}
+                    >
+                      Print summary &amp; prescription
+                    </button>
+                    <button
+                      type="button"
+                      className="primary-button"
+                      onClick={() =>
+                        document
+                          .getElementById("summary-diagnosis")
+                          ?.focus({ preventScroll: false })
+                      }
+                    >
+                      Write / Edit Consultation Notes
+                    </button>
+                  </div>
+                  <div className="consultation-summary-editor">
+                    <div className="consultation-summary-editor__head">
+                      <h3>Doctor clinical summary</h3>
+                      <button
+                        type="button"
+                        className="primary-button"
+                        onClick={() =>
+                          document
+                            .getElementById("summary-diagnosis")
+                            ?.focus({ preventScroll: false })
+                        }
+                      >
+                        Write summary
+                      </button>
+                    </div>
+                    <form
+                      onSubmit={publishSummary}
+                      className="consultation-summary-form"
+                    >
+                        <label>
+                          Diagnosis summary *
+                          <textarea
+                            id="summary-diagnosis"
+                            className="field mt-1 min-h-20"
+                            maxLength={2000}
+                            placeholder="Clinical diagnosis or summary…"
+                            value={summaryForm.diagnosis}
+                            onChange={(event) =>
+                              updateSummaryField(
+                                "diagnosis",
+                                event.target.value
+                              )
+                            }
+                            required
+                            disabled={!canWriteSummary}
+                          />
+                        </label>
+                        <label>
+                          Advice and prescription
+                          <textarea
+                            className="field mt-1 min-h-20"
+                            maxLength={4000}
+                            placeholder="Prescription, medicines, advice…"
+                            value={summaryForm.prescription}
+                            onChange={(event) =>
+                              updateSummaryField(
+                                "prescription",
+                                event.target.value
+                              )
+                            }
+                            disabled={!canWriteSummary}
+                          />
+                        </label>
+                        <label>
+                          Follow-up instructions
+                          <textarea
+                            className="field mt-1 min-h-20"
+                            maxLength={2000}
+                            placeholder="Follow-up instructions, warning signs…"
+                            value={summaryForm.followUpInstructions}
+                            onChange={(event) =>
+                              updateSummaryField(
+                                "followUpInstructions",
+                                event.target.value
+                              )
+                            }
+                            disabled={!canWriteSummary}
+                          />
+                        </label>
+                        {summaryError && (
+                          <p role="alert" className="workspace-inline-error">
+                            {summaryError}
+                          </p>
+                        )}
+                        {summaryMessage && (
+                          <p role="status" className="workspace-inline-success">
+                            {summaryMessage}
+                          </p>
+                        )}
+                        <div className="consultation-summary-form__actions">
+                          <button
+                            className="primary-button"
+                            type="submit"
+                            disabled={savingSummary || !canWriteSummary}
+                          >
+                            {savingSummary
+                              ? "Saving…"
+                              : "Save & publish to patient"}
+                          </button>
+                          <button
+                            className="secondary-button"
+                            type="button"
+                            onClick={() => {
+                              setSummaryError("");
+                              setSummaryMessage("");
+                              if (summary) {
+                                setSummaryForm({
+                                  symptoms: summary.symptoms ?? "",
+                                  diagnosis: summary.diagnosis ?? "",
+                                  treatmentNotes: summary.treatmentNotes ?? "",
+                                  prescription: summary.prescription ?? "",
+                                  followUpInstructions:
+                                    summary.followUpInstructions ?? "",
+                                  followUpDate: summary.followUpDate ?? "",
+                                });
+                              } else {
+                                setSummaryForm(EMPTY_SUMMARY);
+                              }
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                    </form>
+                  </div>
+                  {!canWriteSummary && (
+                    <p className="text-sm text-slate-600">
+                      Clinical notes can be saved after this consultation has
+                      started.
+                    </p>
+                  )}
+                </div>
+              </section>
+            </div>
+
+            <section
+              className="consultation-feedback card"
+              aria-label="Consultation summary and feedback"
+            >
+              <div className="consultation-panel__header consultation-panel__header--feedback">
+                <h2>Consultation summary and feedback</h2>
+                <p>
+                  {selectedAppointment
+                    ? `Completion status: ${formatStatus(selectedAppointment)}`
+                    : "Select a consultation to view its summary and feedback."}
+                </p>
+              </div>
+              <div className="consultation-feedback__body">
+                {!selectedAppointment ? (
+                  <p className="text-sm text-slate-600">
+                    Select a consultation to view its summary and feedback.
+                  </p>
+                ) : selectedAppointment.status === "COMPLETED" ? (
+                  summary ? (
+                    <div className="grid gap-3">
+                      <SummaryField label="Symptoms" value={summary.symptoms} />
+                      <SummaryField label="Diagnosis" value={summary.diagnosis} />
+                      <SummaryField
+                        label="Treatment"
+                        value={summary.treatmentNotes}
+                      />
+                      <SummaryField
+                        label="Prescription"
+                        value={summary.prescription}
+                      />
+                      <SummaryField
+                        label="Follow-up instructions"
+                        value={summary.followUpInstructions}
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-600">
+                      The doctor has not published the summary yet.
+                    </p>
+                  )
+                ) : (
+                  <p className="text-sm text-slate-600">
+                    Feedback appears here after the consultation is completed.
+                  </p>
+                )}
+              </div>
+            </section>
+          </div>
         </section>
 
         <section

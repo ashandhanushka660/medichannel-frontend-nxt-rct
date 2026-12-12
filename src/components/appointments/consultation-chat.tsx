@@ -361,7 +361,9 @@ export default function ConsultationChat({
         ) : (
           messages.map((message) => (
             <article
-              className="rounded-lg bg-white p-3 shadow-sm"
+              className={`rounded-lg p-3 shadow-sm ${
+                message.senderRole === viewerRole ? "msg--own" : "msg--other"
+              }`}
               key={message.messageId}
             >
               <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500">
