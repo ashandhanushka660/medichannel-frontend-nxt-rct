@@ -83,13 +83,26 @@ test("payment is available before doctor acceptance and cancellation follows BR-
     APPOINTMENTS,
     /paymentStatus === "PENDING" &&\s+appointment\.status === "BOOKED"/
   );
-  assert.match(APPOINTMENTS, /CANCELLATION_CUTOFF_HOURS = 3/);
+  assert.match(
+    APPOINTMENTS,
+    /PHYSICAL_CANCELLATION_CUTOFF_MINUTES = 60/
+  );
+  assert.match(
+    APPOINTMENTS,
+    /ONLINE_CANCELLATION_CUTOFF_MINUTES = 30/
+  );
   const canCancel = APPOINTMENTS.match(
     /function canCancel\(appointment: Appointment\) \{([\s\S]*?)\n\}/
   )?.[1];
   assert.ok(canCancel);
+  // BR-07: only the time rule applies - payment status never blocks a cancel.
   assert.doesNotMatch(canCancel, /paymentStatus/);
   assert.match(APPOINTMENTS, /canCancel\(appointment\)/);
+  assert.match(
+    APPOINTMENTS,
+    /appointments\/\$\{reviewingAppointment\.appointmentId\}\/review/
+  );
+  assert.match(APPOINTMENTS, /Give feedback/);
 });
 
 test("login preserves only safe internal return destinations", () => {

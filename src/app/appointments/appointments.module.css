@@ -970,6 +970,70 @@
   font-size: 11px;
 }
 
+.cancelDialogForm select {
+  min-height: 36px;
+  border: 1px solid #cbd9df;
+  border-radius: 8px;
+  padding: 8px;
+  background: #fff;
+  color: #34434c;
+  font: inherit;
+  font-size: 12px;
+}
+
+.cancelDialogForm select:focus {
+  border-color: #2b7a9e;
+  outline: 2px solid rgb(43 122 158 / 17%);
+}
+
+.giveFeedback {
+  min-height: 32px;
+  border: 1px solid #2b7a9e;
+  border-radius: 8px;
+  background: #2b7a9e;
+  color: #fff;
+  padding: 0 12px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.giveFeedback:hover {
+  background: #226583;
+}
+
+.giveFeedback:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.feedbackRecorded {
+  color: #14713d;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.confirmFeedback {
+  min-height: 36px;
+  border: 1px solid #14713d;
+  border-radius: 8px;
+  background: #14713d;
+  color: #fff;
+  padding: 0 12px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.confirmFeedback:hover {
+  background: #0f5a31;
+}
+
+.confirmFeedback:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .noSearchResults {
   margin: 0;
   border: 1px solid #dce8ee;

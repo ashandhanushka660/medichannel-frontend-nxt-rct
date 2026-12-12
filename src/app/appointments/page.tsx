@@ -87,7 +87,13 @@ type QueueRequestState = {
 };
 
 const APPOINTMENT_PAGE_SIZE = 10;
-const CANCELLATION_CUTOFF_HOURS = 3;
+
+// BR-07 as specified by the product owner: a patient may cancel an
+// appointment until 60 minutes before a physical session starts and until
+// 30 minutes before an online session starts. Payment status never affects
+// the right to cancel - only this time rule applies.
+const PHYSICAL_CANCELLATION_CUTOFF_MINUTES = 60;
+const ONLINE_CANCELLATION_CUTOFF_MINUTES = 30;
 
 function requestErrorMessage(cause: unknown, fallback: string) {
   if (cause instanceof ApiError) {
@@ -111,11 +117,30 @@ type PagedResponse<T> = {
   last: boolean;
 };
 
+type PatientReviewSummary = {
+  reviewId: string;
+  appointmentId: string;
+  rating: number;
+  comment: string | null;
+  moderationStatus: string;
+  createdAt: string;
+};
+
+function cancellationCutoffMinutes(appointment: Appointment) {
+  return appointment.consultationType === "ONLINE"
+    ? ONLINE_CANCELLATION_CUTOFF_MINUTES
+    : PHYSICAL_CANCELLATION_CUTOFF_MINUTES;
+}
+
 function canCancel(appointment: Appointment) {
+  if (!appointment.sessionDate) return false;
   if (
-    !appointment.sessionDate ||
-    appointment.status !== "BOOKED"
-  ) return false;
+    ["CANCELLED", "COMPLETED", "NO_SHOW", "IN_CONSULTATION"].includes(
+      appointment.status
+    )
+  ) {
+    return false;
+  }
   const start = colomboDateTime(
     appointment.sessionDate,
     appointment.sessionStartTime || "00:00"
@@ -123,7 +148,7 @@ function canCancel(appointment: Appointment) {
   return (
     start !== null &&
     Date.now() <=
-      start.getTime() - CANCELLATION_CUTOFF_HOURS * 60 * 60_000
+      start.getTime() - cancellationCutoffMinutes(appointment) * 60_000
   );
 }
 
@@ -277,6 +302,15 @@ function AppointmentsContent() {
   const [cancellationSubmitting, setCancellationSubmitting] = useState(false);
   const [cancellationError, setCancellationError] = useState("");
   const [lastBooked, setLastBooked] = useState<Appointment | null>(null);
+  const [myReviews, setMyReviews] = useState<
+    Record<string, PatientReviewSummary>
+  >({});
+  const [reviewingAppointment, setReviewingAppointment] =
+    useState<Appointment | null>(null);
+  const [reviewRating, setReviewRating] = useState("5");
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState("");
 
   const fetchAppData = useCallback(
     (signal?: AbortSignal, targetPage = page) =>
@@ -323,6 +357,23 @@ function AppointmentsContent() {
     [applyAppointmentsPayload, fetchAppData, page]
   );
 
+  const loadMyReviews = useCallback(async () => {
+    try {
+      const rows = await apiRequest<PatientReviewSummary[]>("reviews/me");
+      if (!Array.isArray(rows)) return;
+      const byAppointment: Record<string, PatientReviewSummary> = {};
+      for (const row of rows) {
+        if (row && typeof row.appointmentId === "string") {
+          byAppointment[row.appointmentId] = row;
+        }
+      }
+      setMyReviews(byAppointment);
+    } catch {
+      // Feedback already given is re-checked when the dialog is opened, so a
+      // failed preload must never block the page.
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
@@ -341,11 +392,13 @@ function AppointmentsContent() {
         if (active) setLoading(false);
       });
 
+    void loadMyReviews();
+
     return () => {
       active = false;
       controller.abort();
     };
-  }, [applyAppointmentsPayload, fetchAppData]);
+  }, [applyAppointmentsPayload, fetchAppData, loadMyReviews]);
 
   const currentColomboDate = currentDateInColombo();
   const patientQueueAppointment = useMemo(() => {
@@ -689,6 +742,49 @@ function AppointmentsContent() {
     }
   }
 
+  function openFeedbackDialog(appointment: Appointment) {
+    setReviewingAppointment(appointment);
+    setReviewRating("5");
+    setReviewComment("");
+    setReviewError("");
+    void loadMyReviews();
+  }
+
+  async function confirmFeedbackSubmission(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reviewingAppointment) return;
+
+    setReviewError("");
+    setReviewSubmitting(true);
+    try {
+      const saved = await apiRequest<PatientReviewSummary>(
+        `appointments/${reviewingAppointment.appointmentId}/review`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            rating: Number(reviewRating),
+            comment: reviewComment.trim() || null,
+          }),
+        }
+      );
+      setMyReviews((current) => ({
+        ...current,
+        [saved.appointmentId]: saved,
+      }));
+      setReviewingAppointment(null);
+      setMessage(
+        "Thank you. Your feedback has been recorded and is pending approval."
+      );
+      await loadMyReviews();
+    } catch (cause) {
+      setReviewError(
+        requestErrorMessage(cause, "Unable to submit your feedback.")
+      );
+    } finally {
+      setReviewSubmitting(false);
+    }
+  }
+
   const queueNowServing = queueSummary?.nowServing ?? null;
   const queuePeopleAhead =
     patientQueueAppointment && queueNowServing !== null
@@ -945,8 +1041,9 @@ function AppointmentsContent() {
           </div>
           <p className={styles.clinicNote}>
             Same-day number issuing closes at 15:00. After that, choose tomorrow
-            or a later date. Patients may cancel booked, unpaid appointments
-            until 3 hours before the session.
+            or a later date. You may cancel an appointment until 30 minutes
+            before an online session or 60 minutes before a physical session,
+            whether you have paid or not.
           </p>
         </section>
 
@@ -1400,7 +1497,7 @@ function AppointmentsContent() {
                       type="button"
                       className={styles.cancelAppointment}
                       onClick={() => {
-                        setCancellationReason("Cancelled by patient");
+                        setCancellationReason("");
                         setCancellationError("");
                         setCancelingAppointment(appointment);
                       }}
@@ -1411,9 +1508,11 @@ function AppointmentsContent() {
                 {!canCancel(appointment) &&
                   !["CANCELLED", "COMPLETED", "NO_SHOW"].includes(appointment.status) && (
                     <span className={styles.cancellationHint}>
-                      {appointment.status !== "BOOKED"
-                        ? "Only booked appointments can be cancelled by patients."
-                        : "Cancellation closes 3 hours before the session."}
+                      {appointment.status === "IN_CONSULTATION"
+                        ? "A consultation already in progress cannot be cancelled."
+                        : `Cancellation closes ${cancellationCutoffMinutes(
+                            appointment
+                          )} minutes before the session starts, whether you have paid or not.`}
                     </span>
                   )}
                 <button
@@ -1425,6 +1524,21 @@ function AppointmentsContent() {
                     ? "View summary & feedback"
                     : "Open chat"}
                 </button>
+                {appointment.status === "COMPLETED" &&
+                  (myReviews[appointment.appointmentId] ? (
+                    <span className={styles.feedbackRecorded}>
+                      Feedback recorded ·{" "}
+                      {myReviews[appointment.appointmentId].rating}/5
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.giveFeedback}
+                      onClick={() => openFeedbackDialog(appointment)}
+                    >
+                      Give feedback
+                    </button>
+                  ))}
               </div>
             </article>
           ))}
@@ -1484,14 +1598,30 @@ function AppointmentsContent() {
               </div>
               <div className={styles.historyActions}>
                 {appointment.status === "COMPLETED" && (
-                  <a
-                    className={styles.historyLink}
-                    href={`/consultation?appointmentId=${encodeURIComponent(
-                      appointment.appointmentId
-                    )}`}
-                  >
-                    View summary &amp; leave feedback
-                  </a>
+                  <>
+                    <a
+                      className={styles.historyLink}
+                      href={`/consultation?appointmentId=${encodeURIComponent(
+                        appointment.appointmentId
+                      )}`}
+                    >
+                      View summary &amp; prescription
+                    </a>
+                    {myReviews[appointment.appointmentId] ? (
+                      <span className={styles.feedbackRecorded}>
+                        Feedback recorded ·{" "}
+                        {myReviews[appointment.appointmentId].rating}/5
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.giveFeedback}
+                        onClick={() => openFeedbackDialog(appointment)}
+                      >
+                        Give feedback (rating 1–5)
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </article>
@@ -1554,15 +1684,17 @@ function AppointmentsContent() {
               This will cancel your appointment with{" "}
               <strong>{cancelingAppointment.doctorName}</strong> on{" "}
               {formatSessionDateTime(cancelingAppointment)}. This action cannot
-              be undone. Booked appointments can be cancelled at least 3 hours
-              before the session. Paid cancellations require a manual refund.
+              be undone. You can cancel until{" "}
+              {cancellationCutoffMinutes(cancelingAppointment)} minutes before
+              the session starts, whether you have paid or not. Paid
+              cancellations are kept for a manual refund.
             </p>
             <form
               className={styles.cancelDialogForm}
               onSubmit={(event) => void confirmAppointmentCancellation(event)}
             >
               <label htmlFor="cancellation-reason">
-                Reason for cancellation
+                Reason for cancellation (required)
               </label>
               <textarea
                 id="cancellation-reason"
@@ -1597,6 +1729,94 @@ function AppointmentsContent() {
                   {cancellationSubmitting
                     ? "Cancelling..."
                     : "Cancel appointment"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {reviewingAppointment && (
+        <div
+          className={styles.cancelDialogOverlay}
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !reviewSubmitting
+            ) {
+              setReviewingAppointment(null);
+            }
+          }}
+        >
+          <section
+            className={styles.cancelDialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="review-dialog-title"
+            aria-describedby="review-dialog-description"
+          >
+            <h2 id="review-dialog-title" className={styles.cancelDialogTitle}>
+              Rate your consultation
+            </h2>
+            <p
+              id="review-dialog-description"
+              className={styles.cancelDialogDescription}
+            >
+              Share your experience with{" "}
+              <strong>{reviewingAppointment.doctorName}</strong> on{" "}
+              {formatSessionDateTime(reviewingAppointment)}. Your rating and
+              comment are checked by a manager before they appear on the
+              doctor&apos;s public profile. Feedback opens once the doctor has
+              published the consultation summary.
+            </p>
+            <form
+              className={styles.cancelDialogForm}
+              onSubmit={(event) => void confirmFeedbackSubmission(event)}
+            >
+              <label htmlFor="review-rating">Rating (1–5)</label>
+              <select
+                id="review-rating"
+                value={reviewRating}
+                onChange={(event) => setReviewRating(event.target.value)}
+                disabled={reviewSubmitting}
+              >
+                {[5, 4, 3, 2, 1].map((score) => (
+                  <option key={score} value={score}>
+                    {score} out of 5
+                    {score === 5 ? " – excellent" : ""}
+                  </option>
+                ))}
+              </select>
+              <label htmlFor="review-comment">
+                Comment (optional, up to 1000 characters)
+              </label>
+              <textarea
+                id="review-comment"
+                value={reviewComment}
+                onChange={(event) => setReviewComment(event.target.value)}
+                maxLength={1000}
+                disabled={reviewSubmitting}
+              />
+              {reviewError && (
+                <p className={styles.cancelDialogError} role="alert">
+                  {reviewError}
+                </p>
+              )}
+              <div className={styles.cancelDialogActions}>
+                <button
+                  type="button"
+                  className={styles.keepAppointment}
+                  onClick={() => setReviewingAppointment(null)}
+                  disabled={reviewSubmitting}
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  className={styles.confirmFeedback}
+                  disabled={reviewSubmitting}
+                >
+                  {reviewSubmitting ? "Submitting…" : "Submit feedback"}
                 </button>
               </div>
             </form>
